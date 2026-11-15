@@ -3,7 +3,7 @@
 // re-checks the ADMINISTER global permission as the calling user.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { loadSettings, saveSettings, loadProjectSettings, saveProjectSettings } from '../settings.js';
+import { loadSettings, saveSettings, loadProjectSettings } from '../settings.js';
 import { gateStatus, attachGate, detachGate } from '../workflows.js';
 import { createSampleIssues } from '../samples.js';
 
@@ -38,11 +38,8 @@ resolver.define('getAdminData', adminOnly(async () => {
   });
   const body = await res.json();
   const projects = (body.values || []).map((p) => ({ key: p.key, name: p.name, style: p.style }));
-  const protectedKeys = [];
-  for (const p of projects) {
-    const rec = await loadProjectSettings(p.key);
-    if (rec?.protected) protectedKeys.push(p.key);
-  }
+  const records = await Promise.all(projects.map((p) => loadProjectSettings(p.key)));
+  const protectedKeys = projects.filter((p, i) => records[i]?.protected).map((p) => p.key);
   return { ok: true, settings, projects, protectedKeys };
 }));
 
@@ -50,15 +47,13 @@ resolver.define('gateStatus', adminOnly(async ({ payload }) => ({ ok: true, stat
 
 resolver.define('protectProject', adminOnly(async ({ payload, context }) => {
   const key = projectKeyOf(payload);
-  const r = await attachGate(key);
-  if (r.ok) await saveProjectSettings(key, { protected: true, workflows: r.workflows || [], by: actorOf(context).accountId });
+  const r = await attachGate(key, actorOf(context).accountId);
   return { ...r, status: await gateStatus(key) };
 }));
 
 resolver.define('unprotectProject', adminOnly(async ({ payload, context }) => {
   const key = projectKeyOf(payload);
-  const r = await detachGate(key);
-  if (r.ok) await saveProjectSettings(key, { protected: false, workflows: [], by: actorOf(context).accountId });
+  const r = await detachGate(key, actorOf(context).accountId);
   return { ...r, status: await gateStatus(key) };
 }));
 

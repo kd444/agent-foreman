@@ -1,6 +1,7 @@
 // Attach / detach / inspect the Done gate on a project's workflows, as the app
 // (scope manage:jira-configuration). Same rule shape the spike proved in evidence/g1/install-gate.log.
 import api, { route, getAppContext } from '@forge/api';
+import { saveProjectSettings } from './settings.js';
 
 const GATE_MODULE = 'foreman-done-gate';
 
@@ -121,5 +122,14 @@ const patchWorkflows = async (projectKey, mode) => {
   };
 };
 
-export const attachGate = (projectKey) => patchWorkflows(projectKey, 'attach');
-export const detachGate = (projectKey) => patchWorkflows(projectKey, 'detach');
+// Keep Foreman's per-project record (settings:project:<KEY>) in step with the workflow change.
+const patchAndRecord = async (projectKey, mode, accountId) => {
+  const r = await patchWorkflows(projectKey, mode);
+  if (r.ok) {
+    await saveProjectSettings(projectKey, { protected: mode === 'attach', workflows: r.workflows || [], by: accountId || null });
+  }
+  return r;
+};
+
+export const attachGate = (projectKey, accountId) => patchAndRecord(projectKey, 'attach', accountId);
+export const detachGate = (projectKey, accountId) => patchAndRecord(projectKey, 'detach', accountId);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, Heading, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
+  Box, Button, ButtonGroup, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
   Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, List, ListItem, Link,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
@@ -61,7 +61,8 @@ const ProjectsTab = ({ data, onChanged }) => {
     if (!r.ok) return setMsg({ ok: false, text: r.error || 'Something went wrong.' });
     if (name === 'gateStatus') return null;
     const extra = r.skipped?.length ? ` Skipped: ${r.skipped.join(', ')}.` : '';
-    setMsg({ ok: true, text: `${label}: ${r.message || `${r.changed} transition(s) updated in ${(r.workflows || []).join(', ')}`}.${extra}` });
+    const detail = r.message || `${r.changed} transition(s) updated in ${(r.workflows || []).join(', ')}.`;
+    setMsg({ ok: true, text: `${label}: ${detail}${extra}` });
     return onChanged();
   };
 
@@ -248,7 +249,6 @@ const App = () => {
   if (!data.ok) return <SectionMessage appearance="error"><Text>{data.error}</Text></SectionMessage>;
   return (
     <Stack space="space.200">
-      <Heading size="medium">Agent Foreman</Heading>
       <Text>AI agents can mark Jira work Done. Agent Foreman makes them prove it.</Text>
       <Result msg={msg} />
       <Tabs id="foreman-admin">
