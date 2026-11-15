@@ -1,0 +1,164 @@
+modules:
+  jira:issuePanel:
+    - key: foreman-contract-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Done Contract (Foreman spike)
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:workflowValidator:
+    - key: foreman-done-gate
+      name: Agent Foreman Done Contract gate
+      description: Blocks the transition unless every Done Contract criterion has fresh evidence.
+      function: gateFn
+      projectTypes: ['company-managed', 'team-managed']
+  rovo:agent:
+    - key: foreman-agent
+      name: Agent Foreman (spike)
+      description: Reads and updates Done Contracts and can try to move work to Done.
+      prompt: >
+        You help with Done Contracts on Jira work items.
+
+        - To show a contract, call get-contract.
+        - To check readiness, call check-done-ready and repeat its summary exactly.
+        - To record proof, call submit-evidence with issueKey, criterionId and evidenceUrl or evidenceText.
+        - To change a criterion, call edit-criterion.
+        - When asked to move or close an item to Done, call move-to-done and report the
+          HTTP status and the body text exactly, even if it is an error.
+
+        Never invent evidence or claim success the tool output does not show.
+      conversationStarters:
+        - Is FMN-1 ready for Done?
+        - Move FMN-1 to Done
+      actions:
+        - get-contract
+        - check-done-ready
+        - submit-evidence
+        - edit-criterion
+        - move-to-done
+  rovo:mcp:
+    - key: foreman-mcp
+      name: Agent Foreman MCP
+      tools:
+        - get-contract
+        - submit-evidence
+        - check-done-ready
+  action:
+    - key: get-contract
+      name: Get Done Contract
+      function: getContractFn
+      actionVerb: GET
+      description: Returns the Done Contract (criteria, evidence, freshness, readiness) for one Jira work item.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key, for example FMN-1
+    - key: check-done-ready
+      name: Check Done readiness
+      function: checkDoneReadyFn
+      actionVerb: GET
+      description: Says whether every Done Contract criterion of a work item has fresh evidence, and lists missing or stale ones.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key, for example FMN-1
+    - key: submit-evidence
+      name: Submit evidence
+      function: submitEvidenceFn
+      actionVerb: CREATE
+      description: Attaches proof (a URL or a short text) to one Done Contract criterion of a work item.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key, for example FMN-1
+        criterionId:
+          title: Criterion id
+          type: string
+          required: true
+          description: Criterion id such as C1
+        evidenceUrl:
+          title: Evidence URL
+          type: string
+          required: false
+          description: Link to the proof, for example a PR, test run or screenshot
+        evidenceText:
+          title: Evidence text
+          type: string
+          required: false
+          description: Short text proof if there is no URL
+    - key: edit-criterion
+      name: Edit criterion
+      function: editCriterionFn
+      actionVerb: UPDATE
+      description: Changes the text of one Done Contract criterion, which makes its old evidence stale.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key
+        criterionId:
+          title: Criterion id
+          type: string
+          required: true
+          description: Criterion id such as C2
+        newText:
+          title: New text
+          type: string
+          required: true
+          description: The new criterion text
+    - key: move-to-done
+      name: Move to Done
+      function: moveToDoneFn
+      actionVerb: UPDATE
+      description: Tries to transition a work item to Done and returns Jira's response, including validator errors.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key
+  webtrigger:
+    - key: foreman-ops
+      function: opsFn
+      response:
+        type: dynamic
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: gateFn
+      handler: index.validate
+    - key: getContractFn
+      handler: index.getContract
+    - key: checkDoneReadyFn
+      handler: index.checkDoneReady
+    - key: submitEvidenceFn
+      handler: index.submitEvidence
+    - key: editCriterionFn
+      handler: index.editCriterionAction
+    - key: moveToDoneFn
+      handler: index.moveToDone
+    - key: opsFn
+      handler: index.ops
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/84dc554b-9ad6-4e19-a05c-89cf0a2be268
