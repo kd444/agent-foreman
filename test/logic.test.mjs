@@ -1,0 +1,140 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readiness, gateMessage, buildContract, nextCriterionId, summarize } from '../src/readiness.js';
+import { isAgentWork, shouldEnforce, normalizePolicy } from '../src/policy.js';
+import { decideGate } from '../src/gateLogic.js';
+import { normalizeSettings, mergeSettings, templateForIssueType, publicSettings, DEFAULT_TEMPLATES } from '../src/settingsModel.js';
+
+const actor = { accountId: 'a', via: 'test' };
+const ev = (version, status) => ({ url: 'u', criterionVersion: version, ...(status ? { verification: { status } } : {}) });
+
+test('spike-style contract (no proofRule, no verification) still counts fresh evidence as proven', () => {
+  const c = buildContract('fmn-1', ['one', 'two'], actor);
+  c.evidence.C1 = ev(1);
+  const r = readiness(c);
+  assert.equal(c.issueKey, 'FMN-1');
+  assert.equal(r.proven, 1);
+  assert.deepEqual(r.missing.map((x) => x.id), ['C2']);
+  assert.equal(r.ready, false);
+});
+
+test('proven requires fresh AND verified/not-required', () => {
+  const c = buildContract('X-1', [
+    { text: 'a', proofRule: 'pr-merged' },
+    { text: 'b', proofRule: 'pr-merged' },
+    { text: 'c', proofRule: 'text' },
+    { text: 'd', proofRule: 'any' },
+    { text: 'e', proofRule: 'doc-link' },
+  ], actor);
+  c.evidence.C1 = ev(1, 'verified');
+  c.evidence.C2 = ev(1, 'rejected');
+  c.evidence.C3 = ev(1); // no verification stored -> unverified
+  c.evidence.C4 = ev(1);
+  c.criteria[4].version = 2;
+  c.evidence.C5 = ev(1, 'verified'); // stale even though verified
+  const r = readiness(c);
+  assert.equal(r.proven, 2);
+  assert.deepEqual(r.rejected.map((x) => x.id), ['C2']);
+  assert.deepEqual(r.unverified.map((x) => x.id), ['C3']);
+  assert.deepEqual(r.stale.map((x) => x.id), ['C5']);
+  assert.equal(r.ready, false);
+  assert.match(summarize('X-1', r), /NOT ready: 2 of 5/);
+});
+
+test('no contract is ready', () => {
+  assert.equal(readiness(null).ready, true);
+});
+
+test('gate message is short and lists items', () => {
+  const c = buildContract('X-1', ['a', 'b', 'c', 'd'], actor);
+  c.evidence.C1 = ev(1);
+  c.evidence.C4 = ev(0);
+  const m = gateMessage(readiness(c));
+  assert.equal(m, 'Blocked by Agent Foreman: C2 (no proof), C3 (no proof), C4 (stale). See Done Contract panel.');
+  const big = buildContract('X-2', Array.from({ length: 20 }, (_, i) => `c${i}`), actor);
+  const m2 = gateMessage(readiness(big));
+  assert.ok(m2.length <= 150, m2);
+  assert.match(m2, /\+\d+ more/);
+});
+
+test('nextCriterionId', () => {
+  const c = buildContract('X-1', ['a', 'b'], actor);
+  c.criteria.push({ id: 'C7', text: 'z', version: 1 });
+  assert.equal(nextCriterionId(c), 'C8');
+});
+
+test('agent work detection', () => {
+  const p = normalizePolicy({ mode: 'agents-only', agentAccountIds: ['bot-1'] });
+  assert.equal(isAgentWork({ assignee: { accountType: 'app' } }, p).agent, true);
+  assert.equal(isAgentWork({ assignee: { accountType: 'atlassian', accountId: 'bot-1' } }, p).agent, true);
+  assert.equal(isAgentWork({ labels: ['AI-Agent'] }, p).agent, true);
+  assert.equal(isAgentWork({ labels: ['other'], assignee: { accountType: 'atlassian', accountId: 'h' } }, p).agent, false);
+  assert.equal(isAgentWork({ labels: ['bot'] }, { ...p, agentLabel: 'bot' }).agent, true);
+});
+
+test('policy modes', () => {
+  assert.equal(shouldEnforce({ mode: 'everyone' }, null).enforce, true);
+  assert.equal(shouldEnforce({ mode: 'agents-only' }, { labels: [] }).enforce, false);
+  assert.equal(shouldEnforce({ mode: 'agents-only' }, { labels: ['ai-agent'] }).enforce, true);
+  assert.equal(normalizePolicy({ mode: 'bogus' }).mode, 'everyone');
+});
+
+const notReady = () => buildContract('X-1', ['a'], actor);
+const io = (over = {}) => ({
+  loadContract: async () => notReady(),
+  loadSettings: async () => normalizeSettings({}),
+  readIssueFields: async () => ({ labels: [] }),
+  ...over,
+});
+
+test('gate: everyone mode blocks unproven work', async () => {
+  const d = await decideGate('X-1', io());
+  assert.equal(d.result, false);
+  assert.match(d.errorMessage, /^Blocked by Agent Foreman: C1 \(no proof\)/);
+});
+
+test('gate: agents-only skips human work, blocks labelled work', async () => {
+  const settings = async () => normalizeSettings({ policy: { mode: 'agents-only' } });
+  assert.equal((await decideGate('X-1', io({ loadSettings: settings }))).result, true);
+  const d = await decideGate('X-1', io({ loadSettings: settings, readIssueFields: async () => ({ labels: ['ai-agent'] }) }));
+  assert.equal(d.result, false);
+});
+
+test('gate: fails closed on storage or issue read errors', async () => {
+  const d = await decideGate('X-1', io({ loadContract: async () => { throw new Error('kvs down'); } }));
+  assert.equal(d.result, false);
+  assert.match(d.errorMessage, /try again/i);
+  const d2 = await decideGate('X-1', io({
+    loadSettings: async () => normalizeSettings({ policy: { mode: 'agents-only' } }),
+    readIssueFields: async () => { throw new Error('500'); },
+  }));
+  assert.equal(d2.result, false);
+});
+
+test('gate: no contract or ready contract passes without reading the issue', async () => {
+  let reads = 0;
+  const readIssueFields = async () => { reads += 1; return {}; };
+  assert.equal((await decideGate('X-1', io({ loadContract: async () => null, readIssueFields }))).result, true);
+  const ready = notReady();
+  ready.evidence.C1 = ev(1);
+  assert.equal((await decideGate('X-1', io({ loadContract: async () => ready, readIssueFields }))).result, true);
+  assert.equal(reads, 0);
+});
+
+test('settings defaults, merge, templates, public view', () => {
+  const s = normalizeSettings({});
+  assert.equal(s.templates.length, 2);
+  assert.equal(s.voice.name, 'Foreman');
+  const m = mergeSettings(s, { policy: { mode: 'agents-only' }, voice: { style: 'chatty' } });
+  assert.equal(m.policy.agentLabel, 'ai-agent');
+  assert.equal(m.voice.style, 'chatty');
+  assert.equal(m.voice.wakeWord, 'Foreman');
+  assert.equal(templateForIssueType(DEFAULT_TEMPLATES, 'bug').id, 'bug');
+  assert.equal(templateForIssueType(DEFAULT_TEMPLATES, 'Task'), null);
+  const bad = mergeSettings(s, { templates: [{ name: 'x', criteria: [{ text: 'a', proofRule: 'nope' }] }, { name: 'empty', criteria: [] }] });
+  assert.equal(bad.templates.length, 1);
+  assert.equal(bad.templates[0].criteria[0].proofRule, 'any');
+  const pub = publicSettings(m);
+  assert.deepEqual(Object.keys(pub).sort(), ['policy', 'proofRules', 'voice']);
+  assert.equal(pub.policy.agentAccountIds, undefined);
+});
