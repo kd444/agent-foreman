@@ -1,4 +1,9 @@
 import { kvs } from '@forge/kvs';
+import { fetch } from '@forge/api';
+import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES } from './readiness.js';
+import { verifyEvidence } from './verify/index.js';
+
+export { readiness, isFresh } from './readiness.js';
 
 const keyFor = (issueKey) => `contract:${issueKey.toUpperCase()}`;
 
@@ -10,41 +15,22 @@ export const saveContract = async (contract) => {
   return contract;
 };
 
-export const seedContract = async (issueKey, criteriaTexts, actor) => {
-  const now = new Date().toISOString();
-  const contract = {
-    issueKey: issueKey.toUpperCase(),
-    version: 1,
-    criteria: criteriaTexts.map((text, i) => ({ id: `C${i + 1}`, text, version: 1, editedAt: now })),
-    evidence: {},
-    history: [{ at: now, actor, event: 'seeded', version: 1 }],
-  };
-  return saveContract(contract);
+// Spike seeding (ops web trigger). Overwrites any existing contract.
+export const seedContract = async (issueKey, criteria, actor) => saveContract(buildContract(issueKey, criteria, actor, 'seeded'));
+
+// Panel / admin creation. Refuses to overwrite an existing contract.
+export const createContract = async (issueKey, criteria, actor, templateId = null) => {
+  const clean = (criteria || []).filter((c) => String(typeof c === 'string' ? c : c?.text || '').trim());
+  if (!clean.length) return { error: 'Add at least one criterion.' };
+  if (clean.length > 20) return { error: 'At most 20 criteria.' };
+  if (await loadContract(issueKey)) return { error: `${issueKey} already has a Done Contract.` };
+  const contract = buildContract(issueKey, clean, actor, 'created');
+  if (templateId) contract.history[0].templateId = templateId;
+  await saveContract(contract);
+  return { ok: true, contract, readiness: readiness(contract) };
 };
 
-export const isFresh = (criterion, evidence) =>
-  Boolean(evidence) && evidence.criterionVersion === criterion.version;
-
-export const readiness = (contract) => {
-  if (!contract) return { hasContract: false, ready: true, total: 0, proven: 0, missing: [], stale: [] };
-  const missing = [];
-  const stale = [];
-  for (const c of contract.criteria) {
-    const ev = contract.evidence[c.id];
-    if (!ev) missing.push({ id: c.id, text: c.text });
-    else if (!isFresh(c, ev)) stale.push({ id: c.id, text: c.text, evidenceFor: ev.criterionVersion, current: c.version });
-  }
-  const proven = contract.criteria.length - missing.length - stale.length;
-  return {
-    hasContract: true,
-    ready: missing.length === 0 && stale.length === 0,
-    version: contract.version,
-    total: contract.criteria.length,
-    proven,
-    missing,
-    stale,
-  };
-};
+const runCheck = (criterion, { url, text }) => verifyEvidence(ruleOf(criterion), { url, text }, { fetch });
 
 export const addEvidence = async (issueKey, criterionId, { url, text }, actor) => {
   const contract = await loadContract(issueKey);
@@ -52,6 +38,7 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor) =
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   if (!criterion) return { error: `Criterion ${criterionId} not found. Valid ids: ${contract.criteria.map((c) => c.id).join(', ')}` };
   if (!url && !text) return { error: 'Provide evidenceUrl or evidenceText.' };
+  const verification = await runCheck(criterion, { url, text });
   const now = new Date().toISOString();
   contract.evidence[criterionId] = {
     url: url || null,
@@ -59,20 +46,41 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor) =
     actor,
     at: now,
     criterionVersion: criterion.version,
+    verification,
   };
-  contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version });
+  contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version, verification: verification.status });
   await saveContract(contract);
-  return { ok: true, criterionId, criterionVersion: criterion.version, at: now, readiness: readiness(contract) };
+  return { ok: true, criterionId, criterionVersion: criterion.version, at: now, verification, readiness: readiness(contract) };
 };
 
-export const editCriterion = async (issueKey, criterionId, newText, actor) => {
+// Re-run the checker on existing evidence (e.g. the PR got merged after the proof was submitted).
+export const reverifyEvidence = async (issueKey, criterionId, actor) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  const criterion = contract.criteria.find((c) => c.id === criterionId);
+  const ev = contract.evidence[criterionId];
+  if (!criterion || !ev) return { error: `No evidence on ${criterionId} to re-check.` };
+  const verification = await runCheck(criterion, ev);
+  ev.verification = verification;
+  contract.history.push({ at: verification.checkedAt, actor, event: 'reverified', criterionId, verification: verification.status });
+  await saveContract(contract);
+  return { ok: true, criterionId, verification, readiness: readiness(contract) };
+};
+
+// Change text and/or proof rule. Any real change bumps the version, so old evidence goes stale.
+export const editCriterion = async (issueKey, criterionId, change, actor) => {
+  const { text: newText, proofRule } = typeof change === 'string' ? { text: change } : change || {};
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   if (!criterion) return { error: `Criterion ${criterionId} not found.` };
-  if (criterion.text === newText) return { ok: true, unchanged: true, readiness: readiness(contract) };
+  if (proofRule && !PROOF_RULES.includes(proofRule)) return { error: `Unknown proof rule ${proofRule}.` };
+  const textChanged = newText != null && String(newText).trim() && String(newText).trim() !== criterion.text;
+  const ruleChanged = proofRule && proofRule !== ruleOf(criterion);
+  if (!textChanged && !ruleChanged) return { ok: true, unchanged: true, readiness: readiness(contract) };
   const now = new Date().toISOString();
-  criterion.text = newText;
+  if (textChanged) criterion.text = String(newText).trim();
+  if (ruleChanged) criterion.proofRule = proofRule;
   criterion.version += 1;
   criterion.editedAt = now;
   contract.version += 1;
@@ -81,8 +89,25 @@ export const editCriterion = async (issueKey, criterionId, newText, actor) => {
   return { ok: true, contractVersion: contract.version, criterionVersion: criterion.version, at: now, readiness: readiness(contract) };
 };
 
-export const describeActor = (payload, context) => ({
-  accountId: context?.principal?.accountId || payload?.context?.accountId || null,
-  via: payload?.__via || null,
-  moduleKey: context?.moduleKey || null,
+export const addCriterion = async (issueKey, { text, proofRule }, actor) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  if (!String(text || '').trim()) return { error: 'Criterion text is required.' };
+  if (contract.criteria.length >= 20) return { error: 'At most 20 criteria.' };
+  const now = new Date().toISOString();
+  const id = nextCriterionId(contract);
+  contract.criteria.push({ id, text: String(text).trim(), proofRule: ruleOf({ proofRule }), version: 1, editedAt: now });
+  contract.version += 1;
+  contract.history.push({ at: now, actor, event: 'criterion-added', criterionId: id, contractVersion: contract.version });
+  await saveContract(contract);
+  return { ok: true, criterionId: id, readiness: readiness(contract) };
+};
+
+// Who did it, and through which route. Rovo action payloads carry context.agentId; MCP calls don't
+// (both run as the signed-in human), so "mcp" means "action call without a Rovo agent id".
+export const describeActor = (payload, context, via) => ({
+  accountId: context?.principal?.accountId || context?.accountId || payload?.context?.accountId || null,
+  via: via || payload?.__via || (payload?.context?.agentId ? 'rovo' : 'mcp'),
+  agentId: payload?.context?.agentId || null,
+  moduleKey: context?.moduleKey || payload?.context?.moduleKey || null,
 });

@@ -1,4 +1,5 @@
-export { handler } from './resolvers';
-export { getContract, submitEvidence, checkDoneReady, editCriterionAction, moveToDone } from './actions';
-export { validate } from './gate';
-export { ops } from './ops';
+export { handler } from './resolvers/index.js';
+export { adminHandler } from './resolvers/admin.js';
+export { getContract, submitEvidence, checkDoneReady, editCriterionAction, moveToDone, getForemanSettings } from './actions.js';
+export { validate } from './gate.js';
+export { ops } from './ops.js';

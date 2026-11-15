@@ -1,0 +1,276 @@
+import React, { useEffect, useState } from 'react';
+import ForgeReconciler, {
+  Box, Button, ButtonGroup, Heading, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
+  Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, List, ListItem, Link,
+} from '@forge/react';
+import { invoke, view } from '@forge/bridge';
+
+const RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text'];
+
+// Templates are edited as one criterion per line: "rule: text" (rule optional, defaults to "any").
+const criteriaToLines = (criteria) => criteria.map((c) => `${c.proofRule}: ${c.text}`).join('\n');
+const linesToCriteria = (lines) =>
+  String(lines || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^(any|pr-merged|build-green|doc-link|text)\s*:\s*(.+)$/i);
+    return m ? { proofRule: m[1].toLowerCase(), text: m[2].trim() } : { proofRule: 'any', text: l };
+  });
+
+const Result = ({ msg }) => {
+  if (!msg) return null;
+  return <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage>;
+};
+
+const GateStatus = ({ status }) => {
+  if (!status) return null;
+  return (
+    <Stack space="space.050">
+      <Text>
+        <Strong>{status.projectKey}</Strong> gate:{' '}
+        <Lozenge appearance={status.attached ? 'success' : status.partial ? 'moved' : 'default'}>
+          {status.attached ? 'ATTACHED' : status.partial ? 'PARTLY ATTACHED' : 'NOT ATTACHED'}
+        </Lozenge>
+      </Text>
+      <List type="unordered">
+        {status.workflows.map((w) => (
+          <ListItem key={w.name}>
+            {w.name}{w.editable ? '' : ' (read-only)'}:{' '}
+            {w.doneTransitions.length
+              ? w.doneTransitions.map((t) => `${t.name} ${t.gated ? 'gated' : 'not gated'}`).join(', ')
+              : 'no transition into a Done status'}
+          </ListItem>
+        ))}
+      </List>
+    </Stack>
+  );
+};
+
+const ProjectsTab = ({ data, onChanged }) => {
+  const [project, setProject] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const options = data.projects.map((p) => ({ label: `${p.key} - ${p.name}`, value: p.key }));
+
+  const run = async (name, label) => {
+    if (!project) return setMsg({ ok: false, text: 'Pick a project first.' });
+    setBusy(name);
+    setMsg(null);
+    const r = await invoke(name, { projectKey: project.value });
+    setBusy(null);
+    if (r.status) setStatus(r.status);
+    if (!r.ok) return setMsg({ ok: false, text: r.error || 'Something went wrong.' });
+    if (name === 'gateStatus') return null;
+    const extra = r.skipped?.length ? ` Skipped: ${r.skipped.join(', ')}.` : '';
+    setMsg({ ok: true, text: `${label}: ${r.message || `${r.changed} transition(s) updated in ${(r.workflows || []).join(', ')}`}.${extra}` });
+    return onChanged();
+  };
+
+  return (
+    <Stack space="space.200">
+      <Text>
+        Protecting a project attaches the Done gate to every transition into a Done-category status in its workflows.
+        Work items without a Done Contract are never blocked. A workflow shared with other projects is gated for them too.
+      </Text>
+      <Text>Protected (per Foreman's records): {data.protectedKeys.length ? data.protectedKeys.join(', ') : 'none'}</Text>
+      <Box>
+        <Label labelFor="project">Project</Label>
+        <Select inputId="project" options={options} value={project} onChange={(v) => { setProject(v); setStatus(null); setMsg(null); }} />
+      </Box>
+      <ButtonGroup>
+        <Button onClick={() => run('gateStatus')} isDisabled={!!busy}>{busy === 'gateStatus' ? 'Checking...' : 'Gate attached?'}</Button>
+        <Button appearance="primary" onClick={() => run('protectProject', 'Protected')} isDisabled={!!busy}>
+          {busy === 'protectProject' ? 'Protecting...' : 'Protect'}
+        </Button>
+        <Button appearance="warning" onClick={() => run('unprotectProject', 'Gate removed')} isDisabled={!!busy}>
+          {busy === 'unprotectProject' ? 'Removing...' : 'Remove gate'}
+        </Button>
+      </ButtonGroup>
+      <Result msg={msg} />
+      <GateStatus status={status} />
+    </Stack>
+  );
+};
+
+const SamplesTab = ({ data, site }) => {
+  const [project, setProject] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const options = data.projects.map((p) => ({ label: `${p.key} - ${p.name}`, value: p.key }));
+  const go = async () => {
+    if (!project) return setRes({ ok: false, error: 'Pick a project first.' });
+    setBusy(true);
+    setRes(null);
+    setRes(await invoke('createSamples', { projectKey: project.value }));
+    return setBusy(false);
+  };
+  return (
+    <Stack space="space.200">
+      <Text>
+        Creates 3 work items with Done Contracts: a Story and a Bug labelled as agent work ("{data.settings.policy.agentLabel}"),
+        and a Task for a human. Good for a demo.
+      </Text>
+      <Box>
+        <Label labelFor="sproject">Project</Label>
+        <Select inputId="sproject" options={options} value={project} onChange={setProject} />
+      </Box>
+      <Inline><Button appearance="primary" onClick={go} isDisabled={busy}>{busy ? 'Creating...' : 'Create sample issues'}</Button></Inline>
+      {res && !res.ok && <Result msg={{ ok: false, text: res.error }} />}
+      {res?.created?.length > 0 && (
+        <List type="unordered">
+          {res.created.map((c) => (
+            <ListItem key={c.key}>
+              <Link href={`${site}/browse/${c.key}`} openNewTab>{c.key}</Link> {c.type}, {c.criteria} criteria, contract {c.contract}
+              {c.agentWork ? ', agent work' : ''}
+            </ListItem>
+          ))}
+        </List>
+      )}
+      {res?.notes?.map((n) => <Text key={n}>{n}</Text>)}
+    </Stack>
+  );
+};
+
+const PolicyTab = ({ data, save }) => {
+  const [mode, setMode] = useState(data.settings.policy.mode);
+  const [label, setLabel] = useState(data.settings.policy.agentLabel);
+  const [ids, setIds] = useState(data.settings.policy.agentAccountIds.join(', '));
+  return (
+    <Stack space="space.200">
+      <RadioGroup
+        name="mode"
+        value={mode}
+        onChange={(e) => setMode(e.target.value)}
+        options={[
+          { label: 'Everyone: every work item with a Done Contract needs proof before Done', value: 'everyone' },
+          { label: 'Agents only: only agent work needs proof', value: 'agents-only' },
+        ]}
+      />
+      <Text>
+        Agent work = assigned to an app/agent account (Jira account type "app"), or assigned to one of the account ids below,
+        or labelled with the agent label. Rovo and MCP calls run as the signed-in person, so the caller alone can't prove it's an agent.
+      </Text>
+      <Box>
+        <Label labelFor="label">Agent label</Label>
+        <Textfield id="label" value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Box>
+      <Box>
+        <Label labelFor="ids">Extra agent account ids (comma separated, optional)</Label>
+        <Textfield id="ids" value={ids} onChange={(e) => setIds(e.target.value)} />
+      </Box>
+      <Inline>
+        <Button appearance="primary" onClick={() => save({ policy: { mode, agentLabel: label, agentAccountIds: ids.split(',').map((s) => s.trim()).filter(Boolean) } })}>
+          Save policy
+        </Button>
+      </Inline>
+    </Stack>
+  );
+};
+
+const TemplatesTab = ({ data, save }) => {
+  const [rows, setRows] = useState(data.settings.templates.map((t) => ({ ...t, lines: criteriaToLines(t.criteria) })));
+  const update = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const doSave = () => save({ templates: rows.map((r) => ({ id: r.id, name: r.name, issueType: r.issueType, criteria: linesToCriteria(r.lines) })) });
+  return (
+    <Stack space="space.200">
+      <Text>One criterion per line as "rule: text". Rules: {RULES.join(', ')}. A template with no criteria is dropped on save.</Text>
+      {rows.map((r, i) => (
+        <Box key={r.id} padding="space.100" backgroundColor="color.background.neutral">
+          <Stack space="space.100">
+            <Inline space="space.100">
+              <Box>
+                <Label labelFor={`n${i}`}>Name</Label>
+                <Textfield id={`n${i}`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
+              </Box>
+              <Box>
+                <Label labelFor={`t${i}`}>Issue type (exact name)</Label>
+                <Textfield id={`t${i}`} value={r.issueType} onChange={(e) => update(i, { issueType: e.target.value })} />
+              </Box>
+            </Inline>
+            <Label labelFor={`c${i}`}>Criteria</Label>
+            <TextArea id={`c${i}`} value={r.lines} onChange={(e) => update(i, { lines: e.target.value })} />
+            <Inline><Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Delete template</Button></Inline>
+          </Stack>
+        </Box>
+      ))}
+      <ButtonGroup>
+        <Button onClick={() => setRows([...rows, { id: `t${Date.now()}`, name: 'New template', issueType: '', lines: 'any: ' }])}>Add template</Button>
+        <Button appearance="primary" onClick={doSave}>Save templates</Button>
+      </ButtonGroup>
+    </Stack>
+  );
+};
+
+const VoiceTab = ({ data, save }) => {
+  const [v, setV] = useState(data.settings.voice);
+  const field = (k, label) => (
+    <Box>
+      <Label labelFor={k}>{label}</Label>
+      <Textfield id={k} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+    </Box>
+  );
+  const styles = [{ label: 'Short', value: 'short' }, { label: 'Chatty', value: 'chatty' }];
+  return (
+    <Stack space="space.200">
+      <Text>Voice agents (ours or your own) read these through the get-foreman-settings Rovo action / MCP tool.</Text>
+      {field('name', 'Name')}
+      {field('wakeWord', 'Wake word')}
+      {field('language', 'Language (e.g. en)')}
+      <Box>
+        <Label labelFor="style">Style</Label>
+        <Select inputId="style" options={styles} value={styles.find((s) => s.value === v.style)} onChange={(o) => setV({ ...v, style: o.value })} />
+      </Box>
+      <Inline space="space.100" alignBlock="center">
+        <Toggle id="addressed" isChecked={v.speakOnlyWhenAddressed} onChange={() => setV({ ...v, speakOnlyWhenAddressed: !v.speakOnlyWhenAddressed })} />
+        <Label labelFor="addressed">Speak only when addressed</Label>
+      </Inline>
+      <Inline><Button appearance="primary" onClick={() => save({ voice: v })}>Save voice persona</Button></Inline>
+    </Stack>
+  );
+};
+
+const App = () => {
+  const [data, setData] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [site, setSite] = useState('');
+  const load = () => invoke('getAdminData').then(setData);
+  useEffect(() => {
+    load();
+    view.getContext().then((c) => setSite(c?.siteUrl || '')).catch(() => {});
+  }, []);
+  const save = async (patch) => {
+    setMsg(null);
+    const r = await invoke('saveSettings', patch);
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    setData({ ...data, settings: r.settings });
+    return setMsg({ ok: true, text: 'Saved.' });
+  };
+  if (!data) return <Text>Loading Agent Foreman settings...</Text>;
+  if (!data.ok) return <SectionMessage appearance="error"><Text>{data.error}</Text></SectionMessage>;
+  return (
+    <Stack space="space.200">
+      <Heading size="medium">Agent Foreman</Heading>
+      <Text>AI agents can mark Jira work Done. Agent Foreman makes them prove it.</Text>
+      <Result msg={msg} />
+      <Tabs id="foreman-admin">
+        <TabList>
+          <Tab>Protected projects</Tab>
+          <Tab>Sample data</Tab>
+          <Tab>Policy</Tab>
+          <Tab>Templates</Tab>
+          <Tab>Voice persona</Tab>
+        </TabList>
+        <TabPanel><Box paddingBlock="space.200"><ProjectsTab data={data} onChanged={load} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.200"><SamplesTab data={data} site={site} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.200"><PolicyTab data={data} save={save} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.200"><TemplatesTab data={data} save={save} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.200"><VoiceTab data={data} save={save} /></Box></TabPanel>
+      </Tabs>
+    </Stack>
+  );
+};
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);

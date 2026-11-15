@@ -1,0 +1,125 @@
+// Attach / detach / inspect the Done gate on a project's workflows, as the app
+// (scope manage:jira-configuration). Same rule shape the spike proved in evidence/g1/install-gate.log.
+import api, { route, getAppContext } from '@forge/api';
+
+const GATE_MODULE = 'foreman-done-gate';
+
+// ari:cloud:ecosystem::extension/<appId>/<envId>/static/foreman-done-gate
+export const gateExtensionKey = () => {
+  const { appAri, environmentAri } = getAppContext();
+  const appId = String(appAri).split('/').pop();
+  const envId = String(environmentAri).split('/').pop();
+  return `ari:cloud:ecosystem::extension/${appId}/${envId}/static/${GATE_MODULE}`;
+};
+
+// Match our validator in any environment of this app (so a key with a different env id is still "ours").
+const isOurValidator = (v) => {
+  const key = v?.parameters?.key || '';
+  const appId = String(getAppContext().appAri).split('/').pop();
+  return key.includes(`/${appId}/`) && key.endsWith(`/static/${GATE_MODULE}`);
+};
+
+const asAppJson = async (path, init = {}) => {
+  const res = await api.asApp().requestJira(path, {
+    ...init,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+  const text = await res.text();
+  let body = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = { raw: text.slice(0, 500) };
+  }
+  return { status: res.status, body };
+};
+
+const jiraError = (r) =>
+  [...(r.body?.errorMessages || []), ...Object.values(r.body?.errors || {})].join(' ').slice(0, 200) || `HTTP ${r.status}`;
+
+// Read every workflow used by the project (all its issue types).
+const readProjectWorkflows = async (projectKey) => {
+  const p = await asAppJson(route`/rest/api/3/project/${projectKey}`);
+  if (p.status !== 200) throw new Error(`Could not read project ${projectKey}: ${jiraError(p)}`);
+  const pairs = (p.body.issueTypes || []).map((t) => ({ projectId: p.body.id, issueTypeId: t.id }));
+  const w = await asAppJson(route`/rest/api/3/workflows?expand=values.transitions`, {
+    method: 'POST',
+    body: JSON.stringify({ projectAndIssueTypes: pairs }),
+  });
+  if (w.status !== 200) throw new Error(`Could not read workflows: ${jiraError(w)}`);
+  const doneRefs = new Set((w.body.statuses || []).filter((s) => s.statusCategory === 'DONE').map((s) => s.statusReference));
+  return { project: p.body, statuses: w.body.statuses || [], workflows: w.body.workflows || [], doneRefs };
+};
+
+const describe = (wf, doneRefs) => {
+  const done = wf.transitions.filter((t) => doneRefs.has(t.toStatusReference));
+  return {
+    name: wf.name,
+    editable: wf.isEditable !== false,
+    doneTransitions: done.map((t) => ({ id: t.id, name: t.name, gated: (t.validators || []).some(isOurValidator) })),
+  };
+};
+
+export const gateStatus = async (projectKey) => {
+  const { project, workflows, doneRefs } = await readProjectWorkflows(projectKey);
+  const list = workflows.map((wf) => describe(wf, doneRefs));
+  const all = list.flatMap((w) => w.doneTransitions);
+  return {
+    projectKey: project.key,
+    projectName: project.name,
+    workflows: list,
+    attached: all.length > 0 && all.every((t) => t.gated),
+    partial: all.some((t) => t.gated) && !all.every((t) => t.gated),
+  };
+};
+
+// mode "attach": add our validator to every transition into a Done-category status.
+// mode "detach": remove it from every transition.
+const patchWorkflows = async (projectKey, mode) => {
+  const { statuses, workflows, doneRefs } = await readProjectWorkflows(projectKey);
+  const key = gateExtensionKey();
+  const skipped = [];
+  const changed = [];
+  for (const wf of workflows) {
+    let touched = 0;
+    const transitions = wf.transitions.map((t) => {
+      const ours = (t.validators || []).filter(isOurValidator);
+      if (mode === 'detach') {
+        if (!ours.length) return t;
+        touched += 1;
+        return { ...t, validators: t.validators.filter((v) => !isOurValidator(v)) };
+      }
+      if (!doneRefs.has(t.toStatusReference) || ours.length) return t;
+      touched += 1;
+      return {
+        ...t,
+        validators: [
+          ...(t.validators || []),
+          { ruleKey: 'forge:expression-validator', parameters: { key, config: '{}', id: crypto.randomUUID(), disabled: 'false', tag: '' } },
+        ],
+      };
+    });
+    if (!touched) continue;
+    if (wf.isEditable === false) {
+      skipped.push(`${wf.name} (read-only system workflow)`);
+      continue;
+    }
+    changed.push({ wf, transitions, touched });
+  }
+  if (!changed.length) return { ok: true, changed: 0, skipped, message: mode === 'attach' ? 'Gate already attached.' : 'Gate was not attached.' };
+  const update = {
+    statuses: statuses.map(({ id, name, statusCategory, statusReference, description }) => ({ id, name, statusCategory, statusReference, description })),
+    workflows: changed.map(({ wf, transitions }) => ({ id: wf.id, version: wf.version, statuses: wf.statuses, transitions, description: wf.description })),
+  };
+  const up = await asAppJson(route`/rest/api/3/workflows/update`, { method: 'POST', body: JSON.stringify(update) });
+  if (up.status !== 200) return { ok: false, error: `Jira refused the workflow change: ${jiraError(up)}` };
+  return {
+    ok: true,
+    changed: changed.reduce((n, c) => n + c.touched, 0),
+    workflows: changed.map((c) => c.wf.name),
+    skipped,
+  };
+};
+
+export const attachGate = (projectKey) => patchWorkflows(projectKey, 'attach');
+export const detachGate = (projectKey) => patchWorkflows(projectKey, 'detach');

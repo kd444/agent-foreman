@@ -1,44 +1,214 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Text, Strong, Lozenge, Stack, Button, Link } from '@forge/react';
+import ForgeReconciler, {
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em,
+} from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-const Criterion = ({ c, ev }) => {
-  const fresh = ev && ev.criterionVersion === c.version;
-  const label = !ev ? 'NO PROOF' : fresh ? 'PROVEN' : 'STALE';
-  const appearance = !ev ? 'removed' : fresh ? 'success' : 'moved';
+const RULES = [
+  { value: 'any', label: 'Any proof' },
+  { value: 'pr-merged', label: 'Merged GitHub PR' },
+  { value: 'build-green', label: 'Green GitHub Actions run' },
+  { value: 'doc-link', label: 'Doc link' },
+  { value: 'text', label: 'Written explanation' },
+];
+const ruleOption = (v) => RULES.find((r) => r.value === v) || RULES[0];
+
+const STATE = {
+  proven: { label: 'PROVEN', appearance: 'success' },
+  missing: { label: 'NO PROOF', appearance: 'removed' },
+  stale: { label: 'STALE', appearance: 'moved' },
+  rejected: { label: 'REJECTED', appearance: 'removed' },
+  unverified: { label: 'UNVERIFIED', appearance: 'moved' },
+};
+
+const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage> : null);
+
+const Criterion = ({ row, onRecheck }) => {
+  const ev = row.evidence;
+  const st = STATE[row.state];
+  const v = ev?.verification;
   return (
     <Stack space="space.050">
       <Text>
-        <Lozenge appearance={appearance}>{label}</Lozenge> <Strong>{c.id}</Strong> (v{c.version}) {c.text}
+        <Lozenge appearance={st.appearance}>{st.label}</Lozenge> <Strong>{row.id}</Strong> (v{row.version}) {row.text}{' '}
+        <Tag text={ruleOption(row.proofRule).label} />
       </Text>
       {ev && (
         <Text>
-          Evidence: {ev.url ? <Link href={ev.url}>{ev.url}</Link> : ev.text} by {ev.actor?.accountId || ev.actor?.via || 'unknown'} at {ev.at}
+          Evidence: {ev.url ? <Link href={ev.url} openNewTab>{ev.url}</Link> : ev.text} by {ev.actor?.accountId || 'unknown'}
+          {ev.actor?.via ? ` via ${ev.actor.via}` : ''} at {ev.at}
         </Text>
       )}
+      {ev && row.verification !== 'not-required' && (
+        <Text>
+          <Em>Check: {row.verification}{v?.reason ? ` - ${v.reason}` : ''}</Em>
+        </Text>
+      )}
+      {ev && (row.state === 'rejected' || row.state === 'unverified') && (
+        <Inline><Button appearance="subtle" onClick={() => onRecheck(row.id)}>Re-check {row.id}</Button></Inline>
+      )}
+    </Stack>
+  );
+};
+
+// Editable list of {text, proofRule} rows, used when creating a contract.
+const CriteriaEditor = ({ rows, setRows }) => (
+  <Stack space="space.100">
+    {rows.map((r, i) => (
+      <Inline key={i} space="space.100" alignBlock="end">
+        <Box>
+          <Label labelFor={`ct${i}`}>C{i + 1}</Label>
+          <Textfield id={`ct${i}`} value={r.text} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+        </Box>
+        <Box>
+          <Select
+            inputId={`cr${i}`}
+            options={RULES}
+            value={ruleOption(r.proofRule)}
+            onChange={(o) => setRows(rows.map((x, j) => (j === i ? { ...x, proofRule: o.value } : x)))}
+          />
+        </Box>
+        <Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
+      </Inline>
+    ))}
+    <Inline><Button onClick={() => setRows([...rows, { text: '', proofRule: 'any' }])}>Add criterion</Button></Inline>
+  </Stack>
+);
+
+const CreateContract = ({ data, reload }) => {
+  const templates = data.templates || [];
+  const toOption = (t) => ({ label: `${t.name}${t.issueType ? ` (${t.issueType})` : ''}`, value: t.id });
+  const initial = templates.find((t) => t.id === data.suggestedTemplateId) || templates[0];
+  const [tpl, setTpl] = useState(initial ? toOption(initial) : null);
+  const [rows, setRows] = useState(initial ? initial.criteria.map((c) => ({ ...c })) : [{ text: '', proofRule: 'any' }]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const pick = (o) => {
+    setTpl(o);
+    const t = templates.find((x) => x.id === o.value);
+    if (t) setRows(t.criteria.map((c) => ({ ...c })));
+  };
+  const save = async () => {
+    setBusy(true);
+    const r = await invoke('createContract', { criteria: rows.filter((x) => x.text.trim()), templateId: tpl?.value || null });
+    setBusy(false);
+    if (r.error) return setMsg({ ok: false, text: r.error });
+    return reload();
+  };
+  return (
+    <Stack space="space.150">
+      <Text>No Done Contract for {data.issueKey} yet. Pick a template, adjust the criteria, then save.</Text>
+      {templates.length > 0 && (
+        <Box>
+          <Label labelFor="tpl">Template</Label>
+          <Select inputId="tpl" options={templates.map(toOption)} value={tpl} onChange={pick} />
+        </Box>
+      )}
+      <CriteriaEditor rows={rows} setRows={setRows} />
+      <Result msg={msg} />
+      <Inline><Button appearance="primary" onClick={save} isDisabled={busy}>{busy ? 'Saving...' : 'Create Done Contract'}</Button></Inline>
+    </Stack>
+  );
+};
+
+const ProofForm = ({ rows, onDone }) => {
+  const opts = rows.map((r) => ({ label: `${r.id} ${r.text.slice(0, 50)}`, value: r.id }));
+  const [crit, setCrit] = useState(null);
+  const [url, setUrl] = useState('');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const submit = async () => {
+    if (!crit) return setMsg({ ok: false, text: 'Pick a criterion.' });
+    setBusy(true);
+    const r = await invoke('submitEvidence', { criterionId: crit.value, url, text });
+    setBusy(false);
+    if (r.error) return setMsg({ ok: false, text: r.error });
+    const v = r.verification;
+    setMsg({ ok: v.status !== 'rejected', text: `Saved. Check: ${v.status}${v.reason ? ` - ${v.reason}` : ''}` });
+    setUrl('');
+    setText('');
+    return onDone();
+  };
+  return (
+    <Stack space="space.100">
+      <Strong>Add proof</Strong>
+      <Select inputId="pc" options={opts} value={crit} onChange={setCrit} placeholder="Criterion" />
+      <Textfield value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Proof URL (PR, CI run, doc)" />
+      <Textfield value={text} onChange={(e) => setText(e.target.value)} placeholder="Or a short written explanation" />
+      <Result msg={msg} />
+      <Inline><Button appearance="primary" onClick={submit} isDisabled={busy}>{busy ? 'Checking...' : 'Submit proof'}</Button></Inline>
+    </Stack>
+  );
+};
+
+const EditForm = ({ rows, onDone }) => {
+  const opts = [{ label: 'New criterion', value: '__new' }, ...rows.map((r) => ({ label: `${r.id} ${r.text.slice(0, 50)}`, value: r.id }))];
+  const [crit, setCrit] = useState(null);
+  const [text, setText] = useState('');
+  const [rule, setRule] = useState(RULES[0]);
+  const [msg, setMsg] = useState(null);
+  const pick = (o) => {
+    setCrit(o);
+    const r = rows.find((x) => x.id === o.value);
+    setText(r ? r.text : '');
+    setRule(ruleOption(r ? r.proofRule : 'any'));
+  };
+  const save = async () => {
+    if (!crit) return setMsg({ ok: false, text: 'Pick a criterion or "New criterion".' });
+    const r = crit.value === '__new'
+      ? await invoke('addCriterion', { text, proofRule: rule.value })
+      : await invoke('editCriterion', { criterionId: crit.value, text, proofRule: rule.value });
+    if (r.error) return setMsg({ ok: false, text: r.error });
+    setMsg({ ok: true, text: r.unchanged ? 'No change.' : crit.value === '__new' ? `Added ${r.criterionId}.` : `Saved. Old proof for ${crit.value} is now stale.` });
+    setCrit(null);
+    setText('');
+    return onDone();
+  };
+  return (
+    <Stack space="space.100">
+      <Strong>Add or edit a criterion</Strong>
+      <Text>Editing a criterion's text or rule makes its existing proof stale.</Text>
+      <Select inputId="ec" options={opts} value={crit} onChange={pick} placeholder="Criterion" />
+      <Textfield value={text} onChange={(e) => setText(e.target.value)} placeholder="Criterion text" />
+      <Select inputId="er" options={RULES} value={rule} onChange={setRule} />
+      <Result msg={msg} />
+      <Inline><Button onClick={save}>Save criterion</Button></Inline>
     </Stack>
   );
 };
 
 const App = () => {
   const [data, setData] = useState(null);
+  const [panel, setPanel] = useState(null);
+  const [msg, setMsg] = useState(null);
   const load = () => invoke('getContract').then(setData);
   useEffect(() => {
     load();
   }, []);
+  const recheck = async (criterionId) => {
+    const r = await invoke('reverify', { criterionId });
+    setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
+    load();
+  };
   if (!data) return <Text>Loading Done Contract...</Text>;
-  if (!data.contract) return <Text>No Done Contract for {data.issueKey}.</Text>;
+  if (!data.contract) return <CreateContract data={data} reload={load} />;
   const r = data.readiness;
   return (
-    <Stack space="space.100">
+    <Stack space="space.150">
       <Text>
         <Strong>Done Contract v{data.contract.version}</Strong>: {r.proven} of {r.total} proven{' '}
         <Lozenge appearance={r.ready ? 'success' : 'removed'}>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
       </Text>
-      {data.contract.criteria.map((c) => (
-        <Criterion key={c.id} c={c} ev={data.contract.evidence[c.id]} />
-      ))}
-      <Button onClick={load}>Refresh</Button>
+      {data.rows.map((row) => <Criterion key={row.id} row={row} onRecheck={recheck} />)}
+      <Result msg={msg} />
+      <ButtonGroup>
+        <Button onClick={load}>Refresh</Button>
+        <Button onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof</Button>
+        <Button onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
+      </ButtonGroup>
+      {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
+      {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
     </Stack>
   );
 };

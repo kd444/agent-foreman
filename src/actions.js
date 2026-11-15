@@ -1,5 +1,8 @@
-import { loadContract, readiness, addEvidence, editCriterion, describeActor } from './contract';
-import { transitionToDone } from './jira';
+import { loadContract, readiness, addEvidence, editCriterion, describeActor } from './contract.js';
+import { verificationStatus, ruleOf, isFresh, summarize } from './readiness.js';
+import { loadSettings } from './settings.js';
+import { publicSettings } from './settingsModel.js';
+import { transitionToDone } from './jira.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
@@ -21,7 +24,18 @@ export const getContract = async (payload, context) => {
         id: c.id,
         text: c.text,
         version: c.version,
-        evidence: ev ? { url: ev.url, text: ev.text, by: ev.actor?.accountId, at: ev.at, fresh: ev.criterionVersion === c.version } : null,
+        proofRule: ruleOf(c),
+        evidence: ev
+          ? {
+            url: ev.url,
+            text: ev.text,
+            by: ev.actor?.accountId,
+            via: ev.actor?.via || null,
+            at: ev.at,
+            fresh: isFresh(c, ev),
+            verification: { ...(ev.verification || {}), status: verificationStatus(c, ev) },
+          }
+          : null,
       };
     }),
     readiness: readiness(contract),
@@ -33,7 +47,9 @@ export const submitEvidence = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
-  return addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, describeActor(payload, context));
+  const actor = describeActor(payload, context);
+  if (payload?.agentName) actor.selfReportedAgent = String(payload.agentName).slice(0, 80);
+  return addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor);
 };
 
 export const checkDoneReady = async (payload, context) => {
@@ -41,12 +57,7 @@ export const checkDoneReady = async (payload, context) => {
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
   const r = readiness(await loadContract(issueKey));
-  const summary = !r.hasContract
-    ? `${issueKey} has no Done Contract.`
-    : r.ready
-      ? `${issueKey} is ready for Done: ${r.proven} of ${r.total} criteria proven.`
-      : `${issueKey} is NOT ready: ${r.missing.length} of ${r.total} missing evidence, ${r.stale.length} stale.`;
-  return { issueKey, summary, ...r };
+  return { issueKey, summary: summarize(issueKey, r), ...r };
 };
 
 export const editCriterionAction = async (payload, context) => {
@@ -54,7 +65,7 @@ export const editCriterionAction = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId || !payload?.newText) return { error: 'issueKey, criterionId and newText are required' };
-  return editCriterion(issueKey, criterionId, payload.newText, describeActor(payload, context));
+  return editCriterion(issueKey, criterionId, { text: payload.newText, proofRule: payload.proofRule || undefined }, describeActor(payload, context));
 };
 
 export const moveToDone = async (payload, context) => {
@@ -62,4 +73,10 @@ export const moveToDone = async (payload, context) => {
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
   return transitionToDone(issueKey, 'user');
+};
+
+// Read-only: voice persona + policy, so any voice agent / MCP client can configure itself.
+export const getForemanSettings = async (payload, context) => {
+  logCall('get-foreman-settings', payload, context);
+  return publicSettings(await loadSettings());
 };
