@@ -1,0 +1,1 @@
+{"status": "diverged", "ahead_by": 2, "behind_by": 1, "total_commits": 2, "files": [{"filename": "public/app.js", "status": "modified"}, {"filename": "tests/foreman/C3.spec.ts", "status": "modified"}]}

@@ -1,0 +1,595 @@
+{
+  "id": 43763424789,
+  "name": "Auto Start CI",
+  "node_id": "WFR_kwLOAZ7xs88AAAAKMIDeFQ",
+  "head_branch": "main",
+  "head_sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+  "path": ".github/workflows/auto-start-ci.yml",
+  "display_title": "Auto Start CI",
+  "run_number": 263347,
+  "event": "schedule",
+  "status": "completed",
+  "conclusion": "success",
+  "workflow_id": 2064336,
+  "check_suite_id": 118480784331,
+  "check_suite_node_id": "CS_kwDOAZ7xs88AAAAblgFLyw",
+  "url": "https://api.github.com/repos/nodejs/node/actions/runs/43763424789",
+  "html_url": "https://github.com/nodejs/node/actions/runs/43763424789",
+  "pull_requests": [
+    {
+      "url": "https://api.github.com/repos/sujal-naidu-98/node-Sujal/pulls/1",
+      "id": 3555104423,
+      "number": 1,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "update-readme",
+        "sha": "ec1a2396380538a6a823a0b4ae8a17670fa36caa",
+        "repo": {
+          "id": 1215804250,
+          "url": "https://api.github.com/repos/sujal-naidu-98/node-Sujal",
+          "name": "node-Sujal"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/Reality2byte/node/pulls/247",
+      "id": 2898804667,
+      "number": 247,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "6f941fcfba50fe7c3a342ed2066770aecaaa9b5a",
+        "repo": {
+          "id": 968248422,
+          "url": "https://api.github.com/repos/Reality2byte/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/Pe44e/node/pulls/100",
+      "id": 2846671588,
+      "number": 100,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "dependabot/github_actions/github/codeql-action-3.29.5",
+        "sha": "7c070571e9a356fb993e89360f8bae9b0b0f1d6f",
+        "repo": {
+          "id": 1033555240,
+          "url": "https://api.github.com/repos/Pe44e/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/fieropheonix6/node/pulls/114",
+      "id": 2750785985,
+      "number": 114,
+      "head": {
+        "ref": "main",
+        "sha": "80fb4fe2a2e23d3964db7ca8d3138b4630c0d3b1",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "ceaead7c5950122f5c2f4d33a590ab61855a9fb6",
+        "repo": {
+          "id": 395649974,
+          "url": "https://api.github.com/repos/fieropheonix6/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/Graybar-codespace/node/pulls/7",
+      "id": 2132011695,
+      "number": 7,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "ec4b85d609346fb7c712b9268e2ba2441a617722",
+        "repo": {
+          "id": 812120015,
+          "url": "https://api.github.com/repos/Graybar-codespace/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/automatik-engineering/node/pulls/6",
+      "id": 2097895337,
+      "number": 6,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "cd32322b330314a7a7da221a74018f0904c8a7f5",
+        "repo": {
+          "id": 863878545,
+          "url": "https://api.github.com/repos/automatik-engineering/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/AKJUS/node/pulls/24",
+      "id": 2072944105,
+      "number": 24,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "1091dfed32edefc230b6ae7acf97825e8c2ad7e5",
+        "repo": {
+          "id": 840090996,
+          "url": "https://api.github.com/repos/AKJUS/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/ChainSafe/node_debug/pulls/17",
+      "id": 1729095509,
+      "number": 17,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "1852e9eb2e26f36694598475fcec7b24fdfaa609",
+        "repo": {
+          "id": 743396808,
+          "url": "https://api.github.com/repos/ChainSafe/node_debug",
+          "name": "node_debug"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/Alexey0312/node/pulls/16",
+      "id": 1577737321,
+      "number": 16,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "c53877fb1d08520674ca6181f277f9105ec8207b",
+        "repo": {
+          "id": 671515617,
+          "url": "https://api.github.com/repos/Alexey0312/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/hemanth/node/pulls/343",
+      "id": 1371543860,
+      "number": 343,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "c0459010b63e35fd1ce23023f649e481216d97ab",
+        "repo": {
+          "id": 130920162,
+          "url": "https://api.github.com/repos/hemanth/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/kkpan11/node/pulls/54",
+      "id": 1367430779,
+      "number": 54,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "a6ece286045ba6189618110e7d8b5e0f5d9d3f44",
+        "repo": {
+          "id": 633366076,
+          "url": "https://api.github.com/repos/kkpan11/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/16CentAstrology/node/pulls/2",
+      "id": 1293612994,
+      "number": 2,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "ec00e8f5f0e0c0d5035eb4346d56b09ab46b8ad1",
+        "repo": {
+          "id": 589874063,
+          "url": "https://api.github.com/repos/16CentAstrology/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/sbaayel/node/pulls/1",
+      "id": 1094051195,
+      "number": 1,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "master",
+        "sha": "1d9511127c419ec116b3ddf5fc7a59e8f0f1c1e4",
+        "repo": {
+          "id": 237314181,
+          "url": "https://api.github.com/repos/sbaayel/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/lokera666/node/pulls/5",
+      "id": 1083333893,
+      "number": 5,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "7f7a899fa5f3b192d4f503f6602f24f7ff4ec57a",
+        "repo": {
+          "id": 520153798,
+          "url": "https://api.github.com/repos/lokera666/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/turlodales/node/pulls/1",
+      "id": 1014368634,
+      "number": 1,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "7f7a899fa5f3b192d4f503f6602f24f7ff4ec57a",
+        "repo": {
+          "id": 520075721,
+          "url": "https://api.github.com/repos/turlodales/node",
+          "name": "node"
+        }
+      }
+    },
+    {
+      "url": "https://api.github.com/repos/cesarmorteo/node/pulls/1",
+      "id": 992345917,
+      "number": 1,
+      "head": {
+        "ref": "main",
+        "sha": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+        "repo": {
+          "id": 27193779,
+          "url": "https://api.github.com/repos/nodejs/node",
+          "name": "node"
+        }
+      },
+      "base": {
+        "ref": "master",
+        "sha": "6fc6ba74f557ef83492be3671fdaf103a58b6fc9",
+        "repo": {
+          "id": 452059842,
+          "url": "https://api.github.com/repos/cesarmorteo/node",
+          "name": "node"
+        }
+      }
+    }
+  ],
+  "created_at": "2026-11-15T21:23:30Z",
+  "updated_at": "2026-11-15T21:23:40Z",
+  "actor": {
+    "login": "sxa",
+    "id": 6487691,
+    "node_id": "MDQ6VXNlcjY0ODc2OTE=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/6487691?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/sxa",
+    "html_url": "https://github.com/sxa",
+    "followers_url": "https://api.github.com/users/sxa/followers",
+    "following_url": "https://api.github.com/users/sxa/following{/other_user}",
+    "gists_url": "https://api.github.com/users/sxa/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/sxa/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/sxa/subscriptions",
+    "organizations_url": "https://api.github.com/users/sxa/orgs",
+    "repos_url": "https://api.github.com/users/sxa/repos",
+    "events_url": "https://api.github.com/users/sxa/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/sxa/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "run_attempt": 1,
+  "referenced_workflows": [
+
+  ],
+  "run_started_at": "2026-11-15T21:23:30Z",
+  "triggering_actor": {
+    "login": "sxa",
+    "id": 6487691,
+    "node_id": "MDQ6VXNlcjY0ODc2OTE=",
+    "avatar_url": "https://avatars.githubusercontent.com/u/6487691?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/sxa",
+    "html_url": "https://github.com/sxa",
+    "followers_url": "https://api.github.com/users/sxa/followers",
+    "following_url": "https://api.github.com/users/sxa/following{/other_user}",
+    "gists_url": "https://api.github.com/users/sxa/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/sxa/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/sxa/subscriptions",
+    "organizations_url": "https://api.github.com/users/sxa/orgs",
+    "repos_url": "https://api.github.com/users/sxa/repos",
+    "events_url": "https://api.github.com/users/sxa/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/sxa/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "jobs_url": "https://api.github.com/repos/nodejs/node/actions/runs/43763424789/jobs",
+  "logs_url": "https://api.github.com/repos/nodejs/node/actions/runs/43763424789/logs",
+  "check_suite_url": "https://api.github.com/repos/nodejs/node/check-suites/118480784331",
+  "artifacts_url": "https://api.github.com/repos/nodejs/node/actions/runs/43763424789/artifacts",
+  "cancel_url": "https://api.github.com/repos/nodejs/node/actions/runs/43763424789/cancel",
+  "rerun_url": "https://api.github.com/repos/nodejs/node/actions/runs/43763424789/rerun",
+  "previous_attempt_url": null,
+  "workflow_url": "https://api.github.com/repos/nodejs/node/actions/workflows/2064336",
+  "head_commit": {
+    "id": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
+    "tree_id": "671ffaba9f9b5890fee3b0ae4371f5c6dc27cbf7",
+    "message": "fs,path: fix glob globstar section bounds\n\nThe last start index of each globstar-delimited body section was\ncomputed from the non-globstar prefix counts in reverse order. When\nsections have different lengths, the bound is too tight, so paths\nsuch as `a/b/c/d/e` failed to match `**/a/b/c/**/d/**`. This affected\n`path.matchesGlob()` and `exclude` patterns in `fs.glob()`.\n\nCompute the bound from the number of non-globstar parts in the\nsection and every section after it.\n\nSigned-off-by: Gürgün Dayıoğlu <hey@gurgun.day>\nPR-URL: https://github.com/nodejs/node/pull/66738\nReviewed-By: Aviv Keller <me@aviv.sh>\nReviewed-By: Efe Karasakal <hi@efe.dev>",
+    "timestamp": "2026-11-15T19:15:27Z",
+    "author": {
+      "name": "Gürgün Dayıoğlu",
+      "email": "hey@gurgun.day"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com"
+    }
+  },
+  "repository": {
+    "id": 27193779,
+    "node_id": "MDEwOlJlcG9zaXRvcnkyNzE5Mzc3OQ==",
+    "name": "node",
+    "full_name": "nodejs/node",
+    "private": false,
+    "owner": {
+      "login": "nodejs",
+      "id": 9950313,
+      "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5NTAzMTM=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/9950313?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/nodejs",
+      "html_url": "https://github.com/nodejs",
+      "followers_url": "https://api.github.com/users/nodejs/followers",
+      "following_url": "https://api.github.com/users/nodejs/following{/other_user}",
+      "gists_url": "https://api.github.com/users/nodejs/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/nodejs/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/nodejs/subscriptions",
+      "organizations_url": "https://api.github.com/users/nodejs/orgs",
+      "repos_url": "https://api.github.com/users/nodejs/repos",
+      "events_url": "https://api.github.com/users/nodejs/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/nodejs/received_events",
+      "type": "Organization",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "html_url": "https://github.com/nodejs/node",
+    "description": "Node.js JavaScript runtime ✨🐢🚀✨",
+    "fork": false,
+    "url": "https://api.github.com/repos/nodejs/node",
+    "forks_url": "https://api.github.com/repos/nodejs/node/forks",
+    "keys_url": "https://api.github.com/repos/nodejs/node/keys{/key_id}",
+    "collaborators_url": "https://api.github.com/repos/nodejs/node/collaborators{/collaborator}",
+    "teams_url": "https://api.github.com/repos/nodejs/node/teams",
+    "hooks_url": "https://api.github.com/repos/nodejs/node/hooks",
+    "issue_events_url": "https://api.github.com/repos/nodejs/node/issues/events{/number}",
+    "events_url": "https://api.github.com/repos/nodejs/node/events",
+    "assignees_url": "https://api.github.com/repos/nodejs/node/assignees{/user}",
+    "branches_url": "https://api.github.com/repos/nodejs/node/branches{/branch}",
+    "tags_url": "https://api.github.com/repos/nodejs/node/tags",
+    "blobs_url": "https://api.github.com/repos/nodejs/node/git/blobs{/sha}",
+    "git_tags_url": "https://api.github.com/repos/nodejs/node/git/tags{/sha}",
+    "git_refs_url": "https://api.github.com/repos/nodejs/node/git/refs{/sha}",
+    "trees_url": "https://api.github.com/repos/nodejs/node/git/trees{/sha}",
+    "statuses_url": "https://api.github.com/repos/nodejs/node/statuses/{sha}",
+    "languages_url": "https://api.github.com/repos/nodejs/node/languages",
+    "stargazers_url": "https://api.github.com/repos/nodejs/node/stargazers",
+    "contributors_url": "https://api.github.com/repos/nodejs/node/contributors",
+    "subscribers_url": "https://api.github.com/repos/nodejs/node/subscribers",
+    "subscription_url": "https://api.github.com/repos/nodejs/node/subscription",
+    "commits_url": "https://api.github.com/repos/nodejs/node/commits{/sha}",
+    "git_commits_url": "https://api.github.com/repos/nodejs/node/git/commits{/sha}",
+    "comments_url": "https://api.github.com/repos/nodejs/node/comments{/number}",
+    "issue_comment_url": "https://api.github.com/repos/nodejs/node/issues/comments{/number}",
+    "contents_url": "https://api.github.com/repos/nodejs/node/contents/{+path}",
+    "compare_url": "https://api.github.com/repos/nodejs/node/compare/{base}...{head}",
+    "merges_url": "https://api.github.com/repos/nodejs/node/merges",
+    "archive_url": "https://api.github.com/repos/nodejs/node/{archive_format}{/ref}",
+    "downloads_url": "https://api.github.com/repos/nodejs/node/downloads",
+    "issues_url": "https://api.github.com/repos/nodejs/node/issues{/number}",
+    "pulls_url": "https://api.github.com/repos/nodejs/node/pulls{/number}",
+    "milestones_url": "https://api.github.com/repos/nodejs/node/milestones{/number}",
+    "notifications_url": "https://api.github.com/repos/nodejs/node/notifications{?since,all,participating}",
+    "labels_url": "https://api.github.com/repos/nodejs/node/labels{/name}",
+    "releases_url": "https://api.github.com/repos/nodejs/node/releases{/id}",
+    "deployments_url": "https://api.github.com/repos/nodejs/node/deployments"
+  },
+  "head_repository": {
+    "id": 27193779,
+    "node_id": "MDEwOlJlcG9zaXRvcnkyNzE5Mzc3OQ==",
+    "name": "node",
+    "full_name": "nodejs/node",
+    "private": false,
+    "owner": {
+      "login": "nodejs",
+      "id": 9950313,
+      "node_id": "MDEyOk9yZ2FuaXphdGlvbjk5NTAzMTM=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/9950313?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/nodejs",
+      "html_url": "https://github.com/nodejs",
+      "followers_url": "https://api.github.com/users/nodejs/followers",
+      "following_url": "https://api.github.com/users/nodejs/following{/other_user}",
+      "gists_url": "https://api.github.com/users/nodejs/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/nodejs/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/nodejs/subscriptions",
+      "organizations_url": "https://api.github.com/users/nodejs/orgs",
+      "repos_url": "https://api.github.com/users/nodejs/repos",
+      "events_url": "https://api.github.com/users/nodejs/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/nodejs/received_events",
+      "type": "Organization",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "html_url": "https://github.com/nodejs/node",
+    "description": "Node.js JavaScript runtime ✨🐢🚀✨",
+    "fork": false,
+    "url": "https://api.github.com/repos/nodejs/node",
+    "forks_url": "https://api.github.com/repos/nodejs/node/forks",
+    "keys_url": "https://api.github.com/repos/nodejs/node/keys{/key_id}",
+    "collaborators_url": "https://api.github.com/repos/nodejs/node/collaborators{/collaborator}",
+    "teams_url": "https://api.github.com/repos/nodejs/node/teams",
+    "hooks_url": "https://api.github.com/repos/nodejs/node/hooks",
+    "issue_events_url": "https://api.github.com/repos/nodejs/node/issues/events{/number}",
+    "events_url": "https://api.github.com/repos/nodejs/node/events",
+    "assignees_url": "https://api.github.com/repos/nodejs/node/assignees{/user}",
+    "branches_url": "https://api.github.com/repos/nodejs/node/branches{/branch}",
+    "tags_url": "https://api.github.com/repos/nodejs/node/tags",
+    "blobs_url": "https://api.github.com/repos/nodejs/node/git/blobs{/sha}",
+    "git_tags_url": "https://api.github.com/repos/nodejs/node/git/tags{/sha}",
+    "git_refs_url": "https://api.github.com/repos/nodejs/node/git/refs{/sha}",
+    "trees_url": "https://api.github.com/repos/nodejs/node/git/trees{/sha}",
+    "statuses_url": "https://api.github.com/repos/nodejs/node/statuses/{sha}",
+    "languages_url": "https://api.github.com/repos/nodejs/node/languages",
+    "stargazers_url": "https://api.github.com/repos/nodejs/node/stargazers",
+    "contributors_url": "https://api.github.com/repos/nodejs/node/contributors",
+    "subscribers_url": "https://api.github.com/repos/nodejs/node/subscribers",
+    "subscription_url": "https://api.github.com/repos/nodejs/node/subscription",
+    "commits_url": "https://api.github.com/repos/nodejs/node/commits{/sha}",
+    "git_commits_url": "https://api.github.com/repos/nodejs/node/git/commits{/sha}",
+    "comments_url": "https://api.github.com/repos/nodejs/node/comments{/number}",
+    "issue_comment_url": "https://api.github.com/repos/nodejs/node/issues/comments{/number}",
+    "contents_url": "https://api.github.com/repos/nodejs/node/contents/{+path}",
+    "compare_url": "https://api.github.com/repos/nodejs/node/compare/{base}...{head}",
+    "merges_url": "https://api.github.com/repos/nodejs/node/merges",
+    "archive_url": "https://api.github.com/repos/nodejs/node/{archive_format}{/ref}",
+    "downloads_url": "https://api.github.com/repos/nodejs/node/downloads",
+    "issues_url": "https://api.github.com/repos/nodejs/node/issues{/number}",
+    "pulls_url": "https://api.github.com/repos/nodejs/node/pulls{/number}",
+    "milestones_url": "https://api.github.com/repos/nodejs/node/milestones{/number}",
+    "notifications_url": "https://api.github.com/repos/nodejs/node/notifications{?since,all,participating}",
+    "labels_url": "https://api.github.com/repos/nodejs/node/labels{/name}",
+    "releases_url": "https://api.github.com/repos/nodejs/node/releases{/id}",
+    "deployments_url": "https://api.github.com/repos/nodejs/node/deployments"
+  }
+}

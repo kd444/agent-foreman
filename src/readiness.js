@@ -1,6 +1,13 @@
 // Pure Done Contract logic (no Forge imports) so it can be unit-tested with node:test.
 
-export const PROOF_RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text'];
+export const PROOF_RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text', 'linked-pr-merged', 'linked-build-green'];
+// Rules whose proof is read from Jira's own links, so no URL or text is needed.
+export const URL_LESS_RULES = ['linked-pr-merged', 'linked-build-green'];
+
+// Bump a rule's version when its checker gets stricter: older "verified" results stop counting.
+export const CHECKER_VERSIONS = { 'build-green': 2 };
+const OUTDATED_REASON = 'Checked by an older, weaker checker; re-check this proof';
+const isOutdated = (rule, v) => v?.status === 'verified' && (v.checkerVersion || 1) < (CHECKER_VERSIONS[rule] || 1);
 
 // Older (spike) criteria have no proofRule; they behave like "any".
 export const ruleOf = (criterion) => (PROOF_RULES.includes(criterion?.proofRule) ? criterion.proofRule : 'any');
@@ -12,9 +19,14 @@ export const isFresh = (criterion, evidence) =>
 // Rule "any" never needs verification, even for old evidence stored before verification existed.
 export const verificationStatus = (criterion, evidence) => {
   if (!evidence) return null;
-  if (ruleOf(criterion) === 'any') return 'not-required';
+  const rule = ruleOf(criterion);
+  if (rule === 'any') return 'not-required';
+  if (isOutdated(rule, evidence.verification)) return 'unverified';
   return evidence.verification?.status || 'unverified';
 };
+
+export const verificationReason = (criterion, evidence) =>
+  isOutdated(ruleOf(criterion), evidence?.verification) ? OUTDATED_REASON : evidence?.verification?.reason || null;
 
 export const isProven = (criterion, evidence) => {
   if (!isFresh(criterion, evidence)) return false;
@@ -47,8 +59,8 @@ export const readiness = (contract) => {
       stale.push({ id: c.id, text: c.text, evidenceFor: ev.criterionVersion, current: c.version });
     } else {
       const s = verificationStatus(c, ev);
-      if (s === 'rejected') rejected.push({ id: c.id, text: c.text, reason: ev.verification?.reason || null });
-      else if (s !== 'verified' && s !== 'not-required') unverified.push({ id: c.id, text: c.text, reason: ev.verification?.reason || null });
+      if (s === 'rejected') rejected.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
+      else if (s !== 'verified' && s !== 'not-required') unverified.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
     }
   }
   const blocked = missing.length + stale.length + rejected.length + unverified.length;

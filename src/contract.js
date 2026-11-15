@@ -1,7 +1,8 @@
 import { kvs } from '@forge/kvs';
 import { fetch } from '@forge/api';
-import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES } from './readiness.js';
+import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES } from './readiness.js';
 import { verifyEvidence } from './verify/index.js';
+import { fetchTestForApproval } from './verify/github.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -30,15 +31,20 @@ export const createContract = async (issueKey, criteria, actor, templateId = nul
   return { ok: true, contract, readiness: readiness(contract) };
 };
 
-const runCheck = (criterion, { url, text }) => verifyEvidence(ruleOf(criterion), { url, text }, { fetch });
+// GitHub answers are cached in KVS (key ghcache:<sha256 of path>) to stay under 60 requests/hour.
+const kvsCache = { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) };
 
-export const addEvidence = async (issueKey, criterionId, { url, text }, actor) => {
+// opts.graph: Teamwork Graph reader, only passed from user-context callers (see src/graph.js).
+const runCheck = (criterion, { url, text }, opts = {}) =>
+  verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null }, { criterion });
+
+export const addEvidence = async (issueKey, criterionId, { url, text }, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   if (!criterion) return { error: `Criterion ${criterionId} not found. Valid ids: ${contract.criteria.map((c) => c.id).join(', ')}` };
-  if (!url && !text) return { error: 'Provide evidenceUrl or evidenceText.' };
-  const verification = await runCheck(criterion, { url, text });
+  if (!url && !text && !URL_LESS_RULES.includes(ruleOf(criterion))) return { error: 'Provide evidenceUrl or evidenceText.' };
+  const verification = await runCheck(criterion, { url, text }, opts);
   const now = new Date().toISOString();
   contract.evidence[criterionId] = {
     url: url || null,
@@ -54,17 +60,42 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor) =
 };
 
 // Re-run the checker on existing evidence (e.g. the PR got merged after the proof was submitted).
-export const reverifyEvidence = async (issueKey, criterionId, actor) => {
+export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   const ev = contract.evidence[criterionId];
   if (!criterion || !ev) return { error: `No evidence on ${criterionId} to re-check.` };
-  const verification = await runCheck(criterion, ev);
+  const verification = await runCheck(criterion, ev, opts);
   ev.verification = verification;
   contract.history.push({ at: verification.checkedAt, actor, event: 'reverified', criterionId, verification: verification.status });
   await saveContract(contract);
   return { ok: true, criterionId, verification, readiness: readiness(contract) };
+};
+
+// A human approves the generated test for one criterion version: pin repo, path and git blob sha.
+// Deliberately not exposed as a Rovo/MCP action, so an agent can't approve its own test.
+const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
+const PATH_RE = /^(?!.*\.\.)[\w./-]+$/;
+export const approveTest = async (issueKey, criterionId, { repo, path, ref }, actor) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  const criterion = contract.criteria.find((c) => c.id === criterionId);
+  if (!criterion) return { error: `Criterion ${criterionId} not found.` };
+  const cleanRepo = String(repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+  const cleanPath = String(path || `tests/foreman/${criterionId}.spec.ts`).trim();
+  if (!REPO_RE.test(cleanRepo)) return { error: 'Repository must look like owner/repo.' };
+  if (!PATH_RE.test(cleanPath)) return { error: 'Test path looks invalid.' };
+  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch });
+  if (got.error) return { error: got.error };
+  const now = new Date().toISOString();
+  criterion.approvedTest = {
+    repo: cleanRepo, path: cleanPath, ref: got.ref, blobSha: got.blobSha, criterionVersion: criterion.version,
+    approvedBy: actor?.accountId || null, via: actor?.via || null, at: now,
+  };
+  contract.history.push({ at: now, actor, event: 'test-approved', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha });
+  await saveContract(contract);
+  return { ok: true, criterionId, approvedTest: criterion.approvedTest, readiness: readiness(contract) };
 };
 
 // Change text and/or proof rule. Any real change bumps the version, so old evidence goes stale.

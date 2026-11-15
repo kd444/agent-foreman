@@ -1,0 +1,122 @@
+{
+    "issueId": "66417",
+    "issueKey": "FMN-8",
+    "at": "2026-11-15T21:20:51.041Z",
+    "twg": [
+        {
+            "label": "twg echo",
+            "status": 200,
+            "body": {
+                "data": {
+                    "echo": "hello"
+                },
+                "extensions": {
+                    "request_id": "f5eb1951-cb76-48e6-a7e1-760b72dd1bc0",
+                    "tId": "0b8d739fd3b88f427d54cbdd7603db5c"
+                }
+            }
+        },
+        {
+            "label": "twg jiraWorkItemDevelopmentArtifacts",
+            "status": 200,
+            "body": {
+                "data": {
+                    "jiraWorkItemDevelopmentArtifacts": {
+                        "edges": [
+                            {
+                                "node": {
+                                    "__typename": "ExternalPullRequest",
+                                    "id": "ari:cloud:graph::pull-request/activation/5d75dd99-2109-48ad-a871-25d0221ede23/06ea209d-26ca-4ecb-9b8d-37ca8a7a1b59",
+                                    "title": "FMN-8 demo PR (G8 probe, fake data)",
+                                    "status": "MERGED",
+                                    "url": "https://github.com/kd444/foreman-probe-demo/pull/1",
+                                    "displayId": "#1",
+                                    "lastUpdatedAt": "2026-11-15T21:20:14.563Z"
+                                }
+                            },
+                            {
+                                "node": {
+                                    "__typename": "ExternalBuild",
+                                    "id": "ari:cloud:graph::build/activation/5d75dd99-2109-48ad-a871-25d0221ede23/005e8d29-7c84-4f7e-9d32-07163352ea76",
+                                    "displayName": "foreman-probe CI #1 (fake data)",
+                                    "state": "SUCCESSFUL",
+                                    "url": "https://github.com/kd444/foreman-probe-demo/actions/runs/1",
+                                    "buildNumber": 1,
+                                    "pipelineId": "g8-probe-pipeline",
+                                    "lastUpdatedAt": "2026-11-15T21:20:14.563Z"
+                                }
+                            },
+                            {
+                                "node": {
+                                    "__typename": "ExternalRepository",
+                                    "id": "ari:cloud:graph::repository/activation/5d75dd99-2109-48ad-a871-25d0221ede23/82a03f6e-477d-4273-87f5-dd6219d1d90e"
+                                }
+                            }
+                        ],
+                        "pageInfo": {
+                            "hasNextPage": false
+                        }
+                    }
+                },
+                "extensions": {
+                    "request_id": "7e8f29bf-3f14-4269-9ccb-bff2bc7b2fef",
+                    "tId": "0b8d739fd3b88f427d54cbdd7603db5c"
+                }
+            }
+        },
+        {
+            "label": "twg jiraWorkItemLinkedExternalPullRequests",
+            "status": 200,
+            "body": {
+                "data": {
+                    "jiraWorkItemLinkedExternalPullRequests": {
+                        "edges": [
+                            {
+                                "node": {
+                                    "__typename": "ExternalPullRequest",
+                                    "id": "ari:cloud:graph::pull-request/activation/5d75dd99-2109-48ad-a871-25d0221ede23/06ea209d-26ca-4ecb-9b8d-37ca8a7a1b59",
+                                    "title": "FMN-8 demo PR (G8 probe, fake data)",
+                                    "status": "MERGED",
+                                    "url": "https://github.com/kd444/foreman-probe-demo/pull/1",
+                                    "displayId": "#1"
+                                }
+                            }
+                        ]
+                    }
+                },
+                "extensions": {
+                    "request_id": "ab026053-874a-4f0d-90e3-95dd4dda6193",
+                    "tId": "0b8d739fd3b88f427d54cbdd7603db5c"
+                }
+            }
+        }
+    ],
+    "devStatusUser": [
+        {
+            "label": "user dev-status summary",
+            "error": "Authentication Required"
+        },
+        {
+            "label": "user dev-status detail pullrequest",
+            "error": "Authentication Required"
+        }
+    ],
+    "devStatusApp": [
+        {
+            "label": "app dev-status summary",
+            "status": 401,
+            "body": {
+                "code": 401,
+                "message": "Unauthorized; scope does not match"
+            }
+        },
+        {
+            "label": "app dev-status detail pullrequest",
+            "status": 401,
+            "body": {
+                "code": 401,
+                "message": "Unauthorized; scope does not match"
+            }
+        }
+    ]
+}

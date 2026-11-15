@@ -1,42 +1,163 @@
-// GitHub checkers using the public, unauthenticated REST API (60 requests/hour per IP).
+// GitHub checkers using the public, unauthenticated REST API.
 // Anything other than a clear answer from GitHub is "unverified", never "verified".
+import { makeGh, ghTrouble } from './gh.js';
+import { criterionHash } from './hash.js';
 
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
 const RUN_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)(?:[/?#].*)?$/i;
 
-const ghGet = async (fetchFn, path) =>
-  fetchFn(`https://api.github.com${path}`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman-forge-app' },
-  });
+export const WORKFLOW_NAME = 'Foreman Verify';
+export const WORKFLOW_PATH = '.github/workflows/foreman-verify.yml';
+export const TEST_STEP_NAME = 'Run criterion test';
+// Anything that decides what gets tested or how the result is reported (from the G11 spike).
+export const PROTECTED_PATHS = [
+  /^tests\/foreman\//,
+  /^\.github\/workflows\//,
+  /^\.github\/actions\//,
+  /^playwright\.config\.[cm]?[jt]s$/,
+  /^foreman\//,
+  /^package(-lock)?\.json$/,
+];
+const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
+const HEADER_RE = /^\/\/\s*foreman-criterion-hash:\s*([0-9a-f]{64})/m;
 
-const unexpected = (res, what) => {
-  if (res.status === 403 || res.status === 429) return { status: 'unverified', reason: 'GitHub rate limit hit; try again later' };
-  return { status: 'unverified', reason: `GitHub returned HTTP ${res.status} for the ${what}` };
-};
+const ghFor = (deps) => deps.gh || makeGh({ fetch: deps.fetch, cache: deps.cache, now: deps.nowMs });
 
-export const checkPrMerged = async ({ url }, { fetch: fetchFn }) => {
+export const checkPrMerged = async ({ url }, deps) => {
   const m = String(url || '').trim().match(PR_RE);
   if (!m) return { status: 'rejected', reason: 'Needs a GitHub pull request URL (github.com/owner/repo/pull/123)' };
   const [, owner, repo, num] = m;
-  const res = await ghGet(fetchFn, `/repos/${owner}/${repo}/pulls/${num}`);
-  if (res.status === 404) return { status: 'rejected', reason: 'PR not found (or the repo is private)' };
-  if (res.status !== 200) return unexpected(res, 'PR');
-  const pr = await res.json();
+  const r = await ghFor(deps).get(`/repos/${owner}/${repo}/pulls/${num}`, {
+    pick: (pr) => ({ merged: pr.merged, merged_at: pr.merged_at, state: pr.state }),
+  });
+  if (r.status === 404) return { status: 'rejected', reason: 'PR not found (or the repo is private)' };
+  if (r.status !== 200) return ghTrouble(r.status, 'PR');
+  const pr = r.body;
   if (pr.merged === true) return { status: 'verified', reason: `PR #${num} merged ${pr.merged_at || ''}`.trim() };
   return { status: 'rejected', reason: `PR #${num} is ${pr.state === 'closed' ? 'closed without merge' : 'not merged yet'}` };
 };
 
-export const checkBuildGreen = async ({ url }, { fetch: fetchFn }) => {
+// The approval only counts for the criterion version it was given for.
+export const currentApproval = (criterion) => {
+  const a = criterion?.approvedTest;
+  return a && a.criterionVersion === criterion.version && a.blobSha ? a : null;
+};
+
+const pickRun = (r) => ({
+  name: r.name, path: r.path, status: r.status, conclusion: r.conclusion, head_sha: r.head_sha,
+  head_branch: r.head_branch, event: r.event, run_started_at: r.run_started_at, run_attempt: r.run_attempt,
+});
+const pickJobs = (j) => ({
+  jobs: (j.jobs || []).map((x) => ({
+    name: x.name, conclusion: x.conclusion, html_url: x.html_url,
+    steps: (x.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
+  })),
+});
+const pickCompare = (c) => ({
+  ahead_by: c.ahead_by, behind_by: c.behind_by, status: c.status, files: (c.files || []).map((f) => f.filename),
+});
+const pickContents = (c) => ({ sha: c.sha, content: c.content, encoding: c.encoding });
+
+// "build-green": a "Foreman Verify" GitHub Actions run, read per criterion job (G11 spike rules).
+// ctx.criterion is the Done Contract criterion (text, version, approvedTest).
+export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const m = String(url || '').trim().match(RUN_RE);
-  if (!m) {
-    return { status: 'unverified', reason: 'Only GitHub Actions run URLs (github.com/owner/repo/actions/runs/123) are checked automatically' };
-  }
+  if (!m) return { status: 'unverified', reason: `Needs a GitHub Actions run URL of the "${WORKFLOW_NAME}" workflow` };
   const [, owner, repo, runId] = m;
-  const res = await ghGet(fetchFn, `/repos/${owner}/${repo}/actions/runs/${runId}`);
-  if (res.status === 404) return { status: 'rejected', reason: 'Workflow run not found (or the repo is private)' };
-  if (res.status !== 200) return unexpected(res, 'workflow run');
-  const run = await res.json();
-  if (run.status !== 'completed') return { status: 'unverified', reason: `Run is still ${run.status}` };
-  if (run.conclusion === 'success') return { status: 'verified', reason: `Run ${runId} succeeded` };
-  return { status: 'rejected', reason: `Run ${runId} finished with ${run.conclusion}` };
+  const criterion = ctx.criterion || {};
+  const hash = criterionHash(criterion.text);
+  const hash12 = hash.slice(0, 12);
+  const details = { runId, repo: `${owner}/${repo}`, criterionHash12: hash12 };
+  let gh = null;
+  const done = (status, reason) => ({ status, reason, details: { ...details, apiCalls: gh ? gh.calls() : 0 } });
+
+  // Checked first: costs no GitHub calls.
+  const approval = currentApproval(criterion);
+  if (!approval) return done('unverified', 'No approved test for this criterion version yet. Approve the test in the Done Contract panel first.');
+  if (approval.repo.toLowerCase() !== `${owner}/${repo}`.toLowerCase()) {
+    return done('rejected', `Run is from ${owner}/${repo}, but the approved test lives in ${approval.repo}`);
+  }
+
+  gh = ghFor(deps);
+  const base = `/repos/${owner}/${repo}`;
+  const runRes = await gh.get(`${base}/actions/runs/${runId}`, { pick: pickRun });
+  if (runRes.status === 404) return done('rejected', 'Workflow run not found (or the repo is private)');
+  if (runRes.status !== 200) return { ...ghTrouble(runRes.status, 'workflow run'), details: { ...details, apiCalls: gh.calls() } };
+  const run = runRes.body;
+  Object.assign(details, { headSha: run.head_sha, branch: run.head_branch, event: run.event, runConclusion: run.conclusion, startedAt: run.run_started_at });
+  if (run.name !== WORKFLOW_NAME || !String(run.path || '').startsWith(WORKFLOW_PATH)) {
+    return done('rejected', `Run is "${run.name}" (${run.path}), not the ${WORKFLOW_NAME} workflow`);
+  }
+  if (run.status !== 'completed') return done('unverified', `Run is still ${run.status}`);
+
+  const jobsRes = await gh.get(`${base}/actions/runs/${runId}/jobs?per_page=100`, { pick: pickJobs });
+  if (jobsRes.status !== 200) return { ...ghTrouble(jobsRes.status, 'run jobs'), details };
+  const { jobs } = jobsRes.body;
+  const job = jobs.find((j) => {
+    const jm = String(j.name).match(JOB_RE);
+    return jm && jm[2] === hash12;
+  });
+  if (!job) {
+    const otherVersionRan = jobs.some((j) => JOB_RE.test(j.name) && ['success', 'failure'].includes(j.conclusion));
+    if (otherVersionRan) return done('rejected', 'Run tested a different version of this criterion (text changed since the test was generated)');
+    return done('unverified', `Criterion tests never ran (run concluded ${run.conclusion}): infrastructure or setup failure, not a test result`);
+  }
+  // Job-level result, but only if the test step itself ran (setup failures skip it).
+  const testStep = job.steps.find((s) => s.name === TEST_STEP_NAME);
+  const outcome = testStep ? testStep.conclusion : job.steps.length ? job.conclusion : null;
+  Object.assign(details, { job: job.name, jobConclusion: job.conclusion, testStep: testStep?.conclusion || null, jobUrl: job.html_url });
+  if (outcome !== 'success' && outcome !== 'failure') {
+    return done('unverified', `The criterion test step never ran (job concluded ${job.conclusion}): setup failure, not a test result`);
+  }
+  const criterionId = String(job.name).match(JOB_RE)[1];
+
+  // Tamper check 1: nothing that controls the test or its reporting changed vs the default branch.
+  const repoRes = await gh.get(base, { ttlSec: 3600, pick: (r) => ({ default_branch: r.default_branch }) });
+  if (repoRes.status !== 200) return { ...ghTrouble(repoRes.status, 'repository'), details };
+  const defaultBranch = repoRes.body.default_branch;
+  const cmpRes = await gh.get(`${base}/compare/${defaultBranch}...${run.head_sha}`, { pick: pickCompare });
+  if (cmpRes.status !== 200) return { ...ghTrouble(cmpRes.status, 'commit comparison'), details };
+  const cmp = cmpRes.body;
+  if (cmp.files.length >= 300) return done('unverified', 'Diff too large to inspect through the public API');
+  const touched = cmp.files.filter((f) => PROTECTED_PATHS.some((re) => re.test(f)));
+  if (touched.length) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${touched.slice(0, 3).join(', ')}`);
+
+  // Tamper check 2: the test file at the run's commit is the approved one for this criterion version.
+  const fileRes = await gh.get(`${base}/contents/${approval.path}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents });
+  if (fileRes.status === 404) return done('rejected', `${approval.path} does not exist at the run's commit`);
+  if (fileRes.status !== 200) return { ...ghTrouble(fileRes.status, 'test file'), details };
+  const source = Buffer.from(fileRes.body.content || '', 'base64').toString('utf8');
+  const headerHash = (source.match(HEADER_RE) || [])[1];
+  Object.assign(details, { testBlobAtRun: fileRes.body.sha, approvedTestHash: approval.blobSha });
+  if (headerHash !== hash) return done('rejected', 'Test file header is for a different criterion text');
+  if (fileRes.body.sha !== approval.blobSha) return done('rejected', 'Test file at the run\'s commit differs from the approved test');
+
+  details.behindBy = cmp.behind_by;
+  const freshness = cmp.behind_by > 0 ? ` (commit is ${cmp.behind_by} behind ${defaultBranch})` : '';
+  const at = `${WORKFLOW_NAME} on ${run.head_sha.slice(0, 7)}${freshness}`;
+  if (outcome === 'success' && job.conclusion === 'success') return done('verified', `${criterionId} passed in ${at}`);
+  if (outcome === 'failure') return done('rejected', `${criterionId} test FAILED in ${at}`);
+  return done('unverified', `Test step ${outcome} but job concluded ${job.conclusion}`);
+};
+
+// Approval: read the test file a human is approving and pin its git blob sha.
+export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps) => {
+  const gh = ghFor(deps);
+  const base = `/repos/${repo}`;
+  let useRef = ref;
+  if (!useRef) {
+    const r = await gh.get(base, { noCache: true, pick: (b) => ({ default_branch: b.default_branch }) });
+    if (r.status === 404) return { error: `Repository ${repo} not found (or private).` };
+    if (r.status !== 200) return { error: ghTrouble(r.status, 'repository').reason };
+    useRef = r.body.default_branch;
+  }
+  const f = await gh.get(`${base}/contents/${path}?ref=${encodeURIComponent(useRef)}`, { noCache: true, pick: pickContents });
+  if (f.status === 404) return { error: `${path} not found on ${useRef}.` };
+  if (f.status !== 200) return { error: ghTrouble(f.status, 'test file').reason };
+  const source = Buffer.from(f.body.content || '', 'base64').toString('utf8');
+  const headerHash = (source.match(HEADER_RE) || [])[1];
+  if (headerHash !== criterionHash(criterion.text)) {
+    return { error: 'That test was generated for different criterion text (header hash does not match). Regenerate it or fix the criterion.' };
+  }
+  return { blobSha: f.body.sha, ref: useRef };
 };

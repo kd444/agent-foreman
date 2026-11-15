@@ -1,16 +1,21 @@
-// Checker registry: proofRule -> checker. Each checker gets { url, text } and deps ({ fetch })
-// and returns { status: 'verified' | 'rejected' | 'unverified', reason }.
+// Checker registry: proofRule -> checker(evidence, deps, ctx).
+// evidence = { url, text }; deps = { fetch, cache, graph, gh }; ctx = { criterion }.
+// Each checker returns { status: 'verified' | 'rejected' | 'unverified', reason, details? }.
 import { checkPrMerged, checkBuildGreen } from './github.js';
 import { checkDocLink, checkText } from './basic.js';
+import { checkLinkedPrMerged, checkLinkedBuildGreen } from './graph.js';
+import { CHECKER_VERSIONS } from '../readiness.js';
 
 export const CHECKERS = {
   'pr-merged': checkPrMerged,
   'build-green': checkBuildGreen,
   'doc-link': checkDocLink,
   text: checkText,
+  'linked-pr-merged': checkLinkedPrMerged,
+  'linked-build-green': checkLinkedBuildGreen,
 };
 
-export const CHECK_TIMEOUT_MS = 6000;
+export const CHECK_TIMEOUT_MS = 10000;
 
 const withTimeout = (promise, ms) => {
   let timer;
@@ -21,16 +26,20 @@ const withTimeout = (promise, ms) => {
 };
 
 // Never throws. Errors and timeouts become "unverified".
-export const verifyEvidence = async (proofRule, evidence, deps = {}, now = () => new Date().toISOString()) => {
+export const verifyEvidence = async (proofRule, evidence, deps = {}, ctx = {}) => {
+  const now = deps.now || (() => new Date().toISOString());
   const rule = proofRule || 'any';
-  if (rule === 'any') return { status: 'not-required', checker: 'any', reason: 'Any proof accepted', checkedAt: now() };
+  const base = { checker: rule, checkerVersion: CHECKER_VERSIONS[rule] || 1 };
+  if (rule === 'any') return { ...base, status: 'not-required', reason: 'Any proof accepted', checkedAt: now() };
   const checker = CHECKERS[rule];
-  if (!checker) return { status: 'unverified', checker: rule, reason: `No checker for rule ${rule}`, checkedAt: now() };
+  if (!checker) return { ...base, status: 'unverified', reason: `No checker for rule ${rule}`, checkedAt: now() };
   try {
-    const out = await withTimeout(Promise.resolve().then(() => checker(evidence || {}, deps)), deps.timeoutMs || CHECK_TIMEOUT_MS);
+    const out = await withTimeout(Promise.resolve().then(() => checker(evidence || {}, deps, ctx)), deps.timeoutMs || CHECK_TIMEOUT_MS);
     const status = ['verified', 'rejected', 'unverified'].includes(out?.status) ? out.status : 'unverified';
-    return { status, checker: rule, reason: String(out?.reason || '').slice(0, 200), checkedAt: now() };
+    const result = { ...base, status, reason: String(out?.reason || '').slice(0, 200), checkedAt: now() };
+    if (out?.details) result.details = out.details;
+    return result;
   } catch (e) {
-    return { status: 'unverified', checker: rule, reason: `Check failed: ${String(e?.message || e).slice(0, 120)}`, checkedAt: now() };
+    return { ...base, status: 'unverified', reason: `Check failed: ${String(e?.message || e).slice(0, 120)}`, checkedAt: now() };
   }
 };

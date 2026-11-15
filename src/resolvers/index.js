@@ -1,10 +1,13 @@
 // Resolver for the Done Contract issue panel.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest } from '../contract.js';
+import { makeIssueGraph } from '../graph.js';
+import { currentApproval } from '../verify/github.js';
+import { criterionHash } from '../verify/hash.js';
 import { loadSettings } from '../settings.js';
 import { templateForIssueType } from '../settingsModel.js';
-import { ruleOf, criterionState, verificationStatus } from '../readiness.js';
+import { ruleOf, criterionState, verificationStatus, verificationReason } from '../readiness.js';
 
 const resolver = new Resolver();
 
@@ -25,7 +28,7 @@ const writer = (fn) => async ({ payload, context }) => {
   if (!issueKey) return { error: 'No work item in context.' };
   try {
     if (!(await canEdit(issueKey))) return { error: 'You need edit permission on this work item.' };
-    return await fn(issueKey, payload || {}, actorOf(context));
+    return await fn(issueKey, payload || {}, actorOf(context), context);
   } catch (e) {
     console.error('panel resolver error', e);
     return { error: String(e?.message || e).slice(0, 200) };
@@ -39,7 +42,16 @@ resolver.define('getContract', async ({ context }) => {
   if (contract) {
     out.rows = contract.criteria.map((c) => {
       const ev = contract.evidence[c.id] || null;
-      return { ...c, proofRule: ruleOf(c), evidence: ev, state: criterionState(c, ev), verification: verificationStatus(c, ev) };
+      return {
+        ...c,
+        proofRule: ruleOf(c),
+        evidence: ev,
+        state: criterionState(c, ev),
+        verification: verificationStatus(c, ev),
+        verificationReason: verificationReason(c, ev),
+        approvedTest: currentApproval(c),
+        hash12: criterionHash(c.text).slice(0, 12),
+      };
     });
   }
   if (!contract) {
@@ -51,11 +63,17 @@ resolver.define('getContract', async ({ context }) => {
 });
 
 resolver.define('createContract', writer((key, p, actor) => createContract(key, p.criteria, actor, p.templateId || null)));
-resolver.define('submitEvidence', writer((key, p, actor) =>
-  addEvidence(key, String(p.criterionId || '').toUpperCase(), { url: p.url?.trim() || null, text: p.text?.trim() || null }, actor)));
+// Teamwork Graph (linked-* rules) only works as the user, which a resolver call is.
+const graphFor = (key, context) => ({ graph: makeIssueGraph(context?.cloudId, key) });
+
+resolver.define('submitEvidence', writer((key, p, actor, context) =>
+  addEvidence(key, String(p.criterionId || '').toUpperCase(), { url: p.url?.trim() || null, text: p.text?.trim() || null }, actor, graphFor(key, context))));
 resolver.define('editCriterion', writer((key, p, actor) =>
   editCriterion(key, String(p.criterionId || '').toUpperCase(), { text: p.text, proofRule: p.proofRule }, actor)));
 resolver.define('addCriterion', writer((key, p, actor) => addCriterion(key, { text: p.text, proofRule: p.proofRule }, actor)));
-resolver.define('reverify', writer((key, p, actor) => reverifyEvidence(key, String(p.criterionId || '').toUpperCase(), actor)));
+resolver.define('reverify', writer((key, p, actor, context) =>
+  reverifyEvidence(key, String(p.criterionId || '').toUpperCase(), actor, graphFor(key, context))));
+resolver.define('approveTest', writer((key, p, actor) =>
+  approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor)));
 
 export const handler = resolver.getDefinitions();

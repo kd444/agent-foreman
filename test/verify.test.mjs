@@ -11,7 +11,6 @@ const fakeFetch = (routes) => async (url) => {
 };
 
 const PR = 'https://api.github.com/repos/o/r/pulls/';
-const RUN = 'https://api.github.com/repos/o/r/actions/runs/';
 
 test('any -> not-required', async () => {
   assert.equal((await verifyEvidence('any', { text: 'x' })).status, 'not-required');
@@ -41,17 +40,9 @@ test('pr-merged', async () => {
   assert.equal((await verifyEvidence('pr-merged', { text: 'merged it' }, { fetch })).status, 'rejected');
 });
 
-test('build-green', async () => {
-  const fetch = fakeFetch({
-    [`${RUN}1`]: { body: { status: 'completed', conclusion: 'success' } },
-    [`${RUN}2`]: { body: { status: 'completed', conclusion: 'failure' } },
-    [`${RUN}3`]: { body: { status: 'in_progress', conclusion: null } },
-  });
-  const v = (url) => verifyEvidence('build-green', { url }, { fetch });
-  assert.equal((await v('https://github.com/o/r/actions/runs/1')).status, 'verified');
-  assert.equal((await v('https://github.com/o/r/actions/runs/2')).status, 'rejected');
-  assert.equal((await v('https://github.com/o/r/actions/runs/3')).status, 'unverified');
-  assert.equal((await v('https://ci.jenkins.io/job/x/1')).status, 'unverified');
+test('build-green without a Foreman Verify run URL -> unverified', async () => {
+  const v = await verifyEvidence('build-green', { url: 'https://ci.jenkins.io/job/x/1' }, {}, { criterion: { text: 'x', version: 1 } });
+  assert.equal(v.status, 'unverified');
 });
 
 test('doc-link', async () => {

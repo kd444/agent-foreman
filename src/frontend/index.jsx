@@ -10,7 +10,10 @@ const RULES = [
   { value: 'build-green', label: 'Green GitHub Actions run' },
   { value: 'doc-link', label: 'Doc link' },
   { value: 'text', label: 'Written explanation' },
+  { value: 'linked-pr-merged', label: 'Linked PR merged (from Jira)' },
+  { value: 'linked-build-green', label: 'Linked build green (from Jira)' },
 ];
+const LINKED = ['linked-pr-merged', 'linked-build-green'];
 const ruleOption = (v) => RULES.find((r) => r.value === v) || RULES[0];
 
 const STATE = {
@@ -23,10 +26,47 @@ const STATE = {
 
 const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage> : null);
 
-const Criterion = ({ row, onRecheck }) => {
+// A human pins the generated test (repo + path + git blob sha) that build-green runs must use.
+const ApproveTest = ({ row, onDone }) => {
+  const [open, setOpen] = useState(false);
+  const [repo, setRepo] = useState(row.approvedTest?.repo || '');
+  const [path, setPath] = useState(row.approvedTest?.path || `tests/foreman/${row.id}.spec.ts`);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const approve = async () => {
+    setBusy(true);
+    const r = await invoke('approveTest', { criterionId: row.id, repo, path });
+    setBusy(false);
+    if (r.error) return setMsg({ ok: false, text: r.error });
+    setMsg({ ok: true, text: `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref} (blob ${r.approvedTest.blobSha.slice(0, 7)}).` });
+    setOpen(false);
+    return onDone();
+  };
+  return (
+    <Stack space="space.050">
+      <Text>
+        <Em>
+          Test: {row.approvedTest
+            ? `approved ${row.approvedTest.repo}/${row.approvedTest.path} blob ${row.approvedTest.blobSha.slice(0, 7)}`
+            : 'not approved for this version'} (criterion hash {row.hash12})
+        </Em>
+      </Text>
+      {open && (
+        <Stack space="space.050">
+          <Textfield value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
+          <Textfield value={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
+          <Inline><Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button></Inline>
+        </Stack>
+      )}
+      <Result msg={msg} />
+      {!open && <Inline><Button appearance="subtle" onClick={() => setOpen(true)}>Approve test</Button></Inline>}
+    </Stack>
+  );
+};
+
+const Criterion = ({ row, onRecheck, onCheckLinked, reload }) => {
   const ev = row.evidence;
   const st = STATE[row.state];
-  const v = ev?.verification;
   return (
     <Stack space="space.050">
       <Text>
@@ -41,12 +81,16 @@ const Criterion = ({ row, onRecheck }) => {
       )}
       {ev && row.verification !== 'not-required' && (
         <Text>
-          <Em>Check: {row.verification}{v?.reason ? ` - ${v.reason}` : ''}</Em>
+          <Em>Check: {row.verification}{row.verificationReason ? ` - ${row.verificationReason}` : ''}</Em>
         </Text>
       )}
       {ev && (row.state === 'rejected' || row.state === 'unverified') && (
         <Inline><Button appearance="subtle" onClick={() => onRecheck(row.id)}>Re-check {row.id}</Button></Inline>
       )}
+      {LINKED.includes(row.proofRule) && !ev && (
+        <Inline><Button appearance="subtle" onClick={() => onCheckLinked(row.id)}>Check linked work in Jira</Button></Inline>
+      )}
+      {row.proofRule === 'build-green' && <ApproveTest row={row} onDone={reload} />}
     </Stack>
   );
 };
@@ -191,6 +235,11 @@ const App = () => {
     setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
     load();
   };
+  const checkLinked = async (criterionId) => {
+    const r = await invoke('submitEvidence', { criterionId, url: '', text: '' });
+    setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
+    load();
+  };
   if (!data) return <Text>Loading Done Contract...</Text>;
   if (!data.contract) return <CreateContract data={data} reload={load} />;
   const r = data.readiness;
@@ -200,7 +249,7 @@ const App = () => {
         <Strong>Done Contract v{data.contract.version}</Strong>: {r.proven} of {r.total} proven{' '}
         <Lozenge appearance={r.ready ? 'success' : 'removed'}>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
       </Text>
-      {data.rows.map((row) => <Criterion key={row.id} row={row} onRecheck={recheck} />)}
+      {data.rows.map((row) => <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} reload={load} />)}
       <Result msg={msg} />
       <ButtonGroup>
         <Button onClick={load}>Refresh</Button>

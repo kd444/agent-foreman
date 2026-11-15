@@ -5,13 +5,13 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
-const RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text'];
+const RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text', 'linked-pr-merged', 'linked-build-green'];
 
 // Templates are edited as one criterion per line: "rule: text" (rule optional, defaults to "any").
 const criteriaToLines = (criteria) => criteria.map((c) => `${c.proofRule}: ${c.text}`).join('\n');
 const linesToCriteria = (lines) =>
   String(lines || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
-    const m = l.match(/^(any|pr-merged|build-green|doc-link|text)\s*:\s*(.+)$/i);
+    const m = l.match(/^(any|pr-merged|build-green|doc-link|text|linked-pr-merged|linked-build-green)\s*:\s*(.+)$/i);
     return m ? { proofRule: m[1].toLowerCase(), text: m[2].trim() } : { proofRule: 'any', text: l };
   });
 

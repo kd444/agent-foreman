@@ -1,5 +1,6 @@
 import { loadContract, readiness, addEvidence, editCriterion, describeActor } from './contract.js';
-import { verificationStatus, ruleOf, isFresh, summarize } from './readiness.js';
+import { makeIssueGraph } from './graph.js';
+import { verificationStatus, verificationReason, ruleOf, isFresh, summarize } from './readiness.js';
 import { loadSettings } from './settings.js';
 import { publicSettings } from './settingsModel.js';
 import { transitionToDone } from './jira.js';
@@ -33,7 +34,7 @@ export const getContract = async (payload, context) => {
             via: ev.actor?.via || null,
             at: ev.at,
             fresh: isFresh(c, ev),
-            verification: { ...(ev.verification || {}), status: verificationStatus(c, ev) },
+            verification: { ...(ev.verification || {}), status: verificationStatus(c, ev), reason: verificationReason(c, ev) },
           }
           : null,
       };
@@ -49,7 +50,9 @@ export const submitEvidence = async (payload, context) => {
   if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
   const actor = describeActor(payload, context);
   if (payload?.agentName) actor.selfReportedAgent = String(payload.agentName).slice(0, 80);
-  return addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor);
+  // Rovo / MCP actions run as the user, so the linked-* rules can read Teamwork Graph here.
+  const graph = makeIssueGraph(payload?.context?.cloudId || context?.cloudId, issueKey);
+  return addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor, { graph });
 };
 
 export const checkDoneReady = async (payload, context) => {
