@@ -1,10 +1,11 @@
 // "linked-pr-merged" / "linked-build-green": read what Jira itself has linked to the work item
 // (GitHub for Atlassian or any dev-info provider) through Teamwork Graph. No URL needed.
+// Teamwork Graph caps "first" at 25 (it errors above that).
 // Teamwork Graph only works as the signed-in user, so deps.graph exists only in user-context calls
 // (panel resolvers, Rovo / MCP actions), never in the validator or web triggers.
 
 export const DEV_ARTIFACTS_QUERY = `query foreman_devArtifacts($id: ID!) {
-  jiraWorkItemDevelopmentArtifacts(id: $id, first: 50) {
+  jiraWorkItemDevelopmentArtifacts(id: $id, first: 25) {
     edges { node { __typename
       ... on ExternalPullRequest { id title status url displayId lastUpdatedAt }
       ... on ExternalBuild { id displayName state url buildNumber pipelineId lastUpdatedAt }
