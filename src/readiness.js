@@ -1,0 +1,112 @@
+// Pure Done Contract logic (no Forge imports) so it can be unit-tested with node:test.
+
+export const PROOF_RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text'];
+
+// Older (spike) criteria have no proofRule; they behave like "any".
+export const ruleOf = (criterion) => (PROOF_RULES.includes(criterion?.proofRule) ? criterion.proofRule : 'any');
+
+export const isFresh = (criterion, evidence) =>
+  Boolean(evidence) && evidence.criterionVersion === criterion.version;
+
+// The verification status that counts for readiness.
+// Rule "any" never needs verification, even for old evidence stored before verification existed.
+export const verificationStatus = (criterion, evidence) => {
+  if (!evidence) return null;
+  if (ruleOf(criterion) === 'any') return 'not-required';
+  return evidence.verification?.status || 'unverified';
+};
+
+export const isProven = (criterion, evidence) => {
+  if (!isFresh(criterion, evidence)) return false;
+  const s = verificationStatus(criterion, evidence);
+  return s === 'verified' || s === 'not-required';
+};
+
+// Per-criterion state shown in the panel: 'missing' | 'stale' | 'rejected' | 'unverified' | 'proven'.
+export const criterionState = (criterion, evidence) => {
+  if (!evidence) return 'missing';
+  if (!isFresh(criterion, evidence)) return 'stale';
+  const s = verificationStatus(criterion, evidence);
+  if (s === 'verified' || s === 'not-required') return 'proven';
+  return s === 'rejected' ? 'rejected' : 'unverified';
+};
+
+export const readiness = (contract) => {
+  if (!contract) {
+    return { hasContract: false, ready: true, total: 0, proven: 0, missing: [], stale: [], rejected: [], unverified: [] };
+  }
+  const missing = [];
+  const stale = [];
+  const rejected = [];
+  const unverified = [];
+  for (const c of contract.criteria) {
+    const ev = contract.evidence?.[c.id];
+    if (!ev) {
+      missing.push({ id: c.id, text: c.text });
+    } else if (!isFresh(c, ev)) {
+      stale.push({ id: c.id, text: c.text, evidenceFor: ev.criterionVersion, current: c.version });
+    } else {
+      const s = verificationStatus(c, ev);
+      if (s === 'rejected') rejected.push({ id: c.id, text: c.text, reason: ev.verification?.reason || null });
+      else if (s !== 'verified' && s !== 'not-required') unverified.push({ id: c.id, text: c.text, reason: ev.verification?.reason || null });
+    }
+  }
+  const blocked = missing.length + stale.length + rejected.length + unverified.length;
+  return {
+    hasContract: true,
+    ready: blocked === 0,
+    version: contract.version,
+    total: contract.criteria.length,
+    proven: contract.criteria.length - blocked,
+    missing,
+    stale,
+    rejected,
+    unverified,
+  };
+};
+
+// One-line summary used by check-done-ready and the panel.
+export const summarize = (issueKey, r) => {
+  if (!r.hasContract) return `${issueKey} has no Done Contract.`;
+  if (r.ready) return `${issueKey} is ready for Done: ${r.proven} of ${r.total} criteria proven.`;
+  return `${issueKey} is NOT ready: ${r.proven} of ${r.total} proven (${r.missing.length} missing, ${r.stale.length} stale, ${r.rejected.length} rejected, ${r.unverified.length} unverified).`;
+};
+
+// Short gate message. Jira's "Transition failed" flag truncates long text, so stay under ~150 chars.
+export const gateMessage = (r, maxLen = 150) => {
+  const items = [
+    ...r.missing.map((c) => `${c.id} (no proof)`),
+    ...r.stale.map((c) => `${c.id} (stale)`),
+    ...r.rejected.map((c) => `${c.id} (rejected)`),
+    ...r.unverified.map((c) => `${c.id} (unverified)`),
+  ];
+  const head = 'Blocked by Agent Foreman: ';
+  const tail = '. See Done Contract panel.';
+  for (let n = items.length; n >= 1; n -= 1) {
+    const more = items.length - n;
+    const list = items.slice(0, n).join(', ') + (more ? `, +${more} more` : '');
+    const msg = head + list + tail;
+    if (msg.length <= maxLen) return msg;
+  }
+  return `Blocked by Agent Foreman: ${items.length} criteria not proven. See Done Contract panel.`;
+};
+
+export const GATE_STORAGE_ERROR = 'Agent Foreman could not read the Done Contract. Please try again.';
+export const GATE_ISSUE_ERROR = 'Agent Foreman could not read this work item. Please try again.';
+
+// Build a contract record from [{text, proofRule}] (or plain strings, as the spike seeding used).
+export const buildContract = (issueKey, criteria, actor, event = 'created', now = new Date().toISOString()) => ({
+  issueKey: issueKey.toUpperCase(),
+  version: 1,
+  criteria: criteria.map((c, i) => {
+    const item = typeof c === 'string' ? { text: c } : c;
+    return { id: `C${i + 1}`, text: String(item.text).trim(), proofRule: ruleOf(item), version: 1, editedAt: now };
+  }),
+  evidence: {},
+  history: [{ at: now, actor, event, version: 1 }],
+});
+
+export const nextCriterionId = (contract) => {
+  const max = contract.criteria.reduce((m, c) => Math.max(m, Number(String(c.id).replace(/\D/g, '')) || 0), 0);
+  return `C${max + 1}`;
+};
