@@ -1,4 +1,4 @@
-// GitHub checkers using the public, unauthenticated REST API.
+// GitHub checkers using the GitHub REST API (unauthenticated, or with a token for private repos).
 // Anything other than a clear answer from GitHub is "unverified", never "verified".
 import { makeGh, ghTrouble } from './gh.js';
 import { criterionHash } from './hash.js';
@@ -21,7 +21,40 @@ export const PROTECTED_PATHS = [
 const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
 const HEADER_RE = /^\/\/\s*foreman-criterion-hash:\s*([0-9a-f]{64})/m;
 
-const ghFor = (deps) => deps.gh || makeGh({ fetch: deps.fetch, cache: deps.cache, now: deps.nowMs });
+// deps.githubToken (optional) lets the checker read private repos such as the demo app.
+const ghFor = (deps) => deps.gh || makeGh({ fetch: deps.fetch, cache: deps.cache, now: deps.nowMs, token: deps.githubToken || null });
+
+// Pulls the first Playwright assertion failure out of a GitHub Actions job log, so replies can say
+// what actually went wrong ("'Check your inbox' didn't appear within 2 seconds") instead of just "failed".
+// Pure and best effort: returns null when the log doesn't look like a Playwright failure.
+export const extractPlaywrightFailure = (log) => {
+  const lines = String(log || '').split('\n').map((l) => l.replace(/^\S+Z\s/, '').trim());
+  const start = lines.findIndex((l) => /^Error: expect\(.+\)\.\w+\(\) failed/.test(l) || /^Error: Timed out/.test(l));
+  if (start < 0) return null;
+  const block = lines.slice(start, start + 12);
+  const field = (name) => (block.find((l) => l.startsWith(`${name}:`)) || '').slice(name.length + 1).trim() || null;
+  const locator = field('Locator');
+  const timeoutMs = Number(String(field('Timeout') || '').replace(/ms$/, '')) || null;
+  const expected = field('Expected');
+  const secondError = block.slice(1).find((l) => l.startsWith('Error:'));
+  const named = locator && locator.match(/name: '([^']+)'/);
+  const what = named ? `'${named[1]}'` : locator;
+  let summary = null;
+  if (what && expected === 'visible') {
+    const within = timeoutMs ? ` within ${timeoutMs % 1000 === 0 ? `${timeoutMs / 1000} second${timeoutMs === 1000 ? '' : 's'}` : `${timeoutMs} ms`}` : '';
+    summary = `${what} didn't appear${within}`;
+  } else if (what) {
+    summary = `${what} was not ${expected || 'as expected'}`;
+  }
+  return {
+    assertion: block[0].replace(/^Error:\s*/, '').slice(0, 120),
+    locator: locator ? locator.slice(0, 160) : null,
+    expected,
+    timeoutMs,
+    error: secondError ? secondError.replace(/^Error:\s*/, '').slice(0, 120) : null,
+    summary: summary ? summary.slice(0, 160) : null,
+  };
+};
 
 export const checkPrMerged = async ({ url }, deps) => {
   const m = String(url || '').trim().match(PR_RE);
@@ -49,7 +82,7 @@ const pickRun = (r) => ({
 });
 const pickJobs = (j) => ({
   jobs: (j.jobs || []).map((x) => ({
-    name: x.name, conclusion: x.conclusion, html_url: x.html_url,
+    id: x.id, name: x.name, conclusion: x.conclusion, html_url: x.html_url,
     steps: (x.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
   })),
 });
@@ -136,7 +169,18 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const freshness = cmp.behind_by > 0 ? ` (commit is ${cmp.behind_by} behind ${defaultBranch})` : '';
   const at = `${WORKFLOW_NAME} on ${run.head_sha.slice(0, 7)}${freshness}`;
   if (outcome === 'success' && job.conclusion === 'success') return done('verified', `${criterionId} passed in ${at}`);
-  if (outcome === 'failure') return done('rejected', `${criterionId} test FAILED in ${at}`);
+  if (outcome === 'failure') {
+    // Needs a token: GitHub only serves job logs to authenticated callers. Never changes the verdict.
+    if (gh.authenticated && job.id) {
+      try {
+        const logRes = await gh.get(`${base}/actions/jobs/${job.id}/logs`, { raw: true, ttlSec: 3600, pick: extractPlaywrightFailure });
+        if (logRes.status === 200 && logRes.body) details.failure = logRes.body;
+      } catch {
+        // Failure detail is a nicety; the rejection stands without it.
+      }
+    }
+    return done('rejected', `${criterionId} test FAILED in ${at}`);
+  }
   return done('unverified', `Test step ${outcome} but job concluded ${job.conclusion}`);
 };
 

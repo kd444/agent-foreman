@@ -1,12 +1,14 @@
 // Small GitHub REST client for checkers: unauthenticated (60 requests/hour per IP, shared across
-// Forge egress), so every 200/404 answer is cached (in KVS when running in Forge) for a few minutes.
+// Forge egress), or with a token (deps.githubToken) so private repos can be read. Every 200/404
+// answer is cached (in KVS when running in Forge) for a few minutes.
 import { sha256Hex } from './hash.js';
 
 export const DEFAULT_TTL_SEC = 300;
 
-export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now() }) => {
+export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now(), token = null }) => {
   let calls = 0;
-  const get = async (path, { ttlSec = DEFAULT_TTL_SEC, pick = (b) => b, noCache = false } = {}) => {
+  // opts.raw: read the body as text (job logs) instead of JSON.
+  const get = async (path, { ttlSec = DEFAULT_TTL_SEC, pick = (b) => b, noCache = false, raw = false } = {}) => {
     const key = `ghcache:${sha256Hex(path)}`;
     if (cache && !noCache) {
       try {
@@ -17,11 +19,11 @@ export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now() })
       }
     }
     calls += 1;
-    const res = await fetchFn(`https://api.github.com${path}`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman-forge-app' },
-    });
+    const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman-forge-app' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetchFn(`https://api.github.com${path}`, { headers });
     const status = res.status;
-    const body = status === 200 ? pick(await res.json()) : null;
+    const body = status === 200 ? pick(raw ? await res.text() : await res.json()) : null;
     if (cache && (status === 200 || status === 404)) {
       try {
         await cache.set(key, { status, body, expiresAt: now() + ttlSec * 1000 });
@@ -31,7 +33,7 @@ export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now() })
     }
     return { status, body, cached: false };
   };
-  return { get, calls: () => calls };
+  return { get, calls: () => calls, authenticated: Boolean(token) };
 };
 
 // For any non-200/404 answer: never "verified".

@@ -222,6 +222,93 @@ const EditForm = ({ rows, onDone }) => {
   );
 };
 
+// The user's time zone, so "Monday" means their Monday. Falls back to the server default if unavailable.
+const userTimeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+};
+
+const describeProposal = (p) => {
+  const what = p.action === 'update-followup'
+    ? `Update ${p.targetKey}: ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`
+    : `Follow-up for ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`;
+  const from = p.createdBy?.channel === 'meet' ? ` (from Meet${p.createdBy.verified ? '' : ', speaker not verified'})` : '';
+  return `${what}${from}`;
+};
+
+// "Ask Foreman": typed chat over the same engine the Meet transport uses. Replies are rendered from the
+// stored Done Contract; nothing is written to Jira until a proposal is confirmed (once).
+const AskForeman = ({ onWrite }) => {
+  const [log, setLog] = useState([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [proposals, setProposals] = useState([]);
+  const timeZone = userTimeZone();
+  const loadProposals = () => invoke('listProposals').then((r) => setProposals(r.proposals || []));
+  useEffect(() => {
+    loadProposals();
+  }, []);
+  const append = (who, r) => setLog((l) => [...l, { who, text: r.error ? `Error: ${r.error}` : r.reply, receipt: r.receipt || null }].slice(-12));
+  const after = (r) => {
+    append('Foreman', r);
+    loadProposals();
+    if (r.receipt) onWrite();
+  };
+  const send = async () => {
+    const t = text.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    setText('');
+    setLog((l) => [...l, { who: 'You', text: t }].slice(-12));
+    const r = await invoke('converse', { text: t, timeZone });
+    setBusy(false);
+    after(r);
+  };
+  const confirm = async (id) => {
+    setBusy(true);
+    const r = await invoke('confirmProposal', { proposalId: id, timeZone });
+    setBusy(false);
+    after(r);
+  };
+  const cancel = async (id) => {
+    setBusy(true);
+    const r = await invoke('cancelProposal', { proposalId: id });
+    setBusy(false);
+    after(r);
+  };
+  return (
+    <Stack space="space.100">
+      <Strong>Ask Foreman</Strong>
+      {log.length === 0 && <Text><Em>Try "Is this ready?", "Why?", or "I'll fix it by Monday".</Em></Text>}
+      {log.map((m, i) => (
+        <Text key={i}>
+          <Strong>{m.who}:</Strong> {m.text}
+          {m.receipt ? ' ' : null}
+          {m.receipt ? <Link href={m.receipt.url} openNewTab>{m.receipt.key}</Link> : null}
+        </Text>
+      ))}
+      {proposals.map((p) => (
+        <SectionMessage key={p.id} appearance="information">
+          <Text>{describeProposal(p)}</Text>
+          <ButtonGroup>
+            <Button appearance="primary" onClick={() => confirm(p.id)} isDisabled={busy}>Confirm</Button>
+            <Button onClick={() => cancel(p.id)} isDisabled={busy}>Cancel</Button>
+          </ButtonGroup>
+        </SectionMessage>
+      ))}
+      <Inline space="space.100" alignBlock="center">
+        <Box>
+          <Textfield value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about this work item" />
+        </Box>
+        <Button appearance="primary" onClick={send} isDisabled={busy || !text.trim()}>{busy ? 'Thinking...' : 'Send'}</Button>
+      </Inline>
+    </Stack>
+  );
+};
+
 const App = () => {
   const [data, setData] = useState(null);
   const [panel, setPanel] = useState(null);
@@ -258,6 +345,7 @@ const App = () => {
       </ButtonGroup>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
+      <AskForeman onWrite={load} />
     </Stack>
   );
 };

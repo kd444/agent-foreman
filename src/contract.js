@@ -34,9 +34,12 @@ export const createContract = async (issueKey, criteria, actor, templateId = nul
 // GitHub answers are cached in KVS (key ghcache:<sha256 of path>) to stay under 60 requests/hour.
 const kvsCache = { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) };
 
+// Optional GitHub token (Forge encrypted variable GITHUB_TOKEN) so checkers can read private repos.
+const githubToken = () => process.env.GITHUB_TOKEN || null;
+
 // opts.graph: Teamwork Graph reader, only passed from user-context callers (see src/graph.js).
 const runCheck = (criterion, { url, text }, opts = {}) =>
-  verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null }, { criterion });
+  verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null, githubToken: githubToken() }, { criterion });
 
 export const addEvidence = async (issueKey, criterionId, { url, text }, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
@@ -86,7 +89,7 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   const cleanPath = String(path || `tests/foreman/${criterionId}.spec.ts`).trim();
   if (!REPO_RE.test(cleanRepo)) return { error: 'Repository must look like owner/repo.' };
   if (!PATH_RE.test(cleanPath)) return { error: 'Test path looks invalid.' };
-  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch });
+  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch, githubToken: githubToken() });
   if (got.error) return { error: got.error };
   const now = new Date().toISOString();
   criterion.approvedTest = {
