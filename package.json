@@ -14,8 +14,10 @@
     "eslint-plugin-react-hooks": "^4.6.0"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@forge/api": "^8.5.0",
     "@forge/bridge": "7.3.0-next.12",
+    "@forge/events": "^3.0.10",
     "@forge/kvs": "^2.1.2",
     "@forge/react": "12.5.0-next.2",
     "@forge/resolver": "2.0.2",

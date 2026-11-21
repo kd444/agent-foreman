@@ -166,6 +166,18 @@ modules:
       function: opsFn
       response:
         type: dynamic
+    - key: foreman-meet
+      function: meetWebhookFn
+      response:
+        type: dynamic
+  consumer:
+    - key: foreman-meet-consumer
+      queue: foreman-meet-queue
+      function: meetWorkerFn
+  scheduledTrigger:
+    - key: foreman-meet-sweep
+      function: meetSweepFn
+      interval: fiveMinute
   function:
     - key: resolver
       handler: index.handler
@@ -187,6 +199,13 @@ modules:
       handler: index.adminHandler
     - key: getForemanSettingsFn
       handler: index.getForemanSettings
+    - key: meetWebhookFn
+      handler: index.meetWebhook
+    - key: meetWorkerFn
+      handler: index.meetWorker
+      timeoutSeconds: 180
+    - key: meetSweepFn
+      handler: index.meetSweep
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -216,6 +235,8 @@ permissions:
         - address: '*.blob.core.windows.net'
         # Gemini interpreter for the conversation engine (classification only).
         - address: generativelanguage.googleapis.com
+        # Recall.ai meeting bot (create / leave / output_audio).
+        - address: '*.recall.ai'
 app:
   runtime:
     name: nodejs24.x

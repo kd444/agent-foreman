@@ -1,7 +1,7 @@
 // Resolver for the Done Contract issue panel.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion } from '../contract.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
@@ -9,6 +9,7 @@ import { loadSettings } from '../settings.js';
 import { templateForIssueType } from '../settingsModel.js';
 import { ruleOf, criterionState, verificationStatus, verificationReason } from '../readiness.js';
 import { converse, confirmProposal, cancelProposal, listPendingProposals, makeForgeDeps } from '../converse/index.js';
+import { inviteToMeeting, endMeeting } from '../meet/forge.js';
 
 const resolver = new Resolver();
 
@@ -76,6 +77,27 @@ resolver.define('reverify', writer((key, p, actor, context) =>
   reverifyEvidence(key, String(p.criterionId || '').toUpperCase(), actor, graphFor(key, context))));
 resolver.define('approveTest', writer((key, p, actor) =>
   approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor)));
+resolver.define('rerunCriterion', writer((key, p, actor) =>
+  rerunCriterion(key, String(p.criterionId || '').toUpperCase(), actor)));
+
+resolver.define('inviteToMeeting', async ({ payload, context }) => {
+  const issueKey = issueOf(context).key;
+  if (!issueKey) return { ok: false, error: 'No work item in context.' };
+  try {
+    return await inviteToMeeting({ issueKey, meetingUrl: payload?.meetingUrl }, context);
+  } catch (e) {
+    console.error('inviteToMeeting error', e);
+    return { ok: false, error: String(e?.message || e).slice(0, 200) };
+  }
+});
+resolver.define('endMeeting', async ({ payload, context }) => {
+  try {
+    return await endMeeting({ sid: payload?.sid }, context);
+  } catch (e) {
+    console.error('endMeeting error', e);
+    return { ok: false, error: String(e?.message || e).slice(0, 200) };
+  }
+});
 
 // ---- "Ask Foreman" chat (src/converse). Runs as the signed-in user: Jira enforces what they can see/create.
 

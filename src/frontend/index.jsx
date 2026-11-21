@@ -64,7 +64,7 @@ const ApproveTest = ({ row, onDone }) => {
   );
 };
 
-const Criterion = ({ row, onRecheck, onCheckLinked, reload }) => {
+const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
   const ev = row.evidence;
   const st = STATE[row.state];
   return (
@@ -90,7 +90,48 @@ const Criterion = ({ row, onRecheck, onCheckLinked, reload }) => {
       {LINKED.includes(row.proofRule) && !ev && (
         <Inline><Button appearance="subtle" onClick={() => onCheckLinked(row.id)}>Check linked work in Jira</Button></Inline>
       )}
+      {row.proofRule === 'build-green' && row.approvedTest && (
+        <Inline><Button appearance="subtle" onClick={() => onRerun(row.id)}>Re-run {row.id}</Button></Inline>
+      )}
       {row.proofRule === 'build-green' && <ApproveTest row={row} onDone={reload} />}
+    </Stack>
+  );
+};
+
+// Invite the Meet bot into a call; same conversation engine as Ask Foreman.
+const MeetInvite = () => {
+  const [url, setUrl] = useState('');
+  const [sid, setSid] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const invite = async () => {
+    setBusy(true);
+    const r = await invoke('inviteToMeeting', { meetingUrl: url });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: r.error || 'Invite failed.' });
+    setSid(r.sid);
+    setMsg({ ok: true, text: `Foreman joined. Session ends around ${r.endsAt || '20 minutes'}.` });
+  };
+  const end = async () => {
+    setBusy(true);
+    const r = await invoke('endMeeting', { sid });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: r.error || 'Could not end the session.' });
+    setSid(null);
+    setMsg({ ok: true, text: 'Foreman left the meeting.' });
+  };
+  return (
+    <Stack space="space.100">
+      <Text><Strong>Invite Foreman to a meeting</Strong></Text>
+      <Text><Em>Paste a Google Meet, Zoom, or Teams link. Speakers are never treated as verified; confirm any follow-up here.</Em></Text>
+      <Inline space="space.100" alignBlock="center">
+        <Box>
+          <Textfield value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://meet.google.com/..." />
+        </Box>
+        <Button appearance="primary" onClick={invite} isDisabled={busy || !url.trim()}>{busy ? 'Inviting...' : 'Invite'}</Button>
+        {sid && <Button appearance="subtle" onClick={end} isDisabled={busy}>End session</Button>}
+      </Inline>
+      <Result msg={msg} />
     </Stack>
   );
 };
@@ -327,6 +368,13 @@ const App = () => {
     setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
     load();
   };
+  const rerun = async (criterionId) => {
+    const r = await invoke('rerunCriterion', { criterionId });
+    setMsg(r.error
+      ? { ok: false, text: r.error }
+      : { ok: true, text: `Triggered Foreman Verify for ${criterionId} on ${r.repo}@${r.ref}. Open Actions, then attach the run URL as proof.` });
+    load();
+  };
   if (!data) return <Text>Loading Done Contract...</Text>;
   if (!data.contract) return <CreateContract data={data} reload={load} />;
   const r = data.readiness;
@@ -336,15 +384,19 @@ const App = () => {
         <Strong>Done Contract v{data.contract.version}</Strong>: {r.proven} of {r.total} proven{' '}
         <Lozenge appearance={r.ready ? 'success' : 'removed'}>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
       </Text>
-      {data.rows.map((row) => <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} reload={load} />)}
+      {data.rows.map((row) => (
+        <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} reload={load} />
+      ))}
       <Result msg={msg} />
       <ButtonGroup>
         <Button onClick={load}>Refresh</Button>
         <Button onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof</Button>
         <Button onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
+        <Button onClick={() => setPanel(panel === 'meet' ? null : 'meet')}>Meet</Button>
       </ButtonGroup>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
+      {panel === 'meet' && <MeetInvite />}
       <AskForeman onWrite={load} />
     </Stack>
   );

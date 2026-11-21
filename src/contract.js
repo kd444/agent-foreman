@@ -2,7 +2,8 @@ import { kvs } from '@forge/kvs';
 import { fetch } from '@forge/api';
 import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES } from './readiness.js';
 import { verifyEvidence } from './verify/index.js';
-import { fetchTestForApproval } from './verify/github.js';
+import { fetchTestForApproval, currentApproval } from './verify/github.js';
+import { dispatchForemanVerify } from './verify/dispatch.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -34,8 +35,8 @@ export const createContract = async (issueKey, criteria, actor, templateId = nul
 // GitHub answers are cached in KVS (key ghcache:<sha256 of path>) to stay under 60 requests/hour.
 const kvsCache = { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) };
 
-// Optional GitHub token (Forge encrypted variable GITHUB_TOKEN) so checkers can read private repos.
-const githubToken = () => process.env.GITHUB_TOKEN || null;
+// Optional GitHub token (Forge encrypted variable GITHUB_TOKEN; local .env may use GITHUB_PAT).
+const githubToken = () => process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null;
 
 // opts.graph: Teamwork Graph reader, only passed from user-context callers (see src/graph.js).
 const runCheck = (criterion, { url, text }, opts = {}) =>
@@ -60,6 +61,31 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version, verification: verification.status });
   await saveContract(contract);
   return { ok: true, criterionId, criterionVersion: criterion.version, at: now, verification, readiness: readiness(contract) };
+};
+
+// Trigger Foreman Verify on the approved test's repo/ref so a new CI run can prove this criterion.
+export const rerunCriterion = async (issueKey, criterionId, actor) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  const criterion = contract.criteria.find((c) => c.id === criterionId);
+  if (!criterion) return { error: `Criterion ${criterionId} not found.` };
+  const approval = currentApproval(criterion);
+  if (!approval) return { error: `Approve a Foreman test for ${criterionId} before re-running CI.` };
+  if (ruleOf(criterion) !== 'build-green') {
+    return { error: `Re-run CI only applies to build-green criteria (this is ${ruleOf(criterion)}).` };
+  }
+  const dispatched = await dispatchForemanVerify(
+    { repo: approval.repo, ref: approval.ref || 'main', criterionId },
+    { token: githubToken() },
+  );
+  if (dispatched.error) return dispatched;
+  const now = new Date().toISOString();
+  contract.history.push({
+    at: now, actor, event: 'verify-dispatched', criterionId,
+    repo: dispatched.repo, ref: dispatched.ref, actionsUrl: dispatched.actionsUrl,
+  });
+  await saveContract(contract);
+  return { ok: true, criterionId, ...dispatched, readiness: readiness(contract) };
 };
 
 // Re-run the checker on existing evidence (e.g. the PR got merged after the proof was submitted).
