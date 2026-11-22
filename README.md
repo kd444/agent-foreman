@@ -30,6 +30,7 @@ blocks every move to Done until all criteria are proven, whoever is asking (huma
 | G1 Done gate blocks UI, REST (session + API token), asApp, Rovo | PASS |
 | G2 Outside agent (Claude Code) via Atlassian MCP | PASS |
 | G4 Stale evidence after a criterion edit | PASS |
+| G3, G5–G10 / Done-gate E2E | See `evidence/*/RESULTS.md` and `evidence/done-gate-e2e/` |
 
 See `evidence/*/RESULTS.md` for numbers.
 

@@ -357,6 +357,7 @@ const AskForeman = ({ onWrite }) => {
   return (
     <Stack space="space.100">
       <Strong>Ask Foreman</Strong>
+      <Text><Em>Try "Is this ready?", "Why is C3 failing?", then "I'll fix C3 by Monday" → Confirm.</Em></Text>
       {log.length === 0 && <Text><Em>Nothing is written to Jira until you press Confirm.</Em></Text>}
       {log.map((m, i) => (
         <Text key={i}>

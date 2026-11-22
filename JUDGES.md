@@ -60,6 +60,7 @@ Coding agents (and humans) declare “done” when the behaviour the ticket prom
 
 ## Reset (ops / site admin)
 
+Prefer a pre-seeded demo issue. If using ops seed on a controlled site, see `ops.sh` + `evidence/done-gate-e2e/SCRIPT.md` (test-only; not for Marketplace judges).
 
 ## Product vs garnish
 
@@ -68,4 +69,5 @@ Coding agents (and humans) declare “done” when the behaviour the ticket prom
 
 ## Links
 
+- Done-gate E2E script (internal): `evidence/done-gate-e2e/SCRIPT.md`  
 - Spike evidence: `evidence/*/RESULTS.md`  
