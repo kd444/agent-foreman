@@ -6,6 +6,8 @@ This is a throwaway Forge app used to test whether the idea is feasible on the A
 Each issue gets a **Done Contract**: a list of criteria that each need current evidence. A Jira workflow validator
 blocks every move to Done until all criteria are proven, whoever is asking (human, REST, app, Rovo agent, MCP client).
 
+**Judges:** start at [JUDGES.md](JUDGES.md) (problem, features, demo order, install checklist). Fresh-install gaps: [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md).
+
 ## Layout
 
 | Path | What it is |
@@ -28,7 +30,6 @@ blocks every move to Done until all criteria are proven, whoever is asking (huma
 | G1 Done gate blocks UI, REST (session + API token), asApp, Rovo | PASS |
 | G2 Outside agent (Claude Code) via Atlassian MCP | PASS |
 | G4 Stale evidence after a criterion edit | PASS |
-| G3, G5–G10 | Not tested yet |
 
 See `evidence/*/RESULTS.md` for numbers.
 
