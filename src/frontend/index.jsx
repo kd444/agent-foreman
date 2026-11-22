@@ -275,9 +275,20 @@ const userTimeZone = () => {
 const describeProposal = (p) => {
   const what = p.action === 'update-followup'
     ? `Update ${p.targetKey}: ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`
-    : `Follow-up for ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`;
-  const from = p.createdBy?.channel === 'meet' ? ` (from Meet${p.createdBy.verified ? '' : ', speaker not verified'})` : '';
-  return `${what}${from}`;
+    : `Create a linked follow-up for ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`;
+  const from = p.createdBy?.channel === 'meet'
+    ? ` Proposed from Meet${p.createdBy.verified ? '' : ' (speaker not verified — Confirm here to write)'}.`
+    : '';
+  return `${what}.${from}`;
+};
+
+const blockerGlance = (rows = []) => {
+  const bad = rows.filter((r) => r.state && r.state !== 'proven');
+  if (!bad.length) return null;
+  return bad.slice(0, 4).map((r) => {
+    const bit = r.verificationReason || STATE[r.state]?.label || r.state;
+    return `${r.id} ${bit}`;
+  }).join(' · ');
 };
 
 // "Ask Foreman": typed chat over the same engine the Meet transport uses. Replies are rendered from the
@@ -288,15 +299,19 @@ const AskForeman = ({ onWrite }) => {
   const [busy, setBusy] = useState(false);
   const [proposals, setProposals] = useState([]);
   const timeZone = userTimeZone();
-  const loadProposals = () => invoke('listProposals').then((r) => setProposals(r.proposals || []));
+  const loadProposals = () => invoke('listProposals').then((r) => setProposals(r.proposals || [])).catch(() => {});
   useEffect(() => {
     loadProposals();
   }, []);
-  const append = (who, r) => setLog((l) => [...l, { who, text: r.error ? `Error: ${r.error}` : r.reply, receipt: r.receipt || null }].slice(-12));
-  const after = (r) => {
+  const append = (who, r) => setLog((l) => [...l, {
+    who,
+    text: r.error ? `Error: ${r.error}` : r.reply,
+    receipt: r.receipt || null,
+  }].slice(-12));
+  const after = async (r, { wrote = false } = {}) => {
     append('Foreman', r);
-    loadProposals();
-    if (r.receipt) onWrite();
+    await loadProposals();
+    if (wrote || r.receipt) onWrite();
   };
   const send = async () => {
     const t = text.trim();
@@ -304,26 +319,45 @@ const AskForeman = ({ onWrite }) => {
     setBusy(true);
     setText('');
     setLog((l) => [...l, { who: 'You', text: t }].slice(-12));
-    const r = await invoke('converse', { text: t, timeZone });
+    try {
+      const r = await invoke('converse', { text: t, timeZone });
+      // Proposal may appear — refresh list; contract reload only after a confirmed write.
+      await after(r, { wrote: Boolean(r.receipt) });
+    } catch (e) {
+      append('Foreman', { error: String(e?.message || e || 'Ask Foreman failed') });
+    }
     setBusy(false);
-    after(r);
   };
   const confirm = async (id) => {
     setBusy(true);
-    const r = await invoke('confirmProposal', { proposalId: id, timeZone });
+    try {
+      const r = await invoke('confirmProposal', { proposalId: id, timeZone });
+      await after(r, { wrote: true });
+    } catch (e) {
+      append('Foreman', { error: String(e?.message || e || 'Confirm failed') });
+    }
     setBusy(false);
-    after(r);
   };
   const cancel = async (id) => {
     setBusy(true);
-    const r = await invoke('cancelProposal', { proposalId: id });
+    try {
+      const r = await invoke('cancelProposal', { proposalId: id });
+      await after(r, { wrote: false });
+    } catch (e) {
+      append('Foreman', { error: String(e?.message || e || 'Cancel failed') });
+    }
     setBusy(false);
-    after(r);
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault?.();
+      send();
+    }
   };
   return (
     <Stack space="space.100">
       <Strong>Ask Foreman</Strong>
-      {log.length === 0 && <Text><Em>Try "Is this ready?", "Why?", or "I'll fix it by Monday".</Em></Text>}
+      {log.length === 0 && <Text><Em>Nothing is written to Jira until you press Confirm.</Em></Text>}
       {log.map((m, i) => (
         <Text key={i}>
           <Strong>{m.who}:</Strong> {m.text}
@@ -332,17 +366,27 @@ const AskForeman = ({ onWrite }) => {
         </Text>
       ))}
       {proposals.map((p) => (
-        <SectionMessage key={p.id} appearance="information">
-          <Text>{describeProposal(p)}</Text>
-          <ButtonGroup>
-            <Button appearance="primary" onClick={() => confirm(p.id)} isDisabled={busy}>Confirm</Button>
-            <Button onClick={() => cancel(p.id)} isDisabled={busy}>Cancel</Button>
-          </ButtonGroup>
+        <SectionMessage key={p.id} appearance={p.createdBy?.channel === 'meet' ? 'warning' : 'information'}>
+          <Stack space="space.050">
+            <Text><Strong>Pending Jira write</Strong> (Confirm once — single-use)</Text>
+            <Text>{describeProposal(p)}</Text>
+            <ButtonGroup>
+              <Button appearance="primary" onClick={() => confirm(p.id)} isDisabled={busy}>
+                {busy ? 'Writing...' : p.action === 'update-followup' ? `Confirm update ${p.targetKey}` : 'Confirm create follow-up'}
+              </Button>
+              <Button onClick={() => cancel(p.id)} isDisabled={busy}>Cancel</Button>
+            </ButtonGroup>
+          </Stack>
         </SectionMessage>
       ))}
       <Inline space="space.100" alignBlock="center">
         <Box>
-          <Textfield value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about this work item" />
+          <Textfield
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder='Try "Is this ready?"'
+          />
         </Box>
         <Button appearance="primary" onClick={send} isDisabled={busy || !text.trim()}>{busy ? 'Thinking...' : 'Send'}</Button>
       </Inline>
@@ -378,12 +422,26 @@ const App = () => {
   if (!data) return <Text>Loading Done Contract...</Text>;
   if (!data.contract) return <CreateContract data={data} reload={load} />;
   const r = data.readiness;
+  const glance = blockerGlance(data.rows);
   return (
     <Stack space="space.150">
       <Text>
         <Strong>Done Contract v{data.contract.version}</Strong>: {r.proven} of {r.total} proven{' '}
         <Lozenge appearance={r.ready ? 'success' : 'removed'}>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
       </Text>
+      {!r.ready && (
+        <SectionMessage appearance="error">
+          <Text>
+            <Strong>Done is blocked.</Strong> Transitioning to Done shows: “Blocked by Agent Foreman… See Done Contract panel.”
+            {glance ? ` Still open: ${glance}.` : ''} Ask Foreman below to explain or file a follow-up — Confirm writes to Jira.
+          </Text>
+        </SectionMessage>
+      )}
+      {r.ready && (
+        <SectionMessage appearance="success">
+          <Text>All criteria proven. Done transitions are allowed for this work item.</Text>
+        </SectionMessage>
+      )}
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} reload={load} />
       ))}
