@@ -123,7 +123,7 @@ const MeetInvite = () => {
   return (
     <Stack space="space.100">
       <Text><Strong>Invite Foreman to a meeting</Strong></Text>
-      <Text><Em>Paste a Google Meet, Zoom, or Teams link. Speakers are never treated as verified; confirm any follow-up here.</Em></Text>
+      <Text><Em>Paste a Google Meet, Zoom, or Teams link. After you say Foreman once, keep talking for ~45s without the name. Say thanks to sleep. Speakers are never verified; confirm follow-ups here.</Em></Text>
       <Inline space="space.100" alignBlock="center">
         <Box>
           <Textfield value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://meet.google.com/..." />
