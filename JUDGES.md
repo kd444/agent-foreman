@@ -45,17 +45,18 @@ Coding agents (and humans) declare “done” when the behaviour the ticket prom
 
 ## Fresh install (judge must reproduce)
 
-1. Install via the **sharing link / Marketplace path** in the Devpost submission (production or sharing build — not Darshan’s personal `development` only).
-2. Open the demo project/issue named in the submission (or seed one FMN-style contract).
+1. Install via the **sharing link** in `docs/FRESH_INSTALL.md` (paste into Devpost). Production is live; Distribution = Sharing with anyone · Jira.
+2. Open the demo project/issue named in the submission (or seed one FMN-style contract). On Darshan’s site: **FMN-6**.
 3. Attach the Done gate to the Done transition if the demo site does not ship it pre-wired (Project settings → Workflows → transition to Done → Add validator → Agent Foreman).
 4. Confirm you can: refuse Done → open C3 evidence with **your** permissions → Confirm one follow-up.
 
 **Access checklist (before recording):**
 
-- [ ] Judge can install without a call with us  
+- [x] Sharing link enabled (anyone + Jira)  
+- [x] Evidence URL opens logged out — https://github.com/kd444/foreman-demo-app/actions/runs/43764139646  
+- [ ] Judge can install on their own site without a call with us  
 - [ ] Gate fires on Done  
 - [ ] Rejected criterion reason visible in panel  
-- [ ] Evidence URL opens for the judge (not 404 / private-only)  
 - [ ] Confirm creates/updates a linked task  
 
 ## Reset (ops / site admin)
@@ -69,5 +70,7 @@ Prefer a pre-seeded demo issue. If using ops seed on a controlled site, see `ops
 
 ## Links
 
+- C3 reject run (public): https://github.com/kd444/foreman-demo-app/actions/runs/43764139646  
+- Demo app under test: https://github.com/kd444/foreman-demo-app  
+- Judge install notes: `docs/FRESH_INSTALL.md`  
 - Done-gate E2E script (internal): `evidence/done-gate-e2e/SCRIPT.md`  
-- Spike evidence: `evidence/*/RESULTS.md`  
