@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readiness, gateMessage, buildContract, nextCriterionId, summarize } from '../src/readiness.js';
+import { readiness, gateMessage, buildContract, nextCriterionId, summarize, criterionState, activeChallenge } from '../src/readiness.js';
 import { isAgentWork, shouldEnforce, normalizePolicy } from '../src/policy.js';
 import { decideGate } from '../src/gateLogic.js';
 import { normalizeSettings, mergeSettings, templateForIssueType, publicSettings, DEFAULT_TEMPLATES } from '../src/settingsModel.js';
@@ -43,6 +43,21 @@ test('proven requires fresh AND verified/not-required', () => {
 
 test('no contract is ready', () => {
   assert.equal(readiness(null).ready, true);
+});
+
+test('reviewer challenge blocks Done even when CI verified', () => {
+  const c = buildContract('X-1', [{ text: 'inbox heading', proofRule: 'pr-merged' }], actor);
+  c.evidence.C1 = ev(1, 'verified');
+  assert.equal(criterionState(c.criteria[0], c.evidence.C1), 'proven');
+  assert.equal(readiness(c).ready, true);
+  c.criteria[0].challenge = { reason: 'API 200 is not the confirmation heading', challengedBy: actor, at: '2026-11-27T00:00:00.000Z' };
+  assert.ok(activeChallenge(c.criteria[0]));
+  assert.equal(criterionState(c.criteria[0], c.evidence.C1), 'challenged');
+  const r = readiness(c);
+  assert.equal(r.ready, false);
+  assert.deepEqual(r.challenged.map((x) => x.id), ['C1']);
+  assert.match(gateMessage(r), /C1 \(challenged\)/);
+  assert.match(summarize('X-1', r), /1 challenged/);
 });
 
 test('gate message is short and lists items', () => {

@@ -1,6 +1,6 @@
-import { loadContract, readiness, addEvidence, editCriterion, describeActor } from './contract.js';
+import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion, describeActor } from './contract.js';
 import { makeIssueGraph } from './graph.js';
-import { verificationStatus, verificationReason, ruleOf, isFresh, summarize } from './readiness.js';
+import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
 import { loadSettings } from './settings.js';
 import { publicSettings } from './settingsModel.js';
 import { transitionToDone } from './jira.js';
@@ -37,10 +37,22 @@ export const getContract = async (payload, context) => {
             verification: { ...(ev.verification || {}), status: verificationStatus(c, ev), reason: verificationReason(c, ev) },
           }
           : null,
+        challenge: activeChallenge(c)
+          ? { reason: c.challenge.reason, at: c.challenge.at, by: c.challenge.challengedBy?.accountId || null }
+          : null,
       };
     }),
     readiness: readiness(contract),
   };
+};
+
+// Human reviewer only (wired to Rovo actions, not MCP tools).
+export const challengeCriterionAction = async (payload, context) => {
+  logCall('challenge-criterion', payload, context);
+  const issueKey = keyFrom(payload);
+  const criterionId = (payload?.criterionId || '').trim().toUpperCase();
+  if (!issueKey || !criterionId || !payload?.reason) return { error: 'issueKey, criterionId and reason are required' };
+  return challengeCriterion(issueKey, criterionId, { reason: payload.reason }, describeActor(payload, context));
 };
 
 export const submitEvidence = async (payload, context) => {

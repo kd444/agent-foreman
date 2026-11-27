@@ -22,6 +22,7 @@ const STATE = {
   stale: { label: 'STALE', appearance: 'moved' },
   rejected: { label: 'REJECTED', appearance: 'removed' },
   unverified: { label: 'UNVERIFIED', appearance: 'moved' },
+  challenged: { label: 'CHALLENGED', appearance: 'removed' },
 };
 
 const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage> : null);
@@ -64,9 +65,58 @@ const ApproveTest = ({ row, onDone }) => {
   );
 };
 
+const ChallengeForm = ({ row, onDone }) => {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  if (row.challenge) {
+    return (
+      <Text>
+        <Em>Reviewer challenge: {row.challenge.reason} (at {row.challenge.at}). New verified proof clears this.</Em>
+      </Text>
+    );
+  }
+  const submit = async () => {
+    setBusy(true);
+    const r = await invoke('challengeCriterion', { criterionId: row.id, reason });
+    setBusy(false);
+    if (r.error) return setMsg({ ok: false, text: r.error });
+    setMsg({ ok: true, text: `${row.id} challenged — Done stays blocked until new verified proof.` });
+    setOpen(false);
+    setReason('');
+    return onDone();
+  };
+  return (
+    <Stack space="space.050">
+      {open && (
+        <Stack space="space.050">
+          <Textfield
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why this proof is not acceptable"
+          />
+          <Inline>
+            <Button appearance="danger" onClick={submit} isDisabled={busy || reason.trim().length < 5}>
+              {busy ? 'Challenging...' : `Challenge ${row.id}`}
+            </Button>
+            <Button appearance="subtle" onClick={() => setOpen(false)} isDisabled={busy}>Cancel</Button>
+          </Inline>
+        </Stack>
+      )}
+      <Result msg={msg} />
+      {!open && (
+        <Inline>
+          <Button appearance="subtle" onClick={() => setOpen(true)}>Challenge</Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+};
+
 const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
   const ev = row.evidence;
-  const st = STATE[row.state];
+  const st = STATE[row.state] || STATE.unverified;
   return (
     <Stack space="space.050">
       <Text>
@@ -94,6 +144,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
         <Inline><Button appearance="subtle" onClick={() => onRerun(row.id)}>Re-run {row.id}</Button></Inline>
       )}
       {row.proofRule === 'build-green' && <ApproveTest row={row} onDone={reload} />}
+      <ChallengeForm row={row} onDone={reload} />
     </Stack>
   );
 };

@@ -29,13 +29,19 @@ export const verificationReason = (criterion, evidence) =>
   isOutdated(ruleOf(criterion), evidence?.verification) ? OUTDATED_REASON : evidence?.verification?.reason || null;
 
 export const isProven = (criterion, evidence) => {
+  if (activeChallenge(criterion)) return false;
   if (!isFresh(criterion, evidence)) return false;
   const s = verificationStatus(criterion, evidence);
   return s === 'verified' || s === 'not-required';
 };
 
-// Per-criterion state shown in the panel: 'missing' | 'stale' | 'rejected' | 'unverified' | 'proven'.
+// Open human challenge (reviewer overturns or disputes current proof). Cleared when new verified proof lands.
+export const activeChallenge = (criterion) =>
+  (criterion?.challenge?.at && !criterion.challenge.clearedAt) ? criterion.challenge : null;
+
+// Per-criterion state: 'challenged' | 'missing' | 'stale' | 'rejected' | 'unverified' | 'proven'.
 export const criterionState = (criterion, evidence) => {
+  if (activeChallenge(criterion)) return 'challenged';
   if (!evidence) return 'missing';
   if (!isFresh(criterion, evidence)) return 'stale';
   const s = verificationStatus(criterion, evidence);
@@ -45,13 +51,22 @@ export const criterionState = (criterion, evidence) => {
 
 export const readiness = (contract) => {
   if (!contract) {
-    return { hasContract: false, ready: true, total: 0, proven: 0, missing: [], stale: [], rejected: [], unverified: [] };
+    return {
+      hasContract: false, ready: true, total: 0, proven: 0,
+      missing: [], stale: [], rejected: [], unverified: [], challenged: [],
+    };
   }
   const missing = [];
   const stale = [];
   const rejected = [];
   const unverified = [];
+  const challenged = [];
   for (const c of contract.criteria) {
+    const ch = activeChallenge(c);
+    if (ch) {
+      challenged.push({ id: c.id, text: c.text, reason: ch.reason || null });
+      continue;
+    }
     const ev = contract.evidence?.[c.id];
     if (!ev) {
       missing.push({ id: c.id, text: c.text });
@@ -63,7 +78,7 @@ export const readiness = (contract) => {
       else if (s !== 'verified' && s !== 'not-required') unverified.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
     }
   }
-  const blocked = missing.length + stale.length + rejected.length + unverified.length;
+  const blocked = missing.length + stale.length + rejected.length + unverified.length + challenged.length;
   return {
     hasContract: true,
     ready: blocked === 0,
@@ -74,6 +89,7 @@ export const readiness = (contract) => {
     stale,
     rejected,
     unverified,
+    challenged,
   };
 };
 
@@ -81,7 +97,14 @@ export const readiness = (contract) => {
 export const summarize = (issueKey, r) => {
   if (!r.hasContract) return `${issueKey} has no Done Contract.`;
   if (r.ready) return `${issueKey} is ready for Done: ${r.proven} of ${r.total} criteria proven.`;
-  return `${issueKey} is NOT ready: ${r.proven} of ${r.total} proven (${r.missing.length} missing, ${r.stale.length} stale, ${r.rejected.length} rejected, ${r.unverified.length} unverified).`;
+  const parts = [
+    `${r.missing.length} missing`,
+    `${r.stale.length} stale`,
+    `${r.rejected.length} rejected`,
+    `${r.unverified.length} unverified`,
+    `${(r.challenged || []).length} challenged`,
+  ];
+  return `${issueKey} is NOT ready: ${r.proven} of ${r.total} proven (${parts.join(', ')}).`;
 };
 
 // Short gate message. Jira's "Transition failed" flag truncates long text, so stay under ~150 chars.
@@ -91,6 +114,7 @@ export const gateMessage = (r, maxLen = 150) => {
     ...r.stale.map((c) => `${c.id} (stale)`),
     ...r.rejected.map((c) => `${c.id} (rejected)`),
     ...r.unverified.map((c) => `${c.id} (unverified)`),
+    ...(r.challenged || []).map((c) => `${c.id} (challenged)`),
   ];
   const head = 'Blocked by Agent Foreman: ';
   const tail = '. See Done Contract panel.';

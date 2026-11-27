@@ -1,13 +1,13 @@
 // Resolver for the Done Contract issue panel.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, challengeCriterion } from '../contract.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
 import { loadSettings } from '../settings.js';
 import { templateForIssueType } from '../settingsModel.js';
-import { ruleOf, criterionState, verificationStatus, verificationReason } from '../readiness.js';
+import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from '../readiness.js';
 import { converse, confirmProposal, cancelProposal, listPendingProposals, makeForgeDeps } from '../converse/index.js';
 import { inviteToMeeting, endMeeting } from '../meet/forge.js';
 
@@ -53,6 +53,7 @@ resolver.define('getContract', async ({ context }) => {
         verificationReason: verificationReason(c, ev),
         approvedTest: currentApproval(c),
         hash12: criterionHash(c.text).slice(0, 12),
+        challenge: activeChallenge(c),
       };
     });
   }
@@ -79,6 +80,8 @@ resolver.define('approveTest', writer((key, p, actor) =>
   approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor)));
 resolver.define('rerunCriterion', writer((key, p, actor) =>
   rerunCriterion(key, String(p.criterionId || '').toUpperCase(), actor)));
+resolver.define('challengeCriterion', writer((key, p, actor) =>
+  challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor)));
 
 resolver.define('inviteToMeeting', async ({ payload, context }) => {
   const issueKey = issueOf(context).key;

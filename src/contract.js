@@ -58,9 +58,37 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
     criterionVersion: criterion.version,
     verification,
   };
+  // New verified proof clears an open reviewer challenge (keeps prior challenge in history).
+  if (criterion.challenge && !criterion.challenge.clearedAt && (verification.status === 'verified' || ruleOf(criterion) === 'any')) {
+    criterion.challenge = { ...criterion.challenge, clearedAt: now, clearedBy: actor };
+  }
   contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version, verification: verification.status });
   await saveContract(contract);
   return { ok: true, criterionId, criterionVersion: criterion.version, at: now, verification, readiness: readiness(contract) };
+};
+
+// Human reviewer challenges a criterion's current proof (or lack of it). Blocks Done until new verified proof.
+// Deliberately a panel/Rovo action — not an MCP write tool — so an agent cannot clear its own challenge path.
+export const challengeCriterion = async (issueKey, criterionId, { reason }, actor) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  const criterion = contract.criteria.find((c) => c.id === criterionId);
+  if (!criterion) return { error: `Criterion ${criterionId} not found.` };
+  const note = String(reason || '').trim();
+  if (note.length < 5) return { error: 'Challenge reason must be at least 5 characters.' };
+  if (note.length > 500) return { error: 'Challenge reason is too long (max 500).' };
+  if (criterion.challenge && !criterion.challenge.clearedAt) {
+    return { error: `${criterionId} is already challenged. Submit new proof or edit the reason by challenging again after clear.` };
+  }
+  const now = new Date().toISOString();
+  criterion.challenge = {
+    reason: note,
+    challengedBy: actor,
+    at: now,
+  };
+  contract.history.push({ at: now, actor, event: 'challenged', criterionId, reason: note });
+  await saveContract(contract);
+  return { ok: true, criterionId, challenge: criterion.challenge, readiness: readiness(contract) };
 };
 
 // Trigger Foreman Verify on the approved test's repo/ref so a new CI run can prove this criterion.

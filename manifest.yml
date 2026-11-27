@@ -49,6 +49,7 @@ modules:
         - check-done-ready
         - submit-evidence
         - edit-criterion
+        - challenge-criterion
         - move-to-done
         - get-foreman-settings
   rovo:mcp:
@@ -139,6 +140,27 @@ modules:
           type: string
           required: false
           description: Optional new proof rule - any, pr-merged, build-green, doc-link or text
+    - key: challenge-criterion
+      name: Challenge criterion
+      function: challengeCriterionFn
+      actionVerb: UPDATE
+      description: Human reviewer challenges a criterion's current proof (or lack of it). Blocks Done until new verified proof is submitted. Not exposed as an MCP write tool.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key
+        criterionId:
+          title: Criterion id
+          type: string
+          required: true
+          description: Criterion id such as C3
+        reason:
+          title: Challenge reason
+          type: string
+          required: true
+          description: Why this proof (or missing proof) is not acceptable to the reviewer
     - key: move-to-done
       name: Move to Done
       function: moveToDoneFn
@@ -191,6 +213,8 @@ modules:
       handler: index.submitEvidence
     - key: editCriterionFn
       handler: index.editCriterionAction
+    - key: challengeCriterionFn
+      handler: index.challengeCriterionAction
     - key: moveToDoneFn
       handler: index.moveToDone
     - key: opsFn
