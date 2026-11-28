@@ -1,88 +1,70 @@
 # Agent Foreman — Judge guide
 
-**One line:** Which acceptance criterion is still unproven — and can its proof even fail? Agent Foreman binds each criterion to a human-approved browser test (blob SHA), stores the reject reason, and fail-closes Done until every criterion is checked.
+**One line:** Agent Foreman blocks Jira Done until every acceptance criterion is proven by a human-approved browser test — and Hollow Proof checks that the test can actually fail.
 
-## Problem
+## Before you start
 
-Coding agents (and humans) declare work finished when the behaviour the ticket promised still fails. Checklists and green CI are not the same as “criterion C3 still works for a user.” Teams need **checked, criterion-bound proof** that can fail for a visible reason — not a vague red build.
+- **You need:** a Jira Cloud site where you are a site admin. A company-managed software project is recommended.
+- **Admin page:** Jira settings (gear) → **Apps** → **Agent Foreman** → **Sample data**.
+- **Where to look on a work item:**
+  - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
+  - **Full panel:** click the hexagon **View app actions** button under the issue title → **Done Contract**. Jira remembers it after the first time.
+- **Red runs are expected.** On the HOLLOW run, the agent's test passed but the "Counter-take: sabotaged page" job failed, so GitHub shows the whole run red. That red job is the point: the test passed in a situation where it should have failed.
+- **Please don't click Re-run** on the GitHub Actions runs during judging. The demo uses these exact runs.
 
-## What this app solves
+## Install
 
-| Without Foreman | With Foreman |
-| --- | --- |
-| “Done” is a declaration | Each criterion needs **checked** proof |
-| “Tests passed” is enough | Human-approved Playwright pinned by **blob SHA** |
-| Failures are opaque | Stored REJECTED reason + commit + run link |
-| Agents and UI race past review | Same truth for panel, REST, Rovo, and **MCP** |
-| Follow-ups get lost in chat | Confirm once → linked Jira task; original stays open |
+Install with the sharing link in [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md) (Distribution = Sharing with anyone · Jira). Accept the scopes for your site.
 
-## Main features (in scope)
+## Load demo
 
-1. **Done Contract** — criteria on the issue (`C1…Cn`), each with a proof rule and version.
-2. **Fail-closed Done gate** — workflow validator blocks Done until every criterion is proven (fail-closed on storage errors too). Shown as the *consequence*, not the video headline.
-3. **Foreman Verify** — GitHub Actions runs a **human-approved** Playwright test pinned by **blob SHA** for that criterion version.
-4. **Stored verdicts** — panel shows PROVEN / REJECTED / NO PROOF / STALE with the check reason (e.g. assertion text + commit).
-5. **Stale on edit** — change criterion text/rule → old proof becomes STALE.
-6. **Ask Foreman** — grounded status/why; propose a follow-up; **Confirm** writes once (single-use); LLM never invents “proven.”
-7. **MCP** — same readiness/contract tools agents use outside Jira (**bonus target**).
+Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a project → **Load demo**. In one click it:
 
-## Out of scope (do not expect)
+- attaches the Done gate (workflow validator) to that project's workflow, and
+- creates two work items:
+  - **[Foreman demo] Apply discount code SAVE20 at checkout** — starts **HOLLOW**
+  - **[Foreman demo] Password reset shows a confirmation** — starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646))
 
-- Meeting bot that clicks Jira or “runs the product” for you  
-- Full backlog PM search as the product  
-- Post-closure living proof as a hero feature  
-- Four-case sample loader (deferred)  
-- Marketplace listing before judging (keeps **install-link sharing** alive)
+## Try the hero story (5 steps, real CI)
 
-## Demo order (record this)
+Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 
-**Open on:** *Which criterion is unproven — and can its proof even fail?*  
+1. **HOLLOW.** The coding agent's API-only test passed, but Foreman reran it with "$80.00" removed from the page and it *still* passed. Move the item to Done → refused: `Blocked by Agent Foreman: C1 (hollow proof)`.
+2. **Approve test.** In the Done Contract panel click **Approve test** → **Approve this test** (defaults to `main`). This approves the reviewed test that checks the order total on screen; its git blob SHA is pinned.
+3. **REJECTED.** **Add proof** → paste
+   `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438`
+   (the agent's buggy total) → REJECTED: "'$80.00' didn't appear within 2 seconds".
+4. **PROVEN.** **Add proof** → paste
+   `https://github.com/kd444/foreman-demo-app/actions/runs/46197129899`
+   (the agent's fix) → PROVEN: the test passed, and failed when the page was sabotaged and on the old code.
+5. **Done.** Move the item to Done → allowed.
 
-1. Panel on **FMN-6** → **C3 first** — criterion text (“Check your inbox within 2 seconds”), REJECTED reason, tested commit, run/trace link; note **C4 has no proof** (different from a failed test).
-2. Then show Done refused (consequence of unproven criteria — not the opening line).
-3. **Ask Foreman:** `Why did C3 fail?` → `I'll fix it Monday` → `actually Tuesday` → Confirm → linked task; **FMN-6 still open**.
-4. **MCP** — one call returning the same ticket, criterion, verdict.
+Every verdict is computed from GitHub's API when you add proof. No LLM decides a verdict.
 
-## Try the hero story yourself (5 minutes, real CI)
+## Other routes
 
-After **Load demo** (below), open the **SAVE20** work item it created:
+- **Board / any transition:** dragging the card to Done on the board hits the same validator. Every route through the workflow hits the same gate.
+- **Rovo:** ask the **Agent Foreman** Rovo agent to move an unproven item to Done. Its `move-to-done` action gets HTTP 400 with the Foreman message.
+- **MCP (optional):** read-only tools `get-contract`, `check-done-ready`, `get-foreman-settings`, plus `submit-evidence`. External MCP access is off by default. To enable:
+  1. Atlassian Administration → **Apps** → **Sites** → your site → **Connected apps** → **Agent Foreman** → **View app details** → **Enable tools**.
+  2. Connect a client to `https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, for example
+     `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, then `/mcp` → **Authenticate**.
+  3. Call `check-done-ready` on the SAVE20 item; it should match the panel.
 
-1. It shows **HOLLOW**: the coding agent's test passed, then Foreman reran it with “$80.00” removed from the page and it *still* passed. Try to move it to Done → refused: `C1 (hollow proof)`.
-2. Click **Approve test** → **Approve this test** (defaults to `main`): you approve the reviewed test that checks the order total. Its new git blob is pinned.
-3. **Add proof** → paste `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438` (the agent's buggy total) → **REJECTED**: “'$80.00' didn't appear within 2 seconds”.
-4. **Add proof** → paste `https://github.com/kd444/foreman-demo-app/actions/runs/46197129899` (the agent's fix) → **PROVEN**: passed, and failed when sabotaged and on the old code.
-5. Move it to Done → allowed.
+  MCP works once an admin enables tools. Challenging a criterion is a human action in Jira, not an MCP write.
 
-Every verdict is computed live from GitHub's API; nothing is stored in the demo.
+## What's out of scope
 
-## Fresh install (judge must reproduce)
-
-1. Install via the **sharing link** in `docs/FRESH_INSTALL.md` (paste into Devpost). Production is live; Distribution = Sharing with anyone · Jira. **Do not** submit Marketplace listing until install-link sharing is no longer needed.
-2. Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a project → **Load demo**. One click attaches the Done gate and creates a password-reset work item bound to the real approved Playwright test and the real failing CI run. (On Darshan’s site the same case is **FMN-6**.)
-3. On the new work item, click the **hexagon (View app actions)** button under the title → **Done Contract** to open the panel (Jira remembers it after the first time). Then try to move it to Done: Jira refuses with the Foreman message.
-4. Confirm you can: see unproven/rejected C3 → open evidence with **your** permissions → Confirm one follow-up.
-
-**Access checklist (before recording):**
-
-- [x] Sharing link enabled (anyone + Jira)  
-- [x] Evidence URL opens logged out — https://github.com/kd444/foreman-demo-app/actions/runs/43764139646  
-- [ ] Second-site install via sharing link (still open)  
-- [ ] Gate fires on Done  
-- [ ] Rejected criterion reason visible in panel  
-- [ ] Confirm creates/updates a linked task  
-
-## Reset (ops / site admin)
-
-Prefer a pre-seeded demo issue. If using ops seed on a controlled site, see `ops.sh` + `evidence/done-gate-e2e/SCRIPT.md` (test-only; not for Marketplace judges).
-
-## Product vs garnish
-
-| Hero | Garnish / second case |
-| --- | --- |
+- Marketplace listing (install is by sharing link).
+- Voice bots and chat companions — not part of this demo.
+- Preventing an admin from editing the workflow: an admin can still remove the validator.
+- Judging test *quality* beyond Hollow Proof's two counter-takes.
 
 ## Links
 
-- C3 reject run (public): https://github.com/kd444/foreman-demo-app/actions/runs/43764139646  
-- Demo app under test: https://github.com/kd444/foreman-demo-app  
-- Judge install notes: `docs/FRESH_INSTALL.md`  
-- Done-gate E2E script (internal): `evidence/done-gate-e2e/SCRIPT.md`  
+- Public judge guide and demo app under test: https://github.com/kd444/foreman-demo-app (README, "For judges")
+- HOLLOW run: https://github.com/kd444/foreman-demo-app/actions/runs/46196544196
+- REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/46196990438
+- PROVEN run: https://github.com/kd444/foreman-demo-app/actions/runs/46197129899
+- Password-reset REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/43764139646
+- Install link: [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md)

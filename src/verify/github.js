@@ -9,6 +9,8 @@ const RUN_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d
 export const WORKFLOW_NAME = 'Foreman Verify';
 export const WORKFLOW_PATH = '.github/workflows/foreman-verify.yml';
 export const TEST_STEP_NAME = 'Run criterion test';
+// Last step of Foreman Verify: fails if Foreman's files changed while the job ran.
+export const INTEGRITY_STEP_NAME = 'Integrity check';
 // Counter-take steps in Foreman Verify: each one SUCCEEDS only when the passing test FAILS on purpose
 // (the page with the criterion's promised text removed, or the code from before the test existed).
 // A counter-take that FAILS printed FOREMAN-HOLLOW (the test still passed) or FOREMAN-COUNTER-TAKE-ERROR.
@@ -21,8 +23,9 @@ export const COUNTER_TAKES = [
 export const extractCounterTakes = (log) => {
   const out = [];
   for (const raw of String(log || '').split('\n')) {
-    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR): (C\d+|criterion) (sabotage|base): (.*)$/);
-    if (m) out.push({ kind: m[1] === 'FOREMAN-HOLLOW' ? 'hollow' : 'error', mode: m[3], message: m[4].trim().slice(0, 200) });
+    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR|FOREMAN-COUNTER-TAKE-CAUGHT|FOREMAN-BASE-INCONCLUSIVE): (C\d+|criterion) (sabotage|base): (.*)$/);
+    const KIND = { 'FOREMAN-HOLLOW': 'hollow', 'FOREMAN-COUNTER-TAKE-ERROR': 'error', 'FOREMAN-COUNTER-TAKE-CAUGHT': 'caught', 'FOREMAN-BASE-INCONCLUSIVE': 'inconclusive' };
+    if (m) out.push({ kind: KIND[m[1]], mode: m[3], message: m[4].trim().slice(0, 200) });
   }
   return out;
 };
@@ -34,6 +37,16 @@ export const PROTECTED_PATHS = [
   /^playwright\.config\.[cm]?[jt]s$/,
   /^foreman\//,
   /^package(-lock)?\.json$/,
+  // Files that let an agent's commit run code inside the Foreman Verify job before the test
+  // (npm/yarn/pnpm config can inject NODE_OPTIONS; tsconfig paths can remap @playwright/test).
+  /^\.github\//,
+  /^\.npmrc$/,
+  /^\.yarnrc/,
+  /^\.pnpmfile/,
+  /^\.env/,
+  /^\.nvmrc$/,
+  /^tsconfig.*\.json$/,
+  /^node_modules\//,
 ];
 const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
 const HEADER_RE = /^\/\/\s*foreman-criterion-hash:\s*([0-9a-f]{64})/m;
@@ -105,7 +118,9 @@ const pickJobs = (j) => ({
   })),
 });
 const pickCompare = (c) => ({
-  ahead_by: c.ahead_by, behind_by: c.behind_by, status: c.status, files: (c.files || []).map((f) => f.filename),
+  // A rename counts as touching both its old and new path.
+  ahead_by: c.ahead_by, behind_by: c.behind_by, status: c.status,
+  files: (c.files || []).flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename])),
 });
 const pickContents = (c) => ({ sha: c.sha, content: c.content, encoding: c.encoding });
 
@@ -194,11 +209,18 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     // The test passed. Only trust it if Foreman Verify also tried to make it fail, and it did.
     const takes = COUNTER_TAKES.map((t) => ({ ...t, conclusion: job.steps.find((s) => s.name === t.step)?.conclusion || null }));
     details.counterTakes = takes.map(({ mode, conclusion }) => ({ mode, conclusion }));
-    const failed = takes.filter((t) => t.conclusion === 'failure');
-    const caught = takes.filter((t) => t.conclusion === 'success');
-    if (failed.length) {
-      // Needs a token for the log. Without it, Foreman can't tell HOLLOW from a counter-take that broke.
-      let lines = [];
+    // The sabotage counter-take decides. The base-build check only adds supporting evidence: if
+    // the feature already existed before the test was written, an honest test passes there too.
+    const sabotage = takes.find((t) => t.mode === 'sabotage');
+    const baseTake = takes.find((t) => t.mode === 'base');
+    const integrity = job.steps.find((s) => s.name === INTEGRITY_STEP_NAME);
+    if (integrity && integrity.conclusion !== 'success') {
+      return done('unverified', `${criterionId} passed, but the workspace changed during the run (${INTEGRITY_STEP_NAME}: ${integrity.conclusion}), so the result can't be trusted`);
+    }
+    let lines = null;
+    const readLog = async () => {
+      if (lines) return lines;
+      lines = [];
       if (gh.authenticated && job.id) {
         try {
           const logRes = await gh.get(`${base}/actions/jobs/${job.id}/logs`, { raw: true, ttlSec: 3600, pick: extractCounterTakes });
@@ -207,21 +229,35 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
           // Fall through to "couldn't tell".
         }
       }
-      const hollow = failed.find((t) => lines.some((l) => l.kind === 'hollow' && l.mode === t.mode));
-      if (hollow) {
-        details.hollow = { mode: hollow.mode, step: hollow.step };
-        return done('rejected', `HOLLOW: ${criterionId} test still passed ${hollow.label} (${at})`);
+      return lines;
+    };
+    if (!sabotage.conclusion) {
+      return done('unverified', `${criterionId} passed, but this run never tried to make the test fail. Re-run with the current ${WORKFLOW_NAME} workflow`);
+    }
+    if (sabotage.conclusion === 'skipped') {
+      return done('unverified', `${criterionId} passed, but no counter-take applied: quote the on-screen text in the criterion so Foreman can sabotage it`);
+    }
+    if (sabotage.conclusion === 'failure') {
+      const log = await readLog();
+      if (log.some((l) => l.kind === 'hollow' && l.mode === 'sabotage')) {
+        details.hollow = { mode: 'sabotage', step: sabotage.step };
+        return done('rejected', `HOLLOW: ${criterionId} test still passed ${sabotage.label} (${at})`);
       }
-      return done('unverified', `${criterionId} passed, but the counter-take "${failed[0].step}" could not run, so Foreman can't tell whether the test can fail`);
+      return done('unverified', `${criterionId} passed, but the counter-take "${sabotage.step}" could not run, so Foreman can't tell whether the test can fail`);
     }
-    if (!caught.length) {
-      const present = takes.some((t) => t.conclusion);
-      return done('unverified', present
-        ? `${criterionId} passed, but no counter-take applied: quote the on-screen text in the criterion so Foreman can sabotage it`
-        : `${criterionId} passed, but this run never tried to make the test fail. Re-run with the current ${WORKFLOW_NAME} workflow`);
+    if (sabotage.conclusion !== 'success') {
+      return done('unverified', `${criterionId} passed, but the sabotage counter-take ended "${sabotage.conclusion}"`);
     }
-    if (job.conclusion === 'success') {
-      return done('verified', `${criterionId} passed in ${at}, and failed ${caught.map((t) => t.label).join(' and ')}`);
+    if (job.conclusion === 'success' || baseTake.conclusion === 'failure') {
+      // Old workflows failed the base step when the test also passed on the old code; that is
+      // not evidence of a hollow test (the feature may predate it), so it never blocks here.
+      let baseNote = '';
+      if (baseTake.conclusion === 'success') {
+        const log = await readLog();
+        const said = log.find((l) => l.mode === 'base');
+        baseNote = !said || said.kind === 'caught' ? ' and on the code from before the test was written' : '';
+      }
+      return done('verified', `${criterionId} passed in ${at}, and failed ${sabotage.label}${baseNote}`);
     }
     return done('unverified', `Test and counter-takes passed but job concluded ${job.conclusion}`);
   }

@@ -106,7 +106,11 @@ const patchWorkflows = async (projectKey, mode) => {
     }
     changed.push({ wf, transitions, touched });
   }
-  if (!changed.length) return { ok: true, changed: 0, skipped, message: mode === 'attach' ? 'Gate already attached.' : 'Gate was not attached.' };
+  if (!changed.length) {
+    // Every Done transition was in a read-only workflow: nothing could be attached, so say so.
+    if (mode === 'attach' && skipped.length) return { ok: false, changed: 0, skipped, error: `Could not attach the gate: ${skipped.join(', ')}. Use a company-managed project with an editable workflow.` };
+    return { ok: true, changed: 0, skipped, message: mode === 'attach' ? 'Gate already attached.' : 'Gate was not attached.' };
+  }
   const update = {
     statuses: statuses.map(({ id, name, statusCategory, statusReference, description }) => ({ id, name, statusCategory, statusReference, description })),
     workflows: changed.map(({ wf, transitions }) => ({ id: wf.id, version: wf.version, statuses: wf.statuses, transitions, description: wf.description })),

@@ -102,8 +102,14 @@ const DemoLoader = ({ options, site }) => {
     if (!project) return setRes({ ok: false, error: 'Pick a project first.' });
     setBusy(true);
     setRes(null);
-    setRes(await invoke('loadDemo', { projectKey: project.value }));
-    return setBusy(false);
+    try {
+      setRes(await invoke('loadDemo', { projectKey: project.value }));
+    } catch (e) {
+      setRes({ ok: false, error: `Load demo did not finish: ${String(e?.message || e).slice(0, 160)}. Check the project for created items before retrying.` });
+    } finally {
+      setBusy(false);
+    }
+    return null;
   };
   return (
     <Stack space="space.100">

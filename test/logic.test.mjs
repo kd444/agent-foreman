@@ -175,3 +175,14 @@ test('sidebar status: worst open criterion first, READY when proven, nothing wit
   c.evidence.C1 = { criterionVersion: 1 }; c.evidence.C2.verification = { status: 'verified', checkerVersion: 3 };
   assert.equal(statusFor(c).status.value.label, 'READY 2/2');
 });
+
+test('re-approving a different test makes a proven build-green verdict stale', async () => {
+  const { buildContract: bc, criterionState: cs, readiness: rd } = await import('../src/readiness.js');
+  const c = bc('X-2', [{ text: "total reads '$80.00'", proofRule: 'build-green' }], { accountId: 'a' });
+  c.criteria[0].approvedTest = { blobSha: 'aaa', criterionVersion: 1 };
+  c.evidence.C1 = { criterionVersion: 1, verification: { status: 'verified', checkerVersion: 3, details: { approvedTestHash: 'aaa' } } };
+  assert.equal(cs(c.criteria[0], c.evidence.C1), 'proven');
+  c.criteria[0].approvedTest = { blobSha: 'bbb', criterionVersion: 1 };
+  assert.equal(cs(c.criteria[0], c.evidence.C1), 'stale');
+  assert.equal(rd(c).ready, false);
+});

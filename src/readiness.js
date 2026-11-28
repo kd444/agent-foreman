@@ -13,8 +13,16 @@ const isOutdated = (rule, v) => v?.status === 'verified' && (v.checkerVersion ||
 // Older (spike) criteria have no proofRule; they behave like "any".
 export const ruleOf = (criterion) => (PROOF_RULES.includes(criterion?.proofRule) ? criterion.proofRule : 'any');
 
+// A build-green verdict was checked against one approved test blob. If a human has since
+// approved a different test for this criterion version, that verdict no longer counts.
+export const testChangedSince = (criterion, evidence) => {
+  const checked = evidence?.verification?.details?.approvedTestHash;
+  const a = criterion?.approvedTest;
+  return Boolean(checked && a && a.criterionVersion === criterion.version && a.blobSha && a.blobSha !== checked);
+};
+
 export const isFresh = (criterion, evidence) =>
-  Boolean(evidence) && evidence.criterionVersion === criterion.version;
+  Boolean(evidence) && evidence.criterionVersion === criterion.version && !testChangedSince(criterion, evidence);
 
 // The verification status that counts for readiness.
 // Rule "any" never needs verification, even for old evidence stored before verification existed.

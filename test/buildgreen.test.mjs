@@ -296,3 +296,24 @@ test('counter-take failed and no token to read the log -> unverified, never prov
   const { v } = await check('910006', greenRun(910006, { sabotage: 'failure', base: 'skipped' }));
   assert.equal(v.status, 'unverified');
 });
+
+test('sabotage caught but base step failed (old workflow: test also passed on old code) -> still verified; base never blocks', async () => {
+  const r = greenRun(910007, { sabotage: 'success', base: 'failure' });
+  r[`${REPO}/actions/runs/910007/jobs?per_page=100`].jobs[0].conclusion = 'failure';
+  const { v } = await check('910007', r);
+  assert.equal(v.status, 'verified', v.reason);
+  assert.doesNotMatch(v.reason, /code from before/);
+});
+
+test('base caught but sabotage skipped -> unverified (base alone never proves)', async () => {
+  const { v } = await check('910008', greenRun(910008, { sabotage: 'skipped', base: 'success' }));
+  assert.equal(v.status, 'unverified');
+});
+
+test('integrity check step failed -> unverified even if everything passed', async () => {
+  const r = greenRun(910009, { sabotage: 'success', base: 'skipped' });
+  r[`${REPO}/actions/runs/910009/jobs?per_page=100`].jobs[0].steps.push({ name: 'Integrity check', conclusion: 'failure' });
+  const { v } = await check('910009', r);
+  assert.equal(v.status, 'unverified');
+  assert.match(v.reason, /workspace changed/);
+});

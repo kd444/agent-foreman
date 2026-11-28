@@ -12,7 +12,9 @@ const RULES = [
   { value: 'text', label: 'Written explanation' },
 ];
 const LINKED = ['linked-pr-merged', 'linked-build-green'];
-const ruleOption = (v) => RULES.find((r) => r.value === v) || RULES[0];
+// A rule not offered in the menu (e.g. an older linked-* rule) is kept as-is, never silently
+// replaced by "Any proof".
+const ruleOption = (v) => RULES.find((r) => r.value === v) || (v ? { value: v, label: `${v} (kept)` } : RULES[0]);
 
 const STATE = {
   proven: { label: 'PROVEN', appearance: 'success' },
@@ -439,7 +441,7 @@ const AskForeman = ({ onWrite, focusId = 'C1' }) => {
   return (
     <Stack space="space.100">
       <Strong>Ask Foreman</Strong>
-      <Text><Em>Try "Is this ready?", "Why is {focusId} failing?", then "I'll fix {focusId} by Monday" → Confirm.</Em></Text>
+      <Text><Em>Type, then press Send. Try "Is this ready?", "Why is {focusId} failing?", then "I'll fix {focusId} by Monday" → Confirm.</Em></Text>
       {log.length === 0 && <Text><Em>Nothing is written to Jira until you press Confirm.</Em></Text>}
       {log.map((m, i) => (
         <Text key={i}>
