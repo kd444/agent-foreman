@@ -43,6 +43,18 @@ Coding agents (and humans) declare work finished when the behaviour the ticket p
 3. **Ask Foreman:** `Why did C3 fail?` → `I'll fix it Monday` → `actually Tuesday` → Confirm → linked task; **FMN-6 still open**.
 4. **MCP** — one call returning the same ticket, criterion, verdict.
 
+## Try the hero story yourself (5 minutes, real CI)
+
+After **Load demo** (below), open the **SAVE20** work item it created:
+
+1. It shows **HOLLOW**: the coding agent's test passed, then Foreman reran it with “$80.00” removed from the page and it *still* passed. Try to move it to Done → refused: `C1 (hollow proof)`.
+2. Click **Approve test** → **Approve this test** (defaults to `main`): you approve the reviewed test that checks the order total. Its new git blob is pinned.
+3. **Add proof** → paste `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438` (the agent's buggy total) → **REJECTED**: “'$80.00' didn't appear within 2 seconds”.
+4. **Add proof** → paste `https://github.com/kd444/foreman-demo-app/actions/runs/46197129899` (the agent's fix) → **PROVEN**: passed, and failed when sabotaged and on the old code.
+5. Move it to Done → allowed.
+
+Every verdict is computed live from GitHub's API; nothing is stored in the demo.
+
 ## Fresh install (judge must reproduce)
 
 1. Install via the **sharing link** in `docs/FRESH_INSTALL.md` (paste into Devpost). Production is live; Distribution = Sharing with anyone · Jira. **Do not** submit Marketplace listing until install-link sharing is no longer needed.

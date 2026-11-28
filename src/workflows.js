@@ -13,12 +13,11 @@ export const gateExtensionKey = () => {
   return `ari:cloud:ecosystem::extension/${appId}/${envId}/static/${GATE_MODULE}`;
 };
 
-// Match our validator in any environment of this app (so a key with a different env id is still "ours").
-const isOurValidator = (v) => {
-  const key = v?.parameters?.key || '';
-  const appId = String(getAppContext().appAri).split('/').pop();
-  return key.includes(`/${appId}/`) && key.endsWith(`/static/${GATE_MODULE}`);
-};
+// Match only THIS environment's validator. Each environment (development, production) has its own
+// storage, so another environment's gate on the same site checks other contracts: it must not count
+// as "attached" here, and detaching here must leave it alone. (Found 2026-11-28: with the development
+// gate on a project, production's attach was skipped and production contracts were never enforced.)
+const isOurValidator = (v) => (v?.parameters?.key || '') === gateExtensionKey();
 
 const asAppJson = async (path, init = {}) => {
   const res = await api.asApp().requestJira(path, {
