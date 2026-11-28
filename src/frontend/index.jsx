@@ -134,6 +134,19 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
           <Em>Check: {row.verification}{row.verificationReason ? ` - ${row.verificationReason}` : ''}</Em>
         </Text>
       )}
+      {row.state === 'rejected' && row.failure?.summary && (
+        <SectionMessage appearance="error">
+          <Text>
+            <Strong>Playwright:</Strong> {row.failure.summary}
+            {row.failure.locator ? ` (${row.failure.locator})` : ''}
+          </Text>
+          {row.jobUrl ? (
+            <Text>
+              <Link href={row.jobUrl} openNewTab>Open CI job (screenshot + video in artifacts)</Link>
+            </Text>
+          ) : null}
+        </SectionMessage>
+      )}
       {ev && (row.state === 'rejected' || row.state === 'unverified') && (
         <Inline><Button appearance="subtle" onClick={() => onRecheck(row.id)}>Re-check {row.id}</Button></Inline>
       )}
@@ -337,7 +350,7 @@ const blockerGlance = (rows = []) => {
   const bad = rows.filter((r) => r.state && r.state !== 'proven');
   if (!bad.length) return null;
   return bad.slice(0, 4).map((r) => {
-    const bit = r.verificationReason || STATE[r.state]?.label || r.state;
+    const bit = r.failure?.summary || r.verificationReason || STATE[r.state]?.label || r.state;
     return `${r.id} ${bit}`;
   }).join(' · ');
 };
