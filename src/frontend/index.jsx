@@ -70,6 +70,8 @@ const ChallengeForm = ({ row, onDone }) => {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  // A "challenged" receipt is only true until the criterion changes; drop it when it does.
+  useEffect(() => setMsg(null), [row.state, row.version]);
   if (row.challenge) {
     return (
       <Text>
@@ -361,7 +363,10 @@ const blockerGlance = (rows = []) => {
   const bad = rows.filter((r) => r.state && r.state !== 'proven');
   if (!bad.length) return null;
   return bad.slice(0, 4).map((r) => {
-    const bit = r.failure?.summary || r.verificationReason || STATE[r.state]?.label || r.state;
+    // Only rejected/unverified rows have a check reason that explains the block; for the rest
+    // (stale, no proof, challenged, hollow) the state itself is the reason.
+    const why = ['rejected', 'unverified'].includes(r.state) ? (r.failure?.summary || r.verificationReason) : null;
+    const bit = why || STATE[r.state]?.label || r.state;
     return `${r.id} ${bit}`;
   }).join(' · ');
 };
