@@ -109,8 +109,8 @@ const DemoLoader = ({ options, site }) => {
     <Stack space="space.100">
       <Heading size="small">Load the Foreman demo</Heading>
       <Text>
-        Attaches the Done gate to the project and creates one password-reset work item. Its first criterion is bound to a real,
-        human-approved Playwright test and the real CI run where that test failed, so Done is refused for a reason you can open.
+        Attaches the Done gate to the project and creates two work items bound to real Playwright tests and real CI runs:
+        SAVE20, whose agent-written test is HOLLOW (it passes even with '$80.00' removed from the page), and a password reset whose test failed.
       </Text>
       <Box>
         <Label labelFor="dproject">Project (company-managed works best)</Label>
@@ -125,7 +125,11 @@ const DemoLoader = ({ options, site }) => {
           ))}
         </List>
       )}
-      {res?.key && <Text>Open <Link href={`${site}/browse/${res.key}`} openNewTab>{res.key}</Link> and try to move it to Done.</Text>}
+      {res?.keys?.length > 0 && (
+        <Text>
+          Open {res.keys.map((k, i) => <Link key={k} href={`${site}/browse/${k}`} openNewTab>{(i ? ', ' : '') + k}</Link>)} and try to move them to Done.
+        </Text>
+      )}
     </Stack>
   );
 };

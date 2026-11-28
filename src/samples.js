@@ -64,24 +64,41 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 };
 
 // ---- "Load the Foreman demo": one click for judges -------------------------------------------
-// Builds the hero case on any site: the Done gate attached to the project, one password-reset work
-// item whose criterion is bound to the real, human-approved Playwright test in the public demo repo,
-// and the real Foreman Verify run where that test FAILED on the broken build. Nothing is faked:
-// Foreman checks the run through the GitHub API exactly as it would for a team's own proof.
-export const DEMO = {
-  repo: 'kd444/foreman-demo-app',
-  testPath: 'tests/foreman/C3.spec.ts',
-  // Attempt 2 of the run on branch buggy-confirmation: the C3 test step failed (heading never shown).
-  failingRunUrl: 'https://github.com/kd444/foreman-demo-app/actions/runs/43764139646',
-  summary: '[Foreman demo] Password reset shows a confirmation',
-  criteria: [
-    // Must match the test file header exactly (Foreman checks the criterion hash).
-    { text: "After entering an email and clicking Send reset link, the user sees 'Check your inbox' within 2 seconds", proofRule: 'build-green' },
-    { text: 'Support has reviewed the reset email wording', proofRule: 'text' },
-  ],
-};
+// Builds two real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
+// checks every run through the GitHub API exactly as it would for a team's own proof.
+//  1. Password reset: the approved test FAILED on the broken build -> REJECTED.
+//  2. SAVE20 (the hero): the coding agent's own test only checked the API. It passed, and still
+//     passed with '$80.00' removed from the page -> HOLLOW. The judge then re-approves the reviewed
+//     test (Approve test, defaults to main) and pastes the next two runs (JUDGES.md) to see
+//     REJECTED on the buggy total and PROVEN on the fix, after which Done is allowed.
+const REPO = 'kd444/foreman-demo-app';
+const run = (id) => `https://github.com/${REPO}/actions/runs/${id}`;
+export const DEMO_CASES = [
+  {
+    summary: '[Foreman demo] Apply discount code SAVE20 at checkout',
+    criteria: [
+      // Must match the test file header exactly (Foreman checks the criterion hash).
+      { text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'", proofRule: 'build-green' },
+    ],
+    // The agent-written test as it was approved before the review (main at that time).
+    test: { path: 'tests/foreman/C5.spec.ts', ref: '0f49c672fee1661371a800a0505d018fb702ba47' },
+    evidence: run('46196544196'),
+  },
+  {
+    summary: '[Foreman demo] Password reset shows a confirmation',
+    criteria: [
+      { text: "After entering an email and clicking Send reset link, the user sees 'Check your inbox' within 2 seconds", proofRule: 'build-green' },
+      { text: 'Support has reviewed the reset email wording', proofRule: 'text' },
+    ],
+    test: { path: 'tests/foreman/C3.spec.ts', ref: 'main' },
+    // Attempt 2 of the run on branch buggy-confirmation: the C3 test step failed (heading never shown).
+    evidence: run('43764139646'),
+  },
+];
+// Kept for older callers/tests.
+export const DEMO = { repo: REPO, failingRunUrl: DEMO_CASES[1].evidence };
 
-// deps are injected so the admin resolver can pass the real contract functions (and tests could fakes).
+// deps are injected so the admin resolver passes the real contract functions.
 export const loadDemo = async (projectKey, actor, { attachGate, createContract: create, approveTest, addEvidence }) => {
   const steps = [];
   const gate = await attachGate(projectKey, actor.accountId);
@@ -93,20 +110,22 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
   const project = await pRes.json();
   const type = pickType(project.issueTypes || [], 'Story');
   if (!type) return { ok: false, steps, error: 'Project has no issue types.' };
-  const r = await createIssue(client, { project: { id: project.id }, issuetype: { id: type.id }, summary: DEMO.summary });
-  if (r.status !== 201) {
-    const msg = [...(r.body?.errorMessages || []), ...Object.values(r.body?.errors || {})].join(' ') || `HTTP ${r.status}`;
-    return { ok: false, steps, error: `Creating the demo work item failed: ${msg.slice(0, 160)}` };
-  }
-  const key = r.body.key;
-  steps.push({ step: `Create ${key}`, ok: true });
 
-  const c = await create(key, DEMO.criteria, actor, null);
-  steps.push({ step: 'Add the Done Contract', ok: !c?.error, note: c?.error || null });
-  const a = await approveTest(key, 'C1', { repo: DEMO.repo, path: DEMO.testPath, ref: 'main' }, actor);
-  steps.push({ step: 'Pin the approved Playwright test (blob SHA)', ok: !a?.error, note: a?.error || null });
-  const e = await addEvidence(key, 'C1', { url: DEMO.failingRunUrl }, actor);
-  const verdict = e?.verification?.status || null;
-  steps.push({ step: 'Attach the real Foreman Verify run', ok: !e?.error, note: e?.error || (verdict ? `Foreman says: ${verdict}` : null) });
-  return { ok: steps.every((s) => s.ok), key, steps };
+  const keys = [];
+  for (const demo of DEMO_CASES) {
+    const r = await createIssue(client, { project: { id: project.id }, issuetype: { id: type.id }, summary: demo.summary });
+    if (r.status !== 201) {
+      const msg = [...(r.body?.errorMessages || []), ...Object.values(r.body?.errors || {})].join(' ') || `HTTP ${r.status}`;
+      return { ok: false, steps, keys, error: `Creating "${demo.summary}" failed: ${msg.slice(0, 160)}` };
+    }
+    const key = r.body.key;
+    keys.push(key);
+    const c = await create(key, demo.criteria, actor, null);
+    const a = c?.error ? null : await approveTest(key, 'C1', { repo: REPO, path: demo.test.path, ref: demo.test.ref }, actor);
+    const e = c?.error || a?.error ? null : await addEvidence(key, 'C1', { url: demo.evidence }, actor);
+    const verdict = e?.verification?.details?.hollow ? 'HOLLOW' : e?.verification?.status || null;
+    const err = c?.error || a?.error || e?.error || null;
+    steps.push({ step: `${key}: contract, approved test, real CI run`, ok: !err, note: err || (verdict ? `Foreman says: ${verdict}` : null) });
+  }
+  return { ok: steps.every((s) => s.ok), key: keys[0] || null, keys, steps };
 };
