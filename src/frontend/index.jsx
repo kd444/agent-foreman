@@ -151,7 +151,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
         <SectionMessage appearance="error">
           <Text>
             <Strong>Playwright:</Strong> {row.failure.summary}
-            {row.failure.locator ? ` (${row.failure.locator})` : ''}
+            {row.failure.locator && !String(row.failure.summary || '').includes(row.failure.locator) && !/getByText/.test(row.failure.locator) ? ` (${row.failure.locator})` : ''}
           </Text>
           {row.jobUrl ? (
             <Text>
@@ -275,7 +275,9 @@ const CreateContract = ({ data, reload }) => {
 
 const ProofForm = ({ rows, onDone }) => {
   const opts = rows.map((r) => ({ label: `${r.id} ${r.text.slice(0, 50)}`, value: r.id }));
-  const [crit, setCrit] = useState(null);
+  // Start on the first criterion that still needs proof (or the only one).
+  const firstOpen = rows.find((r) => r.state !== 'proven') || (rows.length === 1 ? rows[0] : null);
+  const [crit, setCrit] = useState(firstOpen ? opts.find((o) => o.value === firstOpen.id) : null);
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);

@@ -54,7 +54,8 @@ export const extractPlaywrightFailure = (log) => {
   const timeoutMs = Number(String(field('Timeout') || '').replace(/ms$/, '')) || null;
   const expected = field('Expected');
   const secondError = block.slice(1).find((l) => l.startsWith('Error:'));
-  const named = locator && locator.match(/name: '([^']+)'/);
+  // getByRole(..., { name: 'X' }) or getByText('X'): say 'X', not the whole locator.
+  const named = locator && (locator.match(/name: '([^']+)'/) || locator.match(/getByText\('([^']+)'\)/));
   const what = named ? `'${named[1]}'` : locator;
   let summary = null;
   if (what && expected === 'visible') {
