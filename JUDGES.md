@@ -30,7 +30,7 @@ Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a proj
 Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 
 1. **HOLLOW.** The coding agent's API-only test passed, but Foreman reran it with "$80.00" removed from the page and it *still* passed. Move the item to Done → refused: `Blocked by Agent Foreman: C1 (hollow proof)`.
-2. **Approve test.** In the Done Contract panel click **Approve test** → **Approve this test** (defaults to `main`). This approves the reviewed test that checks the order total on screen; its git blob SHA is pinned.
+2. **Approve test.** In the Done Contract panel click **Approve test** → **Approve this test** (defaults to `main`). This approves the reviewed test that checks the order total on screen; its git blob SHA is pinned, and the old HOLLOW verdict turns **STALE** (it was checked against a test that is no longer approved).
 3. **REJECTED.** **Add proof** → paste
    `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438`
    (the agent's buggy total) → REJECTED: "'$80.00' didn't appear within 2 seconds".
