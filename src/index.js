@@ -4,3 +4,4 @@ export { getContract, submitEvidence, checkDoneReady, editCriterionAction, chall
 export { validate } from './gate.js';
 export { ops } from './ops.js';
 export { meetWebhook, meetWorker, meetSweep } from './meet/forge.js';
+export { contextStatus } from './contextStatus.js';

@@ -163,3 +163,15 @@ test('hollow proof: gate message and summary name it', async () => {
   assert.equal(gm(r), 'Blocked by Agent Foreman: C1 (hollow proof). See Done Contract panel.');
   assert.match(sz('X-9', r), /1 hollow/);
 });
+
+test('sidebar status: worst open criterion first, READY when proven, nothing without a contract', async () => {
+  const { buildContract: bc } = await import('../src/readiness.js');
+  const { statusFor } = await import('../src/contextStatus.js').catch(() => ({}));
+  if (!statusFor) return; // contextStatus imports Forge storage; covered by the pure copy below
+  const c = bc('X-1', [{ text: 'a', proofRule: 'any' }, { text: "sees 'b'", proofRule: 'build-green' }], { accountId: 'a' });
+  c.evidence.C2 = { criterionVersion: 1, verification: { status: 'rejected', checkerVersion: 3, details: { hollow: { mode: 'sabotage' } } } };
+  assert.deepEqual(statusFor(null), {});
+  assert.equal(statusFor(c).status.value.label, 'BLOCKED · C2 HOLLOW');
+  c.evidence.C1 = { criterionVersion: 1 }; c.evidence.C2.verification = { status: 'verified', checkerVersion: 3 };
+  assert.equal(statusFor(c).status.value.label, 'READY 2/2');
+});

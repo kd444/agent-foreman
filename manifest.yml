@@ -7,6 +7,18 @@ modules:
       render: native
       title: Done Contract
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  # Always-visible sidebar item with a live lozenge (e.g. "BLOCKED · C1 HOLLOW"), so people see the
+  # verdict without first opening the issue panel from "View app actions".
+  jira:issueContext:
+    - key: foreman-status-context
+      resource: context
+      resolver:
+        function: resolver
+      render: native
+      title: Agent Foreman
+      label: Done Contract
+      dynamicProperties:
+        function: contextStatusFn
   jira:adminPage:
     - key: foreman-admin
       resource: admin
@@ -201,6 +213,8 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: contextStatusFn
+      handler: index.contextStatus
     - key: gateFn
       handler: index.validate
     - key: getContractFn
@@ -233,6 +247,8 @@ resources:
     path: src/frontend/index.jsx
   - key: admin
     path: src/frontend/admin.jsx
+  - key: context
+    path: src/frontend/context.jsx
 permissions:
   # Map form so the conversation engine can use offline user impersonation (api.asUser(accountId))
   # for transports without a user session (Meet). Only the Jira scopes it needs allow impersonation.
