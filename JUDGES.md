@@ -46,8 +46,8 @@ Coding agents (and humans) declare work finished when the behaviour the ticket p
 ## Fresh install (judge must reproduce)
 
 1. Install via the **sharing link** in `docs/FRESH_INSTALL.md` (paste into Devpost). Production is live; Distribution = Sharing with anyone · Jira. **Do not** submit Marketplace listing until install-link sharing is no longer needed.
-2. Open the demo project/issue named in the submission (or seed one FMN-style contract). On Darshan’s site: **FMN-6**.
-3. Attach the Done gate to the Done transition if the demo site does not ship it pre-wired (Project settings → Workflows → transition to Done → Add validator → Agent Foreman).
+2. Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a project → **Load demo**. One click attaches the Done gate and creates a password-reset work item bound to the real approved Playwright test and the real failing CI run. (On Darshan’s site the same case is **FMN-6**.)
+3. On the new work item, click the **hexagon (View app actions)** button under the title → **Done Contract** to open the panel (Jira remembers it after the first time). Then try to move it to Done: Jira refuses with the Foreman message.
 4. Confirm you can: see unproven/rejected C3 → open evidence with **your** permissions → Confirm one follow-up.
 
 **Access checklist (before recording):**

@@ -9,6 +9,23 @@ const RUN_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d
 export const WORKFLOW_NAME = 'Foreman Verify';
 export const WORKFLOW_PATH = '.github/workflows/foreman-verify.yml';
 export const TEST_STEP_NAME = 'Run criterion test';
+// Counter-take steps in Foreman Verify: each one SUCCEEDS only when the passing test FAILS on purpose
+// (the page with the criterion's promised text removed, or the code from before the test existed).
+// A counter-take that FAILS printed FOREMAN-HOLLOW (the test still passed) or FOREMAN-COUNTER-TAKE-ERROR.
+export const COUNTER_TAKES = [
+  { step: 'Counter-take: sabotaged page', mode: 'sabotage', label: "with the criterion's promised text removed from the page" },
+  { step: 'Counter-take: base build', mode: 'base', label: 'on the code from before the test was written' },
+];
+
+// Pulls FOREMAN-HOLLOW / FOREMAN-COUNTER-TAKE-ERROR lines out of a job log. Pure; never throws.
+export const extractCounterTakes = (log) => {
+  const out = [];
+  for (const raw of String(log || '').split('\n')) {
+    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR): (C\d+|criterion) (sabotage|base): (.*)$/);
+    if (m) out.push({ kind: m[1] === 'FOREMAN-HOLLOW' ? 'hollow' : 'error', mode: m[3], message: m[4].trim().slice(0, 200) });
+  }
+  return out;
+};
 // Anything that decides what gets tested or how the result is reported (from the G11 spike).
 export const PROTECTED_PATHS = [
   /^tests\/foreman\//,
@@ -142,7 +159,11 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (outcome !== 'success' && outcome !== 'failure') {
     return done('unverified', `The criterion test step never ran (job concluded ${job.conclusion}): setup failure, not a test result`);
   }
-  const criterionId = String(job.name).match(JOB_RE)[1];
+  // Name the criterion the way this Done Contract does (the test file in the repo may use another id,
+  // e.g. the demo's C1 is bound to tests/foreman/C3.spec.ts). Keep the test's own id in details.
+  const testCriterionId = String(job.name).match(JOB_RE)[1];
+  const criterionId = criterion.id || testCriterionId;
+  details.testCriterionId = testCriterionId;
 
   // Tamper check 1: nothing that controls the test or its reporting changed vs the default branch.
   const repoRes = await gh.get(base, { ttlSec: 3600, pick: (r) => ({ default_branch: r.default_branch }) });
@@ -168,7 +189,41 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   details.behindBy = cmp.behind_by;
   const freshness = cmp.behind_by > 0 ? ` (commit is ${cmp.behind_by} behind ${defaultBranch})` : '';
   const at = `${WORKFLOW_NAME} on ${run.head_sha.slice(0, 7)}${freshness}`;
-  if (outcome === 'success' && job.conclusion === 'success') return done('verified', `${criterionId} passed in ${at}`);
+  if (outcome === 'success') {
+    // The test passed. Only trust it if Foreman Verify also tried to make it fail, and it did.
+    const takes = COUNTER_TAKES.map((t) => ({ ...t, conclusion: job.steps.find((s) => s.name === t.step)?.conclusion || null }));
+    details.counterTakes = takes.map(({ mode, conclusion }) => ({ mode, conclusion }));
+    const failed = takes.filter((t) => t.conclusion === 'failure');
+    const caught = takes.filter((t) => t.conclusion === 'success');
+    if (failed.length) {
+      // Needs a token for the log. Without it, Foreman can't tell HOLLOW from a counter-take that broke.
+      let lines = [];
+      if (gh.authenticated && job.id) {
+        try {
+          const logRes = await gh.get(`${base}/actions/jobs/${job.id}/logs`, { raw: true, ttlSec: 3600, pick: extractCounterTakes });
+          if (logRes.status === 200 && Array.isArray(logRes.body)) lines = logRes.body;
+        } catch {
+          // Fall through to "couldn't tell".
+        }
+      }
+      const hollow = failed.find((t) => lines.some((l) => l.kind === 'hollow' && l.mode === t.mode));
+      if (hollow) {
+        details.hollow = { mode: hollow.mode, step: hollow.step };
+        return done('rejected', `HOLLOW: ${criterionId} test still passed ${hollow.label} (${at})`);
+      }
+      return done('unverified', `${criterionId} passed, but the counter-take "${failed[0].step}" could not run, so Foreman can't tell whether the test can fail`);
+    }
+    if (!caught.length) {
+      const present = takes.some((t) => t.conclusion);
+      return done('unverified', present
+        ? `${criterionId} passed, but no counter-take applied: quote the on-screen text in the criterion so Foreman can sabotage it`
+        : `${criterionId} passed, but this run never tried to make the test fail. Re-run with the current ${WORKFLOW_NAME} workflow`);
+    }
+    if (job.conclusion === 'success') {
+      return done('verified', `${criterionId} passed in ${at}, and failed ${caught.map((t) => t.label).join(' and ')}`);
+    }
+    return done('unverified', `Test and counter-takes passed but job concluded ${job.conclusion}`);
+  }
   if (outcome === 'failure') {
     // Needs a token: GitHub only serves job logs to authenticated callers. Never changes the verdict.
     if (gh.authenticated && job.id) {

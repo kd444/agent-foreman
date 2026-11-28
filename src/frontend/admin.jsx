@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, ButtonGroup, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
+  Box, Button, ButtonGroup, Heading, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
   Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, List, ListItem, Link,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
-const RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text', 'linked-pr-merged', 'linked-build-green'];
+// linked-* rules hidden: they need Teamwork Graph scopes, which this build does not request.
+const RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text'];
 
 // Templates are edited as one criterion per line: "rule: text" (rule optional, defaults to "any").
 const criteriaToLines = (criteria) => criteria.map((c) => `${c.proofRule}: ${c.text}`).join('\n');
@@ -92,6 +93,43 @@ const ProjectsTab = ({ data, onChanged }) => {
   );
 };
 
+// One click for judges and new teams: Done gate + the password-reset case with real CI proof.
+const DemoLoader = ({ options, site }) => {
+  const [project, setProject] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const go = async () => {
+    if (!project) return setRes({ ok: false, error: 'Pick a project first.' });
+    setBusy(true);
+    setRes(null);
+    setRes(await invoke('loadDemo', { projectKey: project.value }));
+    return setBusy(false);
+  };
+  return (
+    <Stack space="space.100">
+      <Heading size="small">Load the Foreman demo</Heading>
+      <Text>
+        Attaches the Done gate to the project and creates one password-reset work item. Its first criterion is bound to a real,
+        human-approved Playwright test and the real CI run where that test failed, so Done is refused for a reason you can open.
+      </Text>
+      <Box>
+        <Label labelFor="dproject">Project (company-managed works best)</Label>
+        <Select inputId="dproject" options={options} value={project} onChange={setProject} />
+      </Box>
+      <Inline><Button appearance="primary" onClick={go} isDisabled={busy}>{busy ? 'Loading...' : 'Load demo'}</Button></Inline>
+      {res && !res.ok && res.error && <Result msg={{ ok: false, text: res.error }} />}
+      {res?.steps?.length > 0 && (
+        <List type="unordered">
+          {res.steps.map((st) => (
+            <ListItem key={st.step}>{st.ok ? 'Done' : 'Failed'}: {st.step}{st.note ? ` (${st.note})` : ''}</ListItem>
+          ))}
+        </List>
+      )}
+      {res?.key && <Text>Open <Link href={`${site}/browse/${res.key}`} openNewTab>{res.key}</Link> and try to move it to Done.</Text>}
+    </Stack>
+  );
+};
+
 const SamplesTab = ({ data, site }) => {
   const [project, setProject] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -106,6 +144,8 @@ const SamplesTab = ({ data, site }) => {
   };
   return (
     <Stack space="space.200">
+      <DemoLoader options={options} site={site} />
+      <Heading size="small">Generic sample issues</Heading>
       <Text>
         Creates 3 work items with Done Contracts: a Story and a Bug labelled as agent work ("{data.settings.policy.agentLabel}"),
         and a Task for a human. Good for a demo.

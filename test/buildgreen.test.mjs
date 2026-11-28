@@ -32,6 +32,7 @@ const router = (routes) => {
     const hit = routes[url];
     if (hit === undefined) return { status: 404, json: async () => ({}) };
     if (typeof hit === 'number') return { status: hit, json: async () => ({}) };
+    if (typeof hit?.log === 'string') return { status: 200, text: async () => hit.log };
     return { status: 200, json: async () => hit };
   };
   return { fetch, calls };
@@ -49,12 +50,22 @@ const runUrl = (id) => `https://github.com/kd444/foreman-demo-app/actions/runs/$
 const simRun = (id, sha, conclusion = 'success', extra = {}) => ({
   ...fx('run-43764834790.json'), id, head_sha: sha, status: 'completed', conclusion, ...extra,
 });
-const job = (name, conclusion, testStep = conclusion) => ({
-  name, conclusion, html_url: 'https://github.com/x',
+// takes: counter-take step conclusions. Default for a passing test: the sabotage counter-take
+// caught it (the test failed with the promised text removed) and there was no base build.
+// Pass takes = null to simulate a run from the old workflow with no counter-take steps.
+const job = (name, conclusion, testStep = conclusion, takes = { sabotage: 'success', base: 'skipped' }) => ({
+  id: 77, name, conclusion, html_url: 'https://github.com/x',
   steps: [
     { name: 'Set up job', conclusion: 'success' },
     { name: 'Run npm ci', conclusion: testStep === 'skipped' ? 'failure' : 'success' },
     { name: 'Run criterion test', conclusion: testStep },
+    ...(testStep === 'success' && takes
+      ? [
+        { name: 'Counter-take: sabotaged page', conclusion: takes.sabotage },
+        { name: 'Find base build', conclusion: 'success' },
+        { name: 'Counter-take: base build', conclusion: takes.base },
+      ]
+      : []),
   ],
 });
 const check = async (id, routes, crit = criterion(), extraDeps = {}) => {
@@ -75,7 +86,7 @@ test('REAL blocked run (billing lock, tests never ran) -> unverified, not reject
     });
     assert.equal(v.status, 'unverified', id);
     assert.match(v.reason, /never ran.*infrastructure/);
-    assert.equal(v.checkerVersion, 2);
+    assert.equal(v.checkerVersion, 3);
   }
 });
 
@@ -111,7 +122,7 @@ test('SIMULATED green run on main -> verified', async () => {
     [`${REPO}/actions/runs/900001/jobs?per_page=100`]: { jobs: [job('discover criteria', 'success'), job(`verify C3 criterion:${HASH12}`, 'success')] },
   });
   assert.equal(v.status, 'verified', v.reason);
-  assert.equal(v.reason, 'C3 passed in Foreman Verify on f23b0e8');
+  assert.equal(v.reason, "C1 passed in Foreman Verify on f23b0e8, and failed with the criterion's promised text removed from the page");
   assert.equal(v.details.testBlobAtRun, APPROVED_BLOB);
   assert.equal(calls.length, 5);
 });
@@ -130,7 +141,7 @@ test('SIMULATED buggy PR run, test step failed -> rejected, with freshness note'
     [`${REPO}/actions/runs/900003/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, 'failure')] },
   });
   assert.equal(v.status, 'rejected');
-  assert.equal(v.reason, 'C3 test FAILED in Foreman Verify on 74584cb (commit is 1 behind main)');
+  assert.equal(v.reason, 'C1 test FAILED in Foreman Verify on 74584cb (commit is 1 behind main)');
 });
 
 test('setup failed before the test step (npm ci) -> unverified', async () => {
@@ -230,4 +241,58 @@ test('readiness: build-green verified by the old (v1) checker no longer counts',
   assert.deepEqual(r.unverified.map((x) => x.id), ['C1']);
   assert.match(r.unverified[0].reason, /older, weaker checker/);
   assert.equal(r.proven, 1);
+});
+
+// ---- Counter-takes (HOLLOW proof), build-green v3 ----
+const LOG_URL = `${REPO}/actions/jobs/77/logs`;
+const greenRun = (id, takes, extra = {}) => ({
+  [`${REPO}/actions/runs/${id}`]: simRun(id, MAIN),
+  [`${REPO}/actions/runs/${id}/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, takes && Object.values(takes).includes('failure') ? 'failure' : 'success', 'success', takes)] },
+  ...extra,
+});
+
+test('old workflow run with no counter-take steps -> unverified, never proven', async () => {
+  const { v } = await check('910001', greenRun(910001, null));
+  assert.equal(v.status, 'unverified');
+  assert.match(v.reason, /never tried to make the test fail/);
+});
+
+test('both counter-takes skipped (no quoted text, no base build) -> unverified', async () => {
+  const { v } = await check('910002', greenRun(910002, { sabotage: 'skipped', base: 'skipped' }));
+  assert.equal(v.status, 'unverified');
+  assert.match(v.reason, /quote the on-screen text/);
+});
+
+test('base counter-take caught too -> verified, reason names both', async () => {
+  const { v } = await check('910003', greenRun(910003, { sabotage: 'success', base: 'success' }));
+  assert.equal(v.status, 'verified');
+  assert.match(v.reason, /removed from the page and on the code from before the test was written/);
+});
+
+test('sabotage counter-take failed with FOREMAN-HOLLOW in the log -> rejected HOLLOW, blocks Done as hollow', async () => {
+  const log = '2026-11-28T10:00:00.000Z Sabotaged: removed "Check your inbox" from every page.\n'
+    + "2026-11-28T10:00:00.100Z FOREMAN-HOLLOW: C3 sabotage: the test still passed with the criterion's promised text removed from the page\n";
+  const { v } = await check('910004', greenRun(910004, { sabotage: 'failure', base: 'skipped' }, { [LOG_URL]: { log } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'rejected');
+  assert.match(v.reason, /^HOLLOW: C1 test still passed with the criterion's promised text removed/);
+  assert.deepEqual(v.details.hollow, { mode: 'sabotage', step: 'Counter-take: sabotaged page' });
+
+  const c = buildContract('FMN-6', [{ text: TEXT, proofRule: 'build-green' }], { accountId: 'a' });
+  c.evidence.C1 = { criterionVersion: 1, verification: v };
+  const r = readiness(c);
+  assert.equal(r.ready, false);
+  assert.equal(r.hollow.length, 1);
+  assert.equal(r.rejected.length, 0);
+});
+
+test('counter-take failed but the log says it errored (not hollow) -> unverified', async () => {
+  const log = 'FOREMAN-COUNTER-TAKE-ERROR: C3 sabotage: the test never ran (exit 1).\n';
+  const { v } = await check('910005', greenRun(910005, { sabotage: 'failure', base: 'skipped' }, { [LOG_URL]: { log } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'unverified');
+  assert.match(v.reason, /could not run/);
+});
+
+test('counter-take failed and no token to read the log -> unverified, never proven or hollow', async () => {
+  const { v } = await check('910006', greenRun(910006, { sabotage: 'failure', base: 'skipped' }));
+  assert.equal(v.status, 'unverified');
 });

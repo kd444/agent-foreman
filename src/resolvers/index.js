@@ -53,6 +53,7 @@ resolver.define('getContract', async ({ context }) => {
         verificationReason: verificationReason(c, ev),
         failure: ev?.verification?.details?.failure || null,
         jobUrl: ev?.verification?.details?.jobUrl || null,
+        hollow: ev?.verification?.details?.hollow || null,
         approvedTest: currentApproval(c),
         hash12: criterionHash(c.text).slice(0, 12),
         challenge: activeChallenge(c),

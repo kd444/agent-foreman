@@ -22,7 +22,7 @@ modules:
       projectTypes: ['company-managed', 'team-managed']
   rovo:agent:
     - key: foreman-agent
-      name: Agent Foreman (spike)
+      name: Agent Foreman
       description: Reads and updates Done Contracts and can try to move work to Done.
       prompt: >
         You help with Done Contracts on Jira work items.
@@ -34,8 +34,6 @@ modules:
         - To learn your voice persona and the gate policy, call get-foreman-settings.
         - Each criterion has a proof rule; submit-evidence returns a verification status
           (verified, rejected with a reason, unverified). Report it exactly.
-        - For linked-pr-merged or linked-build-green criteria, call submit-evidence with no URL:
-          Foreman reads the PRs and builds linked to the work item in Jira.
         - You cannot approve tests; a human does that in the Done Contract panel.
         - When asked to move or close an item to Done, call move-to-done and report the
           HTTP status and the body text exactly, even if it is an error.
@@ -103,7 +101,7 @@ modules:
           title: Evidence URL
           type: string
           required: false
-          description: Link to the proof, for example a PR or a Foreman Verify GitHub Actions run. Leave empty for linked-pr-merged / linked-build-green criteria, which read what is linked to the work item in Jira.
+          description: Link to the proof, for example a PR or a Foreman Verify GitHub Actions run.
         evidenceText:
           title: Evidence text
           type: string
@@ -247,10 +245,9 @@ permissions:
       allowImpersonation: true
     manage:jira-configuration: {}
     storage:app: {}
-    read:graph:issue:jira: {}
-    read:graph:pull-request:external: {}
-    read:graph:build:external: {}
-    read:graph:repository:external: {}
+    # Teamwork Graph scopes (read:graph:*) removed 2026-11-28: they can require an org admin
+    # to install, and the hero demo proves criteria through Foreman Verify (build-green), not
+    # linked PRs/builds. The linked-* checkers stay in code and fail closed ("couldn't verify").
   external:
     fetch:
       backend:
@@ -264,6 +261,16 @@ permissions:
         # Cartesia Sonic TTS (Meet replies; free tier).
         - address: api.cartesia.ai
 app:
+  # Rovo metadata: required for apps with a rovo:mcp module from 2027-01-05
+  # (without it, deployments are blocked). tag <= 8 chars, description <= 100,
+  # keywords <= 50 chars combined.
+  rovo:
+    tag: foreman
+    description: Checks each Jira acceptance criterion has proof that can fail before work moves to Done
+    keywords:
+      - done-gate
+      - acceptance-criteria
+      - proof
   runtime:
     name: nodejs24.x
     memoryMB: 256

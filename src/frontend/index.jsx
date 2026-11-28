@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -10,8 +10,6 @@ const RULES = [
   { value: 'build-green', label: 'Green GitHub Actions run' },
   { value: 'doc-link', label: 'Doc link' },
   { value: 'text', label: 'Written explanation' },
-  { value: 'linked-pr-merged', label: 'Linked PR merged (from Jira)' },
-  { value: 'linked-build-green', label: 'Linked build green (from Jira)' },
 ];
 const LINKED = ['linked-pr-merged', 'linked-build-green'];
 const ruleOption = (v) => RULES.find((r) => r.value === v) || RULES[0];
@@ -21,6 +19,8 @@ const STATE = {
   missing: { label: 'NO PROOF', appearance: 'removed' },
   stale: { label: 'STALE', appearance: 'moved' },
   rejected: { label: 'REJECTED', appearance: 'removed' },
+  // The test passed but also passed when Foreman sabotaged the behaviour: the proof can't fail.
+  hollow: { label: 'HOLLOW', appearance: 'removed' },
   unverified: { label: 'UNVERIFIED', appearance: 'moved' },
   challenged: { label: 'CHALLENGED', appearance: 'removed' },
 };
@@ -124,15 +124,26 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
         <Tag text={ruleOption(row.proofRule).label} />
       </Text>
       {ev && (
-        <Text>
-          Evidence: {ev.url ? <Link href={ev.url} openNewTab>{ev.url}</Link> : ev.text} by {ev.actor?.accountId || 'unknown'}
-          {ev.actor?.via ? ` via ${ev.actor.via}` : ''} at {ev.at}
-        </Text>
+        <Inline space="space.050" alignBlock="center" shouldWrap>
+          <Text>Evidence: {ev.url ? <Link href={ev.url} openNewTab>{ev.url}</Link> : ev.text} by</Text>
+          {ev.actor?.accountId ? <User accountId={ev.actor.accountId} /> : <Text>an agent or automation</Text>}
+          <Text>{ev.actor?.via ? `via ${ev.actor.via} ` : ''}at {ev.at}</Text>
+        </Inline>
       )}
       {ev && row.verification !== 'not-required' && (
         <Text>
           <Em>Check: {row.verification}{row.verificationReason ? ` - ${row.verificationReason}` : ''}</Em>
         </Text>
+      )}
+      {row.state === 'hollow' && (
+        <SectionMessage appearance="error" title="Hollow proof: this test can't fail">
+          <Text>
+            The approved test passed, then Foreman ran it again{' '}
+            {row.hollow?.mode === 'base' ? 'on the code from before the test was written' : "with the criterion's promised text removed from the page"}
+            , and it still passed. It never checked what {row.id} promises. A human must approve a stronger test.
+          </Text>
+          {row.jobUrl && <Text><Link href={row.jobUrl} openNewTab>Open the counter-take in GitHub Actions</Link></Text>}
+        </SectionMessage>
       )}
       {row.state === 'rejected' && row.failure?.summary && (
         <SectionMessage appearance="error">
@@ -357,7 +368,7 @@ const blockerGlance = (rows = []) => {
 
 // "Ask Foreman": typed chat over the same engine the Meet transport uses. Replies are rendered from the
 // stored Done Contract; nothing is written to Jira until a proposal is confirmed (once).
-const AskForeman = ({ onWrite }) => {
+const AskForeman = ({ onWrite, focusId = 'C1' }) => {
   const [log, setLog] = useState([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -421,7 +432,7 @@ const AskForeman = ({ onWrite }) => {
   return (
     <Stack space="space.100">
       <Strong>Ask Foreman</Strong>
-      <Text><Em>Try "Is this ready?", "Why is C3 failing?", then "I'll fix C3 by Monday" → Confirm.</Em></Text>
+      <Text><Em>Try "Is this ready?", "Why is {focusId} failing?", then "I'll fix {focusId} by Monday" → Confirm.</Em></Text>
       {log.length === 0 && <Text><Em>Nothing is written to Jira until you press Confirm.</Em></Text>}
       {log.map((m, i) => (
         <Text key={i}>
@@ -520,7 +531,7 @@ const App = () => {
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
       {panel === 'meet' && <MeetInvite />}
-      <AskForeman onWrite={load} />
+      <AskForeman onWrite={load} focusId={(data.rows || []).find((r) => r.state !== 'proven')?.id || data.rows?.[0]?.id || 'C1'} />
     </Stack>
   );
 };

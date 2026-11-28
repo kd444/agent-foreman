@@ -5,7 +5,8 @@ export const PROOF_RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text
 export const URL_LESS_RULES = ['linked-pr-merged', 'linked-build-green'];
 
 // Bump a rule's version when its checker gets stricter: older "verified" results stop counting.
-export const CHECKER_VERSIONS = { 'build-green': 2 };
+// build-green v3 (2026-11-28): a pass only counts if a counter-take also made the test fail.
+export const CHECKER_VERSIONS = { 'build-green': 3 };
 const OUTDATED_REASON = 'Checked by an older, weaker checker; re-check this proof';
 const isOutdated = (rule, v) => v?.status === 'verified' && (v.checkerVersion || 1) < (CHECKER_VERSIONS[rule] || 1);
 
@@ -39,13 +40,18 @@ export const isProven = (criterion, evidence) => {
 export const activeChallenge = (criterion) =>
   (criterion?.challenge?.at && !criterion.challenge.clearedAt) ? criterion.challenge : null;
 
-// Per-criterion state: 'challenged' | 'missing' | 'stale' | 'rejected' | 'unverified' | 'proven'.
+// HOLLOW: the test passed, but also passed when Foreman sabotaged the behaviour, so it proves nothing.
+export const isHollow = (criterion, evidence) =>
+  verificationStatus(criterion, evidence) === 'rejected' && Boolean(evidence?.verification?.details?.hollow);
+
+// Per-criterion state: 'challenged' | 'missing' | 'stale' | 'hollow' | 'rejected' | 'unverified' | 'proven'.
 export const criterionState = (criterion, evidence) => {
   if (activeChallenge(criterion)) return 'challenged';
   if (!evidence) return 'missing';
   if (!isFresh(criterion, evidence)) return 'stale';
   const s = verificationStatus(criterion, evidence);
   if (s === 'verified' || s === 'not-required') return 'proven';
+  if (isHollow(criterion, evidence)) return 'hollow';
   return s === 'rejected' ? 'rejected' : 'unverified';
 };
 
@@ -53,12 +59,13 @@ export const readiness = (contract) => {
   if (!contract) {
     return {
       hasContract: false, ready: true, total: 0, proven: 0,
-      missing: [], stale: [], rejected: [], unverified: [], challenged: [],
+      missing: [], stale: [], rejected: [], hollow: [], unverified: [], challenged: [],
     };
   }
   const missing = [];
   const stale = [];
   const rejected = [];
+  const hollow = [];
   const unverified = [];
   const challenged = [];
   for (const c of contract.criteria) {
@@ -74,11 +81,12 @@ export const readiness = (contract) => {
       stale.push({ id: c.id, text: c.text, evidenceFor: ev.criterionVersion, current: c.version });
     } else {
       const s = verificationStatus(c, ev);
-      if (s === 'rejected') rejected.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
+      if (isHollow(c, ev)) hollow.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
+      else if (s === 'rejected') rejected.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
       else if (s !== 'verified' && s !== 'not-required') unverified.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
     }
   }
-  const blocked = missing.length + stale.length + rejected.length + unverified.length + challenged.length;
+  const blocked = missing.length + stale.length + rejected.length + hollow.length + unverified.length + challenged.length;
   return {
     hasContract: true,
     ready: blocked === 0,
@@ -88,6 +96,7 @@ export const readiness = (contract) => {
     missing,
     stale,
     rejected,
+    hollow,
     unverified,
     challenged,
   };
@@ -101,6 +110,7 @@ export const summarize = (issueKey, r) => {
     `${r.missing.length} missing`,
     `${r.stale.length} stale`,
     `${r.rejected.length} rejected`,
+    ...((r.hollow || []).length ? [`${r.hollow.length} hollow`] : []),
     `${r.unverified.length} unverified`,
     `${(r.challenged || []).length} challenged`,
   ];
@@ -112,6 +122,7 @@ export const gateMessage = (r, maxLen = 150) => {
   const items = [
     ...r.missing.map((c) => `${c.id} (no proof)`),
     ...r.stale.map((c) => `${c.id} (stale)`),
+    ...(r.hollow || []).map((c) => `${c.id} (hollow proof)`),
     ...r.rejected.map((c) => `${c.id} (rejected)`),
     ...r.unverified.map((c) => `${c.id} (unverified)`),
     ...(r.challenged || []).map((c) => `${c.id} (challenged)`),

@@ -153,3 +153,13 @@ test('settings defaults, merge, templates, public view', () => {
   assert.deepEqual(Object.keys(pub).sort(), ['policy', 'proofRules', 'voice']);
   assert.equal(pub.policy.agentAccountIds, undefined);
 });
+
+test('hollow proof: gate message and summary name it', async () => {
+  const { gateMessage: gm, summarize: sz, readiness: rd, buildContract: bc, criterionState: cs } = await import('../src/readiness.js');
+  const c = bc('X-9', [{ text: "sees 'Done' text", proofRule: 'build-green' }], { accountId: 'a' });
+  c.evidence.C1 = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, reason: 'HOLLOW: x', details: { hollow: { mode: 'sabotage' } } } };
+  assert.equal(cs(c.criteria[0], c.evidence.C1), 'hollow');
+  const r = rd(c);
+  assert.equal(gm(r), 'Blocked by Agent Foreman: C1 (hollow proof). See Done Contract panel.');
+  assert.match(sz('X-9', r), /1 hollow/);
+});

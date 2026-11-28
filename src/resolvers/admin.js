@@ -5,7 +5,8 @@ import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { loadSettings, saveSettings, loadProjectSettings } from '../settings.js';
 import { gateStatus, attachGate, detachGate } from '../workflows.js';
-import { createSampleIssues } from '../samples.js';
+import { createSampleIssues, loadDemo } from '../samples.js';
+import { createContract, approveTest, addEvidence } from '../contract.js';
 
 const resolver = new Resolver();
 
@@ -59,6 +60,10 @@ resolver.define('unprotectProject', adminOnly(async ({ payload, context }) => {
 
 resolver.define('createSamples', adminOnly(async ({ payload, context }) =>
   createSampleIssues(projectKeyOf(payload), await loadSettings(), actorOf(context))));
+
+// One click: gate on the project + the password-reset hero case with real CI proof.
+resolver.define('loadDemo', adminOnly(async ({ payload, context }) =>
+  loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence })));
 
 resolver.define('saveSettings', adminOnly(async ({ payload, context }) => {
   const patch = {};
