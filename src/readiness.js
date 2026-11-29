@@ -21,8 +21,10 @@ export const testChangedSince = (criterion, evidence) => {
   return Boolean(checked && a && a.criterionVersion === criterion.version && a.blobSha && a.blobSha !== checked);
 };
 
+// Fresh = proof for the current criterion text, from the currently approved test, and no repo the
+// criterion depends on has changed since the proof ran (evidence.drift, set by src/drift.js).
 export const isFresh = (criterion, evidence) =>
-  Boolean(evidence) && evidence.criterionVersion === criterion.version && !testChangedSince(criterion, evidence);
+  Boolean(evidence) && evidence.criterionVersion === criterion.version && !testChangedSince(criterion, evidence) && !evidence.drift;
 
 // The verification status that counts for readiness.
 // Rule "any" never needs verification, even for old evidence stored before verification existed.
@@ -89,7 +91,7 @@ export const readiness = (contract) => {
     if (!ev) {
       missing.push({ id: c.id, text: c.text });
     } else if (!isFresh(c, ev)) {
-      stale.push({ id: c.id, text: c.text, evidenceFor: ev.criterionVersion, current: c.version });
+      stale.push({ id: c.id, text: c.text, evidenceFor: ev.criterionVersion, current: c.version, ...(ev.drift ? { drift: ev.drift } : {}) });
     } else {
       const s = verificationStatus(c, ev);
       if (isHollow(c, ev)) hollow.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
@@ -159,7 +161,10 @@ export const buildContract = (issueKey, criteria, actor, event = 'created', now 
   version: 1,
   criteria: criteria.map((c, i) => {
     const item = typeof c === 'string' ? { text: c } : c;
-    return { id: `C${i + 1}`, text: String(item.text).trim(), proofRule: ruleOf(item), version: 1, editedAt: now };
+    return {
+      id: `C${i + 1}`, text: String(item.text).trim(), proofRule: ruleOf(item), version: 1, editedAt: now,
+      ...(Array.isArray(item.dependsOn) && item.dependsOn.length ? { dependsOn: item.dependsOn } : {}),
+    };
   }),
   evidence: {},
   history: [{ at: now, actor, event, version: 1 }],

@@ -6,7 +6,8 @@ import api, { route } from '@forge/api';
 import { loadSettings, saveSettings, loadProjectSettings } from '../settings.js';
 import { gateStatus, attachGate, detachGate } from '../workflows.js';
 import { createSampleIssues, loadDemo } from '../samples.js';
-import { createContract, approveTest, addEvidence } from '../contract.js';
+import { createContract, approveTest, addEvidence, sweepDependencies } from '../contract.js';
+import { transitionToDone } from '../jira.js';
 
 const resolver = new Resolver();
 
@@ -63,7 +64,10 @@ resolver.define('createSamples', adminOnly(async ({ payload, context }) =>
 
 // One click: gate on the project + the password-reset hero case with real CI proof.
 resolver.define('loadDemo', adminOnly(async ({ payload, context }) =>
-  loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence })));
+  loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence, transitionToDone })));
+
+// "Done isn't forever": check every item whose criteria depend on other repos, now.
+resolver.define('checkDoneItems', adminOnly(async ({ context }) => sweepDependencies(actorOf(context))));
 
 resolver.define('saveSettings', adminOnly(async ({ payload, context }) => {
   const patch = {};

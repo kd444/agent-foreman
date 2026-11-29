@@ -166,7 +166,7 @@ const ProofSnap = ({ row }) => {
   );
 };
 
-const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
+const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload }) => {
   const ev = row.evidence;
   const st = STATE[row.state] || STATE.unverified;
   return (
@@ -208,6 +208,22 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
               <Link href={row.jobUrl} openNewTab>Open CI job (screenshot + video in artifacts)</Link>
             </Text>
           ) : null}
+        </SectionMessage>
+      )}
+      {row.dependsOn?.length > 0 && (
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Text><Em>Depends on: {row.dependsOn.map((d) => `${d.repo} (${(d.paths || ['all files']).join(', ')})`).join('; ')}{row.evidence?.verification?.details?.depends?.length ? `. Proven against ${row.evidence.verification.details.depends.map((d) => `${d.repo}@${d.sha.slice(0, 7)}`).join(', ')}` : ''}.</Em></Text>
+          <Button appearance="subtle" onClick={onCheckDeps}>Check for changes</Button>
+        </Inline>
+      )}
+      {row.evidence?.drift && (
+        <SectionMessage appearance="warning" title="Changed since it was proven">
+          <Text>
+            {row.id} was proven against {row.evidence.drift.repo}@{row.evidence.drift.from.slice(0, 7)}. That repo has changed since
+            {row.evidence.drift.to ? ` (now ${row.evidence.drift.to.slice(0, 7)}${row.evidence.drift.message ? `: "${row.evidence.drift.message}"` : ''})` : ''}, touching {row.evidence.drift.files.join(', ')}.
+            The proof no longer covers the code that ships, so {row.id} is STALE. Press Re-run {row.id} to prove it again.
+          </Text>
+          <Text><Link href={row.evidence.drift.compareUrl} openNewTab>See what changed</Link></Text>
         </SectionMessage>
       )}
       <ProofSnap row={row} />
@@ -506,6 +522,19 @@ const App = () => {
     setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
     load();
   };
+  const checkDeps = async () => {
+    const r = await invoke('checkDependencies');
+    if (r.error) {
+      setMsg({ ok: false, text: r.error });
+    } else {
+      const changed = (r.found || []).filter((f) => f.drift);
+      const errors = (r.found || []).filter((f) => f.error);
+      setMsg(changed.length
+        ? { ok: false, text: `Changed since proof: ${changed.map((f) => `${f.id} (${f.drift.repo}@${(f.drift.to || '').slice(0, 7)})`).join(', ')}. Re-run to prove it again.` }
+        : errors.length ? { ok: false, text: `Couldn't check: ${errors.map((f) => f.error).join('; ')}` } : { ok: true, text: 'No changes in the repos these criteria depend on since they were proven.' });
+    }
+    load();
+  };
   const rerun = async (criterionId) => {
     const r = await invoke('rerunCriterion', { criterionId });
     if (r.error) {
@@ -572,7 +601,7 @@ const App = () => {
         </SectionMessage>
       )}
       {data.rows.map((row) => (
-        <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} reload={load} />
+        <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
       ))}
       {live && !['done'].includes(live.phase) && (
         <SectionMessage appearance={live.phase === 'lost' || live.phase === 'timeout' ? 'warning' : 'information'} title={`Re-running ${live.criterionId} in GitHub Actions`}>

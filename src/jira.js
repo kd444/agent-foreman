@@ -17,3 +17,21 @@ export const transitionToDone = async (issueKey, as = 'user') => {
   const text = await res.text();
   return { as, issueKey, transitionId: done.id, status: res.status, ok: res.status === 204, body: text || null, ms: Date.now() - started };
 };
+
+// Status category key of a work item ('new' | 'indeterminate' | 'done'), read as the app.
+export const statusCategoryOf = async (issueKey) => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}?fields=status`, { headers: { Accept: 'application/json' } });
+  if (res.status !== 200) return null;
+  return (await res.json()).fields?.status?.statusCategory?.key || null;
+};
+
+// Adds a plain-text comment to a work item, as the app.
+export const addAppComment = async (issueKey, text) => {
+  const body = { body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } };
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return res.status === 201;
+};

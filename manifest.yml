@@ -184,6 +184,10 @@ modules:
       function: opsFn
       response:
         type: dynamic
+  scheduledTrigger:
+    - key: foreman-dependency-sweep
+      function: driftSweepFn
+      interval: hour
   function:
     - key: resolver
       handler: index.handler
@@ -207,6 +211,8 @@ modules:
       handler: index.ops
     - key: adminResolver
       handler: index.adminHandler
+    - key: driftSweepFn
+      handler: index.driftSweep
 resources:
   - key: main
     path: src/frontend/index.jsx

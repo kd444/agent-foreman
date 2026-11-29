@@ -4,6 +4,8 @@ import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LES
 import { verifyEvidence } from './verify/index.js';
 import { fetchTestForApproval, currentApproval } from './verify/github.js';
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
+import { checkCriterionDrift, driftReason } from './drift.js';
+import { statusCategoryOf, addAppComment } from './jira.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -29,6 +31,7 @@ export const createContract = async (issueKey, criteria, actor, templateId = nul
   const contract = buildContract(issueKey, clean, actor, 'created');
   if (templateId) contract.history[0].templateId = templateId;
   await saveContract(contract);
+  if (contract.criteria.some((c) => c.dependsOn?.length)) await indexDependencies(contract.issueKey);
   return { ok: true, contract, readiness: readiness(contract) };
 };
 
@@ -230,3 +233,64 @@ export const describeActor = (payload, context, via) => ({
   agentId: payload?.context?.agentId || null,
   moduleKey: context?.moduleKey || payload?.context?.moduleKey || null,
 });
+
+// ---- Done isn't forever ----------------------------------------------------------------------
+// Work items whose criteria depend on other repos, so the hourly sweep knows what to check.
+const DEPS_INDEX = 'deps:index';
+export const indexDependencies = async (issueKey) => {
+  const keys = (await kvs.get(DEPS_INDEX)) || [];
+  const key = issueKey.toUpperCase();
+  if (!keys.includes(key)) await kvs.set(DEPS_INDEX, [...keys, key].slice(-500));
+};
+export const dependencyIndex = async () => (await kvs.get(DEPS_INDEX)) || [];
+
+/**
+ * Checks every proven criterion of one work item against the repos it depends on. A change since
+ * the proof marks it STALE (evidence.drift). If the item is already Done, Foreman also comments on
+ * it once per change. Never marks anything stale when it couldn't tell.
+ */
+export const checkDependencies = async (issueKey, actor) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  const found = [];
+  for (const c of contract.criteria) {
+    const ev = contract.evidence[c.id];
+    if (!c.dependsOn?.length || !ev) continue;
+    if (ev.drift) {
+      found.push({ id: c.id, drift: ev.drift, already: true });
+      continue;
+    }
+    const d = await checkCriterionDrift(c, ev, { fetch, token: githubToken() });
+    if (d?.error) found.push({ id: c.id, error: d.error });
+    else if (d) {
+      ev.drift = d;
+      contract.history.push({ at: d.detectedAt, actor, event: 'dependency-changed', criterionId: c.id, repo: d.repo, to: d.to });
+      found.push({ id: c.id, drift: d });
+    } else found.push({ id: c.id, unchanged: true });
+  }
+  const fresh = found.filter((f) => f.drift && !f.already);
+  if (fresh.length) {
+    await saveContract(contract);
+    if ((await statusCategoryOf(issueKey)) === 'done') {
+      const lines = fresh.map((f) => driftReason(f.id, f.drift)).join(' ');
+      const ok = await addAppComment(issueKey, `Agent Foreman: this item is Done, but its proof no longer covers the code that ships. ${lines}`);
+      contract.history.push({ at: new Date().toISOString(), actor, event: 'dependency-comment', ok });
+      await saveContract(contract);
+    }
+  }
+  return { ok: true, issueKey, found, readiness: readiness(contract) };
+};
+
+// Hourly (and from the admin page): check every indexed work item.
+export const sweepDependencies = async (actor = { accountId: null, via: 'dependency-sweep' }) => {
+  const results = [];
+  for (const key of await dependencyIndex()) {
+    try {
+      const r = await checkDependencies(key, actor);
+      results.push({ key, changed: (r.found || []).filter((f) => f.drift && !f.already).map((f) => f.id), error: r.error || null });
+    } catch (e) {
+      results.push({ key, error: String(e?.message || e).slice(0, 160) });
+    }
+  }
+  return { ok: true, checked: results.length, results };
+};

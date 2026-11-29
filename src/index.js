@@ -4,3 +4,4 @@ export { getContract, submitEvidence, checkDoneReady, editCriterionAction, chall
 export { validate } from './gate.js';
 export { ops } from './ops.js';
 export { contextStatus } from './contextStatus.js';
+export { driftSweep } from './driftSweep.js';

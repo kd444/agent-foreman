@@ -64,7 +64,7 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 };
 
 // ---- "Load the Foreman demo": one click for judges -------------------------------------------
-// Builds two real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
+// Builds three real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
 // checks every run through the GitHub API exactly as it would for a team's own proof.
 //  1. Password reset: the approved test FAILED on the broken build -> REJECTED.
 //  2. SAVE20 (the hero): the coding agent's own test only checked the API. It passed, and still
@@ -94,12 +94,28 @@ export const DEMO_CASES = [
     // Attempt 2 of the run on branch buggy-confirmation: the C3 test step failed (heading never shown).
     evidence: run('43764139646'),
   },
+  {
+    // Done isn't forever: the checkout on branch split-api calls the discount API in another repo.
+    // This run proved C1 against kd444/foreman-demo-api@abcf5d1; that repo has changed since, so
+    // "Check for changes" flags the Done item STALE and Re-run proves it again on the new API.
+    summary: '[Foreman demo] SAVE20 total, with the discount API in its own repo',
+    criteria: [
+      {
+        text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'",
+        proofRule: 'build-green',
+        dependsOn: [{ repo: 'kd444/foreman-demo-api', branch: 'main', paths: ['server.js', 'src/**'] }],
+      },
+    ],
+    test: { path: 'tests/foreman/C5.spec.ts', ref: 'main' },
+    evidence: run('46302394893'),
+    moveToDone: true,
+  },
 ];
 // Kept for older callers/tests.
 export const DEMO = { repo: REPO, failingRunUrl: DEMO_CASES[1].evidence };
 
 // deps are injected so the admin resolver passes the real contract functions.
-export const loadDemo = async (projectKey, actor, { attachGate, createContract: create, approveTest, addEvidence }) => {
+export const loadDemo = async (projectKey, actor, { attachGate, createContract: create, approveTest, addEvidence, transitionToDone = null }) => {
   const steps = [];
   const gate = await attachGate(projectKey, actor.accountId);
   steps.push({ step: 'Attach the Done gate', ok: gate?.ok !== false, note: gate?.error || null });
@@ -125,7 +141,13 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
     const e = c?.error || a?.error ? null : await addEvidence(key, 'C1', { url: demo.evidence }, actor);
     const verdict = e?.verification?.details?.hollow ? 'HOLLOW' : e?.verification?.status || null;
     const err = c?.error || a?.error || e?.error || null;
-    steps.push({ step: `${key}: contract, approved test, real CI run`, ok: !err, note: err || (verdict ? `Foreman says: ${verdict}` : null) });
+    let moved = null;
+    if (!err && demo.moveToDone && verdict === 'verified' && transitionToDone) {
+      const t = await transitionToDone(key, 'user');
+      moved = t?.status === 204 ? 'moved to Done' : `could not move to Done (HTTP ${t?.status ?? '?'})`;
+    }
+    const note = err || [verdict ? `Foreman says: ${verdict}` : null, moved].filter(Boolean).join('; ') || null;
+    steps.push({ step: `${key}: contract, approved test, real CI run`, ok: !err, note });
   }
   return { ok: steps.every((s) => s.ok), key: keys[0] || null, keys, steps };
 };

@@ -26,6 +26,9 @@ export const extractCounterTakes = (log) => {
     const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR|FOREMAN-COUNTER-TAKE-CAUGHT|FOREMAN-BASE-INCONCLUSIVE): (C\d+|criterion) (sabotage|base): (.*)$/);
     const KIND = { 'FOREMAN-HOLLOW': 'hollow', 'FOREMAN-COUNTER-TAKE-ERROR': 'error', 'FOREMAN-COUNTER-TAKE-CAUGHT': 'caught', 'FOREMAN-BASE-INCONCLUSIVE': 'inconclusive' };
     if (m) out.push({ kind: KIND[m[1]], mode: m[3], message: m[4].trim().slice(0, 200) });
+    // Commits of other repos the test ran against (foreman/start-deps.mjs).
+    const d = raw.match(/FOREMAN-DEPENDS: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40})\s*$/);
+    if (d) out.push({ kind: 'depends', repo: d[1], sha: d[2] });
   }
   return out;
 };
@@ -231,6 +234,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       }
       return lines;
     };
+    const depends = (await readLog()).filter((l) => l.kind === 'depends').map(({ repo, sha }) => ({ repo, sha }));
+    if (depends.length) details.depends = depends;
     if (!sabotage.conclusion) {
       return done('unverified', `${criterionId} passed, but this run never tried to make the test fail. Re-run with the current ${WORKFLOW_NAME} workflow`);
     }
