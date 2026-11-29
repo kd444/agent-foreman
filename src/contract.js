@@ -3,7 +3,7 @@ import { fetch } from '@forge/api';
 import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES } from './readiness.js';
 import { verifyEvidence } from './verify/index.js';
 import { fetchTestForApproval, currentApproval } from './verify/github.js';
-import { dispatchForemanVerify } from './verify/dispatch.js';
+import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -102,18 +102,49 @@ export const rerunCriterion = async (issueKey, criterionId, actor) => {
   if (ruleOf(criterion) !== 'build-green') {
     return { error: `Re-run CI only applies to build-green criteria (this is ${ruleOf(criterion)}).` };
   }
-  const dispatched = await dispatchForemanVerify(
-    { repo: approval.repo, ref: approval.ref || 'main', criterionId },
-    { token: githubToken() },
-  );
+  // Re-run the code the current proof is about: the branch of the evidence run when there is one,
+  // otherwise the branch the test was approved from. A fresh run on the same frozen commit gives a
+  // brand-new verdict anyone can watch, with its own logs and Proof Snap frames.
+  const details = contract.evidence[criterionId]?.verification?.details || {};
+  const sameRepo = !details.repo || details.repo.toLowerCase() === String(approval.repo).toLowerCase();
+  const ref = (sameRepo && details.branch) || approval.ref || 'main';
+  const since = new Date().toISOString();
+  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId }, { token: githubToken() });
   if (dispatched.error) return dispatched;
-  const now = new Date().toISOString();
   contract.history.push({
-    at: now, actor, event: 'verify-dispatched', criterionId,
+    at: since, actor, event: 'verify-dispatched', criterionId,
     repo: dispatched.repo, ref: dispatched.ref, actionsUrl: dispatched.actionsUrl,
   });
+  contract.pendingRuns = { ...(contract.pendingRuns || {}), [criterionId]: { repo: dispatched.repo, ref: dispatched.ref, since, actor } };
   await saveContract(contract);
   return { ok: true, criterionId, ...dispatched, readiness: readiness(contract) };
+};
+
+// Follows a run started by "Re-run Cn": finds it, and once it has finished, checks it exactly like
+// pasted proof (same verifier, same rules) and records it as the criterion's evidence.
+export const rerunStatus = async (issueKey, criterionId, actor) => {
+  const contract = await loadContract(issueKey);
+  const pending = contract?.pendingRuns?.[criterionId];
+  if (!pending) return { phase: 'none' };
+  const found = await findDispatchedRun({ repo: pending.repo, ref: pending.ref, since: pending.since }, { fetch, token: githubToken() });
+  if (found.error) return { phase: 'waiting', note: found.error };
+  if (!found.run) {
+    const ageMs = Date.now() - Date.parse(pending.since);
+    if (ageMs > 10 * 60 * 1000) {
+      delete contract.pendingRuns[criterionId];
+      await saveContract(contract);
+      return { phase: 'lost', note: 'GitHub never started the run.' };
+    }
+    return { phase: 'queued' };
+  }
+  if (found.run.status !== 'completed') return { phase: 'running', runUrl: found.run.html_url };
+  const result = await addEvidence(issueKey, criterionId, { url: found.run.html_url }, actor || pending.actor);
+  const fresh = await loadContract(issueKey);
+  if (fresh?.pendingRuns) {
+    delete fresh.pendingRuns[criterionId];
+    await saveContract(fresh);
+  }
+  return { phase: 'done', runUrl: found.run.html_url, verification: result.verification || null, error: result.error || null };
 };
 
 // Re-run the checker on existing evidence (e.g. the PR got merged after the proof was submitted).

@@ -1,7 +1,7 @@
 // Resolver for the Done Contract issue panel.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, challengeCriterion } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion } from '../contract.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
@@ -79,6 +79,7 @@ resolver.define('getContract', async ({ context }) => {
         approvedTest: currentApproval(c),
         hash12: criterionHash(c.text).slice(0, 12),
         challenge: activeChallenge(c),
+        pendingRun: contract.pendingRuns?.[c.id] ? { ref: contract.pendingRuns[c.id].ref, since: contract.pendingRuns[c.id].since } : null,
       };
     });
   }
@@ -105,6 +106,9 @@ resolver.define('approveTest', writer((key, p, actor) =>
   approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor)));
 resolver.define('rerunCriterion', writer((key, p, actor) =>
   rerunCriterion(key, String(p.criterionId || '').toUpperCase(), actor)));
+
+resolver.define('rerunStatus', writer((key, p, actor) =>
+  rerunStatus(key, String(p.criterionId || '').toUpperCase(), actor)));
 resolver.define('challengeCriterion', writer((key, p, actor) =>
   challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor)));
 

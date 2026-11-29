@@ -50,9 +50,34 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId }, deps = {
   if (res.status === 404) {
     return { error: `Workflow ${WORKFLOW_PATH} not found on ${cleanRepo} (or the token cannot see it).` };
   }
+  if (res.status === 422) {
+    return { error: `The Foreman Verify workflow on ${cleanRef} can't be started from Jira (that branch predates the Re-run trigger). Attach a run URL with Add proof instead.` };
+  }
   if (res.status === 401 || res.status === 403) {
     return { error: 'GitHub refused the dispatch (check Actions write on the token).' };
   }
   const text = await res.text().catch(() => '');
   return { error: `GitHub dispatch HTTP ${res.status}${text ? `: ${text.slice(0, 120)}` : ''}` };
+};
+
+/**
+ * Finds the Foreman Verify run that a dispatch started: the newest workflow_dispatch run on that
+ * branch created at or after `since` (GitHub's dispatch call doesn't return a run id).
+ * Returns { run: { id, status, conclusion, html_url, head_sha } | null } or { error }.
+ */
+export const findDispatchedRun = async ({ repo, ref, since }, deps = {}) => {
+  const fetchFn = deps.fetch || fetch;
+  const token = deps.token || null;
+  const workflow = encodeURIComponent(WORKFLOW_PATH.split('/').pop());
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&branch=${encodeURIComponent(ref)}&per_page=10`;
+  const res = await fetchFn(url, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman-forge-app', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (res.status !== 200) return { error: `GitHub runs list HTTP ${res.status}` };
+  const sinceMs = Date.parse(since) - 15000; // allow small clock differences
+  const runs = ((await res.json()).workflow_runs || [])
+    .filter((r) => Date.parse(r.created_at) >= sinceMs)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const r = runs[0];
+  return { run: r ? { id: r.id, status: r.status, conclusion: r.conclusion, html_url: r.html_url, head_sha: r.head_sha } : null };
 };

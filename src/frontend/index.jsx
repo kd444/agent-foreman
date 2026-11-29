@@ -129,6 +129,7 @@ const ProofSnap = ({ row }) => {
   const [snap, setSnap] = useState(null);
   const show = row.proofRule === 'build-green' && SNAP_STATES.includes(row.state) && /\/actions\/runs\/\d+/.test(row.evidence?.url || '');
   useEffect(() => {
+    setSnap(null);
     if (show) invoke('getProofSnap', { criterionId: row.id }).then(setSnap).catch(() => setSnap({ available: false, reason: 'Frames could not be loaded right now.' }));
   }, [show, row.id, row.evidence?.url, row.state]);
   if (!show) return null;
@@ -490,6 +491,7 @@ const App = () => {
   const [data, setData] = useState(null);
   const [panel, setPanel] = useState(null);
   const [msg, setMsg] = useState(null);
+  const [live, setLive] = useState(null);
   const load = () => invoke('getContract').then(setData);
   useEffect(() => {
     load();
@@ -506,11 +508,46 @@ const App = () => {
   };
   const rerun = async (criterionId) => {
     const r = await invoke('rerunCriterion', { criterionId });
-    setMsg(r.error
-      ? { ok: false, text: r.error }
-      : { ok: true, text: `Triggered Foreman Verify for ${criterionId} on ${r.repo}@${r.ref}. Open Actions, then attach the run URL as proof.` });
+    if (r.error) {
+      setMsg({ ok: false, text: r.error });
+      return;
+    }
+    setMsg(null);
+    setLive({ criterionId, ref: r.ref, phase: 'queued', runUrl: null, startedAt: Date.now() });
     load();
   };
+  // Follow a live Foreman Verify run until it finishes, then show its verdict (the panel reloads).
+  useEffect(() => {
+    if (!live || ['done', 'lost', 'timeout'].includes(live.phase)) return undefined;
+    const t = setTimeout(async () => {
+      if (Date.now() - live.startedAt > 10 * 60 * 1000) {
+        setLive({ ...live, phase: 'timeout' });
+        return;
+      }
+      const s = await invoke('rerunStatus', { criterionId: live.criterionId }).catch(() => ({ phase: live.phase }));
+      if (s.phase === 'done') {
+        const v = s.verification;
+        setMsg(v
+          ? { ok: v.status === 'verified', text: `${live.criterionId}: fresh Foreman Verify run finished. ${v.status} - ${v.reason}` }
+          : { ok: false, text: s.error || 'The run finished, but Foreman could not record it.' });
+        setLive({ ...live, phase: 'done', runUrl: s.runUrl });
+        load();
+      } else if (s.phase === 'none') {
+        setLive({ ...live, phase: 'done' });
+        load();
+      } else {
+        setLive({ ...live, phase: s.phase, runUrl: s.runUrl || live.runUrl });
+      }
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [live]);
+  // Resume following a run that was started before this panel opened.
+  useEffect(() => {
+    const pendingRow = (data?.rows || []).find((row) => row.pendingRun);
+    if (pendingRow && !live) {
+      setLive({ criterionId: pendingRow.id, ref: pendingRow.pendingRun.ref, phase: 'queued', runUrl: null, startedAt: Date.parse(pendingRow.pendingRun.since) || Date.now() });
+    }
+  }, [data]);
   if (!data) return <Text>Loading Done Contract...</Text>;
   if (!data.contract) return <CreateContract data={data} reload={load} />;
   const r = data.readiness;
@@ -537,6 +574,17 @@ const App = () => {
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} reload={load} />
       ))}
+      {live && !['done'].includes(live.phase) && (
+        <SectionMessage appearance={live.phase === 'lost' || live.phase === 'timeout' ? 'warning' : 'information'} title={`Re-running ${live.criterionId} in GitHub Actions`}>
+          <Text>
+            {live.phase === 'queued' && `Foreman Verify was started on ${live.ref}. Waiting for GitHub to pick it up...`}
+            {live.phase === 'running' && 'The approved test is running now, then Foreman sabotages the page and runs it again. This usually takes 2 to 3 minutes. This panel updates by itself.'}
+            {live.phase === 'lost' && 'GitHub never started the run. Try Re-run again in a minute.'}
+            {live.phase === 'timeout' && 'Still running after 10 minutes. Open the run, then press Refresh when it finishes.'}
+          </Text>
+          {live.runUrl && <Text><Link href={live.runUrl} openNewTab>Watch the run in GitHub Actions</Link></Text>}
+        </SectionMessage>
+      )}
       <Result msg={msg} />
       <ButtonGroup>
         <Button onClick={load}>Refresh</Button>

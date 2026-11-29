@@ -10,7 +10,7 @@
   - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
   - **Full panel:** click the hexagon **View app actions** button under the issue title → **Done Contract**. Jira remembers it after the first time.
 - **Red runs are expected.** On the HOLLOW run, the agent's test passed but the "Counter-take: sabotaged page" job failed, so GitHub shows the whole run red. That red job is the point: the test passed in a situation where it should have failed.
-- **Please don't click Re-run** on the GitHub Actions runs during judging. The demo uses these exact runs.
+- **Use Re-run in Jira, not on GitHub.** GitHub's own "Re-run jobs" button would change the demo's recorded runs. The **Re-run C1** button in the panel starts a fresh run instead.
 
 ## Install
 
@@ -55,7 +55,9 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 
 ![Playwright report from the REJECTED run: the $80.00 assertion failed and the screenshot shows $100.00](docs/images/ci-report-failure.png)
 
-> Please don't press **Re-run C1** in the panel during judging. It starts a new CI run in the demo repo.
+**Watch a live run:** press **Re-run C1** on a SAVE20 item.
+- Foreman starts a fresh Foreman Verify run on the proof's own commit and follows it.
+- After about 3 minutes, the panel updates by itself with the new run's verdict, evidence link and Proof Snap.
 
 ## Other routes
 
