@@ -41,8 +41,21 @@ test('proven requires fresh AND verified/not-required', () => {
   assert.match(summarize('X-1', r), /NOT ready: 2 of 5/);
 });
 
-test('no contract is ready', () => {
-  assert.equal(readiness(null).ready, true);
+test('no contract is ready but not verified', () => {
+  const r = readiness(null);
+  assert.equal(r.ready, true);
+  assert.equal(r.verified, false);
+  assert.match(summarize('X-9', r), /no Done Contract.*nothing about it is verified/);
+});
+
+test('verified only when every criterion is proven', () => {
+  const c = buildContract('X-1', [{ text: 'inbox heading', proofRule: 'pr-merged' }, { text: 'reset email sent', proofRule: 'pr-merged' }], actor);
+  c.evidence.C1 = ev(1, 'verified');
+  assert.equal(readiness(c).verified, false);
+  c.evidence.C2 = ev(1, 'verified');
+  const r = readiness(c);
+  assert.equal(r.ready, true);
+  assert.equal(r.verified, true);
 });
 
 test('reviewer challenge blocks Done even when CI verified', () => {

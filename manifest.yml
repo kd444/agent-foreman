@@ -86,7 +86,7 @@ modules:
       name: Check Done readiness
       function: checkDoneReadyFn
       actionVerb: GET
-      description: Says whether every Done Contract criterion of a work item has fresh, verified evidence, and lists missing, stale, rejected or unverified ones.
+      description: Says if a work item's Done Contract criteria are proven and lists missing, stale, rejected, hollow or unverified ones. ready means Foreman won't block Done; verified means every criterion is proven (false with no contract).
       inputs:
         issueKey:
           title: Issue key

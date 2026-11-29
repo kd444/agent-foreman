@@ -63,10 +63,13 @@ export const criterionState = (criterion, evidence) => {
   return s === 'rejected' ? 'rejected' : 'unverified';
 };
 
+// `ready` answers "may this item move to Done?" (items without a contract are never gated).
+// `verified` answers "has every criterion been proven?" and is false when there is no contract,
+// so an agent can't read an ungated item as checked work.
 export const readiness = (contract) => {
   if (!contract) {
     return {
-      hasContract: false, ready: true, total: 0, proven: 0,
+      hasContract: false, ready: true, verified: false, total: 0, proven: 0,
       missing: [], stale: [], rejected: [], hollow: [], unverified: [], challenged: [],
     };
   }
@@ -98,6 +101,7 @@ export const readiness = (contract) => {
   return {
     hasContract: true,
     ready: blocked === 0,
+    verified: blocked === 0 && contract.criteria.length > 0,
     version: contract.version,
     total: contract.criteria.length,
     proven: contract.criteria.length - blocked,
@@ -112,7 +116,7 @@ export const readiness = (contract) => {
 
 // One-line summary used by check-done-ready and the panel.
 export const summarize = (issueKey, r) => {
-  if (!r.hasContract) return `${issueKey} has no Done Contract.`;
+  if (!r.hasContract) return `${issueKey} has no Done Contract, so Foreman isn't gating it and nothing about it is verified.`;
   if (r.ready) return `${issueKey} is ready for Done: ${r.proven} of ${r.total} criteria proven.`;
   const parts = [
     `${r.missing.length} missing`,
