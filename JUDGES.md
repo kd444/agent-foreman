@@ -21,9 +21,10 @@ Install with the sharing link in [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md) 
 Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
-- creates two work items:
-  - **[Foreman demo] Apply discount code SAVE20 at checkout** — starts **HOLLOW**
-  - **[Foreman demo] Password reset shows a confirmation** — starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646))
+- creates three work items:
+  - **[Foreman demo] Apply discount code SAVE20 at checkout**: starts **HOLLOW**.
+  - **[Foreman demo] Password reset shows a confirmation**: starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646)).
+  - **[Foreman demo] SAVE20 total, with the discount API in its own repo**: starts **PROVEN** and already **Done** (see "Done isn't forever" below).
 
 ## Try the hero story (5 steps, real CI)
 
@@ -58,6 +59,20 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 **Watch a live run:** press **Re-run C1** on a SAVE20 item.
 - Foreman starts a fresh Foreman Verify run on the proof's own commit and follows it.
 - After about 3 minutes, the panel updates by itself with the new run's verdict, evidence link and Proof Snap.
+
+## Done isn't forever (about 4 minutes)
+
+Open **[Foreman demo] SAVE20 total, with the discount API in its own repo**. It is Done, and C1 is PROVEN against `kd444/foreman-demo-api@abcf5d1`, the discount API in a separate repo.
+
+1. **Check for changes.** The API repo has changed since that proof, so Foreman marks C1 **STALE**.
+   - The panel names the commit and the files it touched.
+   - Foreman adds a comment to the Done item.
+   - The same check also runs every hour.
+2. **Re-run C1.** Foreman starts a fresh Foreman Verify run, which starts the API at its current commit. About 3 minutes later the panel shows **PROVEN** again, "Proven against kd444/foreman-demo-api@6fc1c42", with a new Proof Snap.
+
+What it caught on the way, as recorded runs:
+- The API's "v2" commit (`462ed31`) renamed `totalCents`, and the checkout test failed on it ([run 46302639858](https://github.com/kd444/foreman-demo-app/actions/runs/46302639858)).
+- The fix (`6fc1c42`) keeps the old field.
 
 ## Other routes
 
