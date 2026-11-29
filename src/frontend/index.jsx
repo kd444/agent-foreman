@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -118,6 +118,49 @@ const ChallengeForm = ({ row, onDone }) => {
   );
 };
 
+
+// Proof Snap: the frames behind a Foreman Verify verdict, from the run's own CI artifact.
+const SNAP_STATES = ['proven', 'hollow', 'rejected'];
+const quotedPhrase = (text) => {
+  const m = String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|\u201c([^\u201d]{3,80})\u201d/);
+  return m ? (m[1] || m[2] || m[3]) : null;
+};
+const ProofSnap = ({ row }) => {
+  const [snap, setSnap] = useState(null);
+  const show = row.proofRule === 'build-green' && SNAP_STATES.includes(row.state) && /\/actions\/runs\/\d+/.test(row.evidence?.url || '');
+  useEffect(() => {
+    if (show) invoke('getProofSnap', { criterionId: row.id }).then(setSnap).catch(() => setSnap({ available: false, reason: 'Frames could not be loaded right now.' }));
+  }, [show, row.id, row.evidence?.url, row.state]);
+  if (!show) return null;
+  if (!snap) return <Text><Em>Proof Snap: loading the frames from CI…</Em></Text>;
+  if (!snap.available) return <Text><Em>Proof Snap: {snap.reason}</Em></Text>;
+  const phrase = quotedPhrase(row.text);
+  const realCaption = row.state === 'rejected' ? 'What the test saw: \u2717 test failed' : 'Real page: \u2713 test passed';
+  const sabCaption = row.state === 'hollow'
+    ? `${phrase ? `\u201c${phrase}\u201d` : 'Promised text'} erased by Foreman: \u2713 still passed \u2192 HOLLOW`
+    : `${phrase ? `\u201c${phrase}\u201d` : 'Promised text'} erased by Foreman: \u2717 failed \u2192 the test can fail`;
+  return (
+    <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.100">
+        <Text><Strong>Proof Snap</Strong>: the frames Foreman judged, from the CI run</Text>
+        <Inline space="space.200" shouldWrap>
+          <Stack space="space.050">
+            <Text>{realCaption}</Text>
+            <Image src={snap.real} alt={`${row.id}: the page the approved test saw in CI`} width="280px" />
+          </Stack>
+          {snap.sabotaged && row.state !== 'rejected' && (
+            <Stack space="space.050">
+              <Text>{sabCaption}</Text>
+              <Image src={snap.sabotaged} alt={`${row.id}: the same page with the promised text erased by Foreman`} width="280px" />
+            </Stack>
+          )}
+        </Inline>
+        <Text><Em>From the {snap.source === 'CI artifact' ? 'CI artifact' : snap.source} {snap.artifact} (run {snap.runId}).</Em></Text>
+      </Stack>
+    </Box>
+  );
+};
+
 const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
   const ev = row.evidence;
   const st = STATE[row.state] || STATE.unverified;
@@ -162,6 +205,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
           ) : null}
         </SectionMessage>
       )}
+      <ProofSnap row={row} />
       {ev && (row.state === 'rejected' || row.state === 'unverified') && (
         <Inline><Button appearance="subtle" onClick={() => onRecheck(row.id)}>Re-check {row.id}</Button></Inline>
       )}

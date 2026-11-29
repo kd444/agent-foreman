@@ -62,6 +62,12 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | --- | --- | --- |
 | ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
 
+**Proof Snap** shows the frames Foreman judged inside the ticket: the real page and the page with the quoted text erased. They come from the run's CI artifact (`src/verify/snap.js`) and are saved, so they outlive GitHub's 30-day retention.
+
+| HOLLOW | PROVEN |
+| --- | --- |
+| ![Proof Snap, HOLLOW](docs/images/proof-snap-hollow.png) | ![Proof Snap, PROVEN](docs/images/proof-snap-proven.png) |
+
 ![Playwright report from CI, with the failing assertion and the screenshot at $100.00](docs/images/ci-report-failure.png)
 
 ## Layout
@@ -73,6 +79,7 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | `src/readiness.js` | Pure readiness logic: verdicts, gate message |
 | `src/gate.js`, `src/gateLogic.js` | The Done gate (`jira:workflowValidator`), fail-closed on read errors |
 | `src/verify/` | Evidence verification, including Foreman Verify run parsing and Hollow Proof counter-takes |
+| `src/verify/snap.js`, `src/snaps/` | Proof Snap: frames from the run's CI artifact, cropped and saved; bundled copies for the demo runs |
 | `src/actions.js` | Rovo / MCP actions: get-contract, check-done-ready, submit-evidence, get-foreman-settings, move-to-done |
 | `src/contextStatus.js` | Live lozenge for the issue sidebar item (e.g. `BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `src/samples.js` | Admin sample data; `loadDemo` attaches the gate and creates the SAVE20 and password-reset demo items |
@@ -98,7 +105,7 @@ Secrets live in `.env` (gitignored). Copy `.env.example` and fill it in. Never c
 
 ## Run and deploy
 
-Unit tests (104 tests: 103 pass, 1 skipped):
+Unit tests (111 tests: 110 pass, 1 skipped):
 
 ```bash
 npm test

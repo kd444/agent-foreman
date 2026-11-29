@@ -1,0 +1,144 @@
+// Proof Snap: the frames behind a Foreman Verify verdict, shown in the Done Contract panel.
+//
+// Every Foreman Verify job uploads an artifact `foreman-Cn-<hash12>` holding Playwright's
+// screenshots: one from the approved test on the real page, and (when the test passed) one from
+// the sabotage counter-take, with the criterion's quoted text erased. Snap downloads that artifact
+// once, crops each frame to its content, and keeps them in Forge storage, because GitHub deletes
+// artifacts after 30 days. It never changes a verdict: it runs apart from verification and only
+// reads what the run already produced.
+import { unzipSync } from 'fflate';
+import { PNG } from 'pngjs';
+
+const MAX_FRAME_BYTES = 200 * 1024; // per frame, before base64
+const MAX_ZIP_BYTES = 20 * 1024 * 1024;
+const PAD = 14;
+
+/**
+ * Picks the real-page and sabotaged-page screenshots out of an unzipped artifact. `testId` (for
+ * example "C5", from the artifact name) keeps only that test's folders: older runs uploaded every
+ * test's results into each job's artifact.
+ */
+export const pickFrames = (files, testId = null) => {
+  const mine = (n) => !testId || n.split('/').some((part) => part.startsWith(`${testId}-`));
+  const pngs = Object.keys(files)
+    .filter((n) => n.startsWith('test-results/') && n.endsWith('.png') && mine(n))
+    .sort();
+  const prefer = (list) => list.find((n) => /test-(finished|failed)-\d+\.png$/.test(n)) || list[0] || null;
+  const real = prefer(pngs.filter((n) => !n.includes('/counter-take')));
+  const sabotaged = prefer(pngs.filter((n) => n.includes('/counter-take-sabotage')));
+  return { real, sabotaged };
+};
+
+const diff = (d, i, bg) => Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]);
+
+/**
+ * Crops a screenshot to the part that isn't page background, plus a little padding, so the card
+ * the test looked at fills the panel. The background is the colour of the bottom-left pixel.
+ * Returns the input unchanged if it can't decode it or finds nothing to crop to.
+ */
+export const cropToContent = (buf) => {
+  let png;
+  try {
+    png = PNG.sync.read(Buffer.from(buf));
+  } catch {
+    return Buffer.from(buf);
+  }
+  const { width: w, height: h, data } = png;
+  const bgAt = ((h - 1) * w) * 4;
+  const bg = [data[bgAt], data[bgAt + 1], data[bgAt + 2]];
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if (diff(data, (y * w + x) * 4, bg) > 24) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0 || maxX - minX < 40 || maxY - minY < 40) return Buffer.from(buf);
+  const x0 = Math.max(0, minX - PAD);
+  const y0 = Math.max(0, minY - PAD);
+  const cw = Math.min(w, maxX + PAD + 1) - x0;
+  const ch = Math.min(h, maxY + PAD + 1) - y0;
+  if (cw * ch > w * h * 0.95) return Buffer.from(buf);
+  const out = new PNG({ width: cw, height: ch });
+  PNG.bitblt(png, out, x0, y0, cw, ch, 0, 0);
+  return PNG.sync.write(out);
+};
+
+const dataUri = (buf) => (buf ? `data:image/png;base64,${Buffer.from(buf).toString('base64')}` : null);
+
+/** Turns an artifact zip into cropped data-URI frames. */
+export const framesFromZip = (zip, testId = null) => {
+  const files = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip), {
+    filter: (f) => f.name.startsWith('test-results/') && f.name.endsWith('.png') && f.originalSize <= 4 * 1024 * 1024,
+  });
+  const { real, sabotaged } = pickFrames(files, testId);
+  const frame = (name) => {
+    if (!name) return null;
+    const cropped = cropToContent(files[name]);
+    return cropped.length <= MAX_FRAME_BYTES ? dataUri(cropped) : null;
+  };
+  return { real: frame(real), sabotaged: frame(sabotaged), names: { real, sabotaged } };
+};
+
+/**
+ * Downloads the run's artifact for this criterion version and returns its frames.
+ * `fetch` is injected (Forge's fetch in production, a fake in tests). The token is sent only to
+ * api.github.com; GitHub answers with a redirect to a short-lived storage URL, fetched without it.
+ */
+export const fetchArtifactFrames = async ({ fetch, token, repo, runId, hash12 }) => {
+  const gh = { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const list = await fetch(`https://api.github.com/repos/${repo}/actions/runs/${runId}/artifacts?per_page=100`, { headers: gh });
+  if (list.status !== 200) return { error: `artifact list: HTTP ${list.status}` };
+  const art = ((await list.json()).artifacts || []).find((a) => /^foreman-C\d+-[0-9a-f]{12}$/.test(a.name) && a.name.endsWith(`-${hash12}`));
+  if (!art) return { error: 'no Foreman Verify artifact for this criterion version' };
+  if (art.expired) return { error: 'expired', artifact: art.name };
+  if (art.size_in_bytes > MAX_ZIP_BYTES) return { error: 'artifact too large' };
+  let res = await fetch(art.archive_download_url, { headers: gh, redirect: 'manual' });
+  if (res.status >= 300 && res.status < 400) {
+    const loc = res.headers.get('location');
+    if (!loc) return { error: 'download redirect without a location' };
+    res = await fetch(loc);
+  }
+  if (res.status === 410) return { error: 'expired', artifact: art.name };
+  if (res.status !== 200) return { error: `artifact download: HTTP ${res.status}` };
+  const frames = framesFromZip(new Uint8Array(await res.arrayBuffer()), art.name.split('-')[1]);
+  return { ...frames, artifact: art.name };
+};
+
+export const snapKey = (runId, hash12) => `snap:${runId}:${hash12}`;
+
+/**
+ * Frames for one verified run of one criterion version: storage first, then the copies bundled
+ * with the app for the demo runs, then GitHub. Never throws; returns { available: false, reason }.
+ */
+export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, fetch, token, now = () => new Date().toISOString() }) => {
+  if (!runId || !repo || !hash12) return { available: false, reason: 'No Foreman Verify run is attached to this criterion.' };
+  const key = snapKey(runId, hash12);
+  const cached = await storage.get(key);
+  if (cached) return { available: true, ...cached };
+  const saved = bundled[`${runId}:${hash12}`];
+  if (saved) return { available: true, ...saved, source: 'saved copy of the CI artifact' };
+  let got;
+  try {
+    got = await fetchArtifactFrames({ fetch, token, repo, runId, hash12 });
+  } catch (e) {
+    got = { error: String(e?.message || e).slice(0, 200) };
+  }
+  if (got.error) {
+    const reason = got.error === 'expired'
+      ? 'GitHub deleted this run\'s artifact (it keeps them 30 days) before Foreman saved the frames.'
+      : `Frames not available: ${got.error}.`;
+    return { available: false, reason };
+  }
+  if (!got.real) return { available: false, reason: 'The artifact has no screenshot of the test run.' };
+  const value = { real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact' };
+  if (JSON.stringify(value).length < 230 * 1024) await storage.set(key, value);
+  return { available: true, ...value };
+};

@@ -45,6 +45,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 
 - **In the ticket:** each criterion in the Done Contract panel shows its state, the **Evidence** link to the GitHub Actions run, and the reason for the verdict.
   - A REJECTED criterion also quotes the failing Playwright line and links **Open CI job (screenshot + video in artifacts)**.
+  - **Proof Snap** shows the frames Foreman judged inside the ticket: the real page next to the page with the promised text erased.
 - **In the run:** open the job `verify C1 criterion:<hash12>`. The steps are: Run criterion test → Counter-take: sabotaged page → Counter-take: base build → Integrity check.
 - **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
 

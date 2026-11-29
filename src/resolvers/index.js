@@ -10,6 +10,10 @@ import { templateForIssueType } from '../settingsModel.js';
 import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from '../readiness.js';
 import { converse, confirmProposal, cancelProposal, listPendingProposals, makeForgeDeps } from '../converse/index.js';
 import { inviteToMeeting, endMeeting } from '../meet/forge.js';
+import { kvs } from '@forge/kvs';
+import { fetch as forgeFetch } from '@forge/api';
+import { getSnap } from '../verify/snap.js';
+import bundledSnaps from '../snaps/bundled.js';
 
 const resolver = new Resolver();
 
@@ -36,6 +40,25 @@ const writer = (fn) => async ({ payload, context }) => {
     return { error: String(e?.message || e).slice(0, 200) };
   }
 };
+
+// Proof Snap: the frames behind a criterion's Foreman Verify verdict. Read-only; never changes a verdict.
+resolver.define('getProofSnap', async ({ payload, context }) => {
+  try {
+    const issueKey = issueOf(context).key;
+    const contract = issueKey ? await loadContract(issueKey) : null;
+    const c = contract?.criteria.find((x) => x.id === payload?.criterionId);
+    const d = c ? contract.evidence[c.id]?.verification?.details : null;
+    if (!d?.runId) return { available: false, reason: 'No Foreman Verify run is attached to this criterion.' };
+    const hash12 = d.criterionHash12 || criterionHash(c.text).slice(0, 12);
+    return await getSnap(
+      { runId: String(d.runId), repo: d.repo, hash12 },
+      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null },
+    );
+  } catch (e) {
+    console.error('getProofSnap error', e);
+    return { available: false, reason: 'Frames could not be loaded right now.' };
+  }
+});
 
 resolver.define('getContract', async ({ context }) => {
   const issue = issueOf(context);
