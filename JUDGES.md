@@ -41,15 +41,30 @@ Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 
 Every verdict is computed from GitHub's API when you add proof. No LLM decides a verdict.
 
+## Where to see the evidence
+
+- **In the ticket:** each criterion in the Done Contract panel shows its state, the **Evidence** link to the GitHub Actions run, and the reason for the verdict.
+  - A REJECTED criterion also quotes the failing Playwright line and links **Open CI job (screenshot + video in artifacts)**.
+- **In the run:** open the job `verify C1 criterion:<hash12>`. The steps are: Run criterion test → Counter-take: sabotaged page → Counter-take: base build → Integrity check.
+- **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
+
+| HOLLOW | REJECTED | PROVEN |
+| --- | --- | --- |
+| ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
+
+![Playwright report from the REJECTED run: the $80.00 assertion failed and the screenshot shows $100.00](docs/images/ci-report-failure.png)
+
+> Please don't press **Re-run C1** in the panel during judging. It starts a new CI run in the demo repo.
+
 ## Other routes
 
 - **Board / any transition:** dragging the card to Done on the board hits the same validator. Every route through the workflow hits the same gate.
 - **Rovo:** ask the **Agent Foreman** Rovo agent to move an unproven item to Done. Its `move-to-done` action gets HTTP 400 with the Foreman message.
 - **MCP (optional):** read-only tools `get-contract`, `check-done-ready`, `get-foreman-settings`, plus `submit-evidence`. External MCP access is off by default. To enable:
-  1. Atlassian Administration → **Apps** → **Sites** → your site → **Connected apps** → **Agent Foreman** → **View app details** → **Enable tools**.
+  1. Atlassian Administration → **Apps** → **Sites** → your site → **Connected apps** → **Agent Foreman** → **View app details** → **Tools** → turn on exposing tools to MCP-compatible apps.
   2. Connect a client to `https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, for example
      `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, then `/mcp` → **Authenticate**.
-  3. Call `check-done-ready` on the SAVE20 item; it should match the panel.
+  3. Call `check-done-ready` on the SAVE20 item; it should match the panel. `ready` means Foreman won't block Done. `verified` means every criterion is proven, and it is false for items with no contract.
 
   MCP works once an admin enables tools. Challenging a criterion is a human action in Jira, not an MCP write.
 

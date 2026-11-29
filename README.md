@@ -1,8 +1,68 @@
 # Agent Foreman
 
-AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: a list of acceptance criteria, each bound to a human-approved Playwright test pinned by git blob SHA. The GitHub Actions workflow **Foreman Verify** runs one job per criterion, and a Jira workflow validator blocks Done until every criterion is proven (fail-closed). **Hollow Proof** checks that a passing test can actually fail: Foreman Verify reruns it (a) with the criterion's quoted on-screen text removed from the page by a sabotage proxy and (b) on the code from before the test was added. If a counter-take still passes, the proof is HOLLOW and Done stays blocked. PROVEN requires the test to pass and at least one counter-take to make it fail. No LLM decides a verdict.
+AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: a list of acceptance criteria, each bound to a human-approved Playwright test pinned by git blob SHA. The GitHub Actions workflow **Foreman Verify** runs one job per criterion, and a Jira workflow validator blocks Done until every criterion is proven (fail-closed). **Hollow Proof** checks that a passing test can actually fail: Foreman Verify reruns it (a) with the criterion's quoted on-screen text removed from the page by a sabotage proxy and (b) on the code from before the test was added. If a counter-take still passes, the proof is HOLLOW and Done stays blocked. PROVEN requires the test to pass and the sabotage counter-take to make it fail on an assertion. The base-build run is supporting evidence only. No LLM decides a verdict.
+
+![Foreman reruns the agent's test on a page where "$80.00" can never appear. It still passes, so the proof is HOLLOW.](docs/images/hollow.gif)
 
 **Judges:** start at [JUDGES.md](JUDGES.md). The public judge guide lives in the [foreman-demo-app README](https://github.com/kd444/foreman-demo-app) ("For judges").
+
+## Architecture
+
+### High level
+
+```mermaid
+flowchart LR
+  dev["Coding agent<br/>(Claude Code, Rovo Dev, …)"] -->|pushes code| gha
+  dev -->|"asks: is it ready?<br/>(Atlassian MCP)"| actions
+  subgraph forge["Agent Foreman (Forge app in Jira)"]
+    panel["Done Contract panel<br/>+ sidebar lozenge"]
+    gate["Workflow validator<br/>(Done gate, fail-closed)"]
+    rovo["Rovo agent"]
+    actions["Actions / MCP tools<br/>get-contract · check-done-ready<br/>submit-evidence"]
+    verify["Verifier<br/>(reads runs via GitHub API)"]
+    kvs[("Forge storage<br/>contracts · approvals · evidence")]
+    panel --> kvs
+    gate --> kvs
+    rovo --> actions --> kvs
+    verify --> kvs
+  end
+  reviewer["Human reviewer"] -->|approves test, pins blob| panel
+  gha["GitHub Actions<br/>Foreman Verify"] -->|"run, jobs, logs, blobs"| verify
+  gha -->|artifacts| evidence[("Screenshot · video · trace")]
+```
+
+### What happens when proof is added
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant J as Jira (Done Contract panel / MCP)
+  participant F as Foreman verifier (Forge)
+  participant G as GitHub API
+  participant W as Foreman Verify job (CI)
+  W->>W: Run approved test on the agent's commit
+  W->>W: Counter-take: sabotaged page (quoted text erased)
+  W->>W: Counter-take: base build (informational)
+  W->>W: Integrity check, upload screenshot/video/trace
+  J->>F: Add proof: run URL for criterion C1
+  F->>G: Run → workflow is Foreman Verify?
+  F->>G: Job "verify C1 criterion:<hash12>" matches current criterion text?
+  F->>G: Test file blob at run commit == approved blob?
+  F->>G: Protected Foreman files unchanged vs main?
+  F->>G: Step conclusions + log markers (FOREMAN-HOLLOW, …)
+  F-->>J: PROVEN · HOLLOW · REJECTED · UNVERIFIED (with the reason)
+  J->>J: Done gate allows Done only when every criterion is PROVEN
+```
+
+## Where the evidence is
+
+Each verdict links a real GitHub Actions run, and each run keeps the Playwright screenshot, video and trace as an artifact. The [foreman-demo-app README](https://github.com/kd444/foreman-demo-app#where-the-evidence-is) walks the path with screenshots: the Jira panel, then the CI run, then the artifact, then `npx playwright show-report`.
+
+| HOLLOW | REJECTED | PROVEN |
+| --- | --- | --- |
+| ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
+
+![Playwright report from CI, with the failing assertion and the screenshot at $100.00](docs/images/ci-report-failure.png)
 
 ## Layout
 
@@ -24,8 +84,8 @@ AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work 
 
 ## States
 
-- **PROVEN** — approved test passed, and at least one counter-take made it fail
-- **HOLLOW** — test passed, but a counter-take still passed; Done blocked
+- **PROVEN**: the approved test passed, and the sabotage counter-take made it fail on an assertion
+- **HOLLOW**: the test passed, and still passed with the criterion's quoted text erased from the page. Done is blocked.
 - **REJECTED** — the approved test failed; the reason is stored
 - **STALE** — the criterion changed after the proof was recorded
 - **NO PROOF** — nothing attached yet
@@ -38,10 +98,10 @@ Secrets live in `.env` (gitignored). Copy `.env.example` and fill it in. Never c
 
 ## Run and deploy
 
-Unit tests (99 tests: 98 pass, 1 skipped):
+Unit tests (104 tests: 103 pass, 1 skipped):
 
 ```bash
-cd test && node --test
+npm test
 ```
 
 Forge CLI. Two environments: `development` for testing, `production` for the shared install judges use.
