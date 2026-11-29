@@ -43,7 +43,6 @@ modules:
         - To check readiness, call check-done-ready and repeat its summary exactly.
         - To record proof, call submit-evidence with issueKey, criterionId and evidenceUrl or evidenceText.
         - To change a criterion, call edit-criterion.
-        - To learn your voice persona and the gate policy, call get-foreman-settings.
         - Each criterion has a proof rule; submit-evidence returns a verification status
           (verified, rejected with a reason, unverified). Report it exactly.
         - You cannot approve tests; a human does that in the Done Contract panel.
@@ -61,7 +60,6 @@ modules:
         - edit-criterion
         - challenge-criterion
         - move-to-done
-        - get-foreman-settings
   rovo:mcp:
     - key: foreman-mcp
       name: Agent Foreman MCP
@@ -69,7 +67,6 @@ modules:
         - get-contract
         - submit-evidence
         - check-done-ready
-        - get-foreman-settings
   action:
     - key: get-contract
       name: Get Done Contract
@@ -182,34 +179,11 @@ modules:
           type: string
           required: true
           description: Jira work item key
-    - key: get-foreman-settings
-      name: Get Foreman settings
-      function: getForemanSettingsFn
-      actionVerb: GET
-      description: Returns Agent Foreman's voice persona (name, wake word, language, style) and Done gate policy so a voice agent can configure itself. Read-only, no secrets.
-      inputs:
-        scope:
-          title: Scope
-          type: string
-          required: false
-          description: Optional, ignored. Use "site".
   webtrigger:
     - key: foreman-ops
       function: opsFn
       response:
         type: dynamic
-    - key: foreman-meet
-      function: meetWebhookFn
-      response:
-        type: dynamic
-  consumer:
-    - key: foreman-meet-consumer
-      queue: foreman-meet-queue
-      function: meetWorkerFn
-  scheduledTrigger:
-    - key: foreman-meet-sweep
-      function: meetSweepFn
-      interval: fiveMinute
   function:
     - key: resolver
       handler: index.handler
@@ -233,15 +207,6 @@ modules:
       handler: index.ops
     - key: adminResolver
       handler: index.adminHandler
-    - key: getForemanSettingsFn
-      handler: index.getForemanSettings
-    - key: meetWebhookFn
-      handler: index.meetWebhook
-    - key: meetWorkerFn
-      handler: index.meetWorker
-      timeoutSeconds: 180
-    - key: meetSweepFn
-      handler: index.meetSweep
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -250,17 +215,12 @@ resources:
   - key: context
     path: src/frontend/context.jsx
 permissions:
-  # Map form so the conversation engine can use offline user impersonation (api.asUser(accountId))
-  # for transports without a user session (Meet). Only the Jira scopes it needs allow impersonation.
   scopes:
-    read:jira-work:
-      allowImpersonation: true
-    write:jira-work:
-      allowImpersonation: true
-    read:jira-user:
-      allowImpersonation: true
-    manage:jira-configuration: {}
-    storage:app: {}
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-configuration
+    - storage:app
     # Teamwork Graph scopes (read:graph:*) removed 2026-11-28: they can require an org admin
     # to install, and the hero demo proves criteria through Foreman Verify (build-green), not
     # linked PRs/builds. The linked-* checkers stay in code and fail closed ("couldn't verify").
@@ -268,14 +228,8 @@ permissions:
     fetch:
       backend:
         - address: api.github.com
-        # GitHub Actions job logs redirect here (failure detail for build-green, token only).
+        # GitHub Actions job logs and artifacts redirect here (failure detail, Proof Snap frames).
         - address: '*.blob.core.windows.net'
-        # Gemini interpreter for the conversation engine (classification only).
-        - address: generativelanguage.googleapis.com
-        # Recall.ai meeting bot (create / leave / output_audio).
-        - address: '*.recall.ai'
-        # Cartesia Sonic TTS (Meet replies; free tier).
-        - address: api.cartesia.ai
 app:
   # Rovo metadata: required for apps with a rovo:mcp module from 2027-01-05
   # (without it, deployments are blocked). tag <= 8 chars, description <= 100,

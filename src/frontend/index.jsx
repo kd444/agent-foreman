@@ -225,44 +225,6 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, reload }) => {
   );
 };
 
-// Invite the Meet bot into a call; same conversation engine as Ask Foreman.
-const MeetInvite = () => {
-  const [url, setUrl] = useState('');
-  const [sid, setSid] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);
-  const invite = async () => {
-    setBusy(true);
-    const r = await invoke('inviteToMeeting', { meetingUrl: url });
-    setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: r.error || 'Invite failed.' });
-    setSid(r.sid);
-    setMsg({ ok: true, text: `Foreman joined. Session ends around ${r.endsAt || '20 minutes'}.` });
-  };
-  const end = async () => {
-    setBusy(true);
-    const r = await invoke('endMeeting', { sid });
-    setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: r.error || 'Could not end the session.' });
-    setSid(null);
-    setMsg({ ok: true, text: 'Foreman left the meeting.' });
-  };
-  return (
-    <Stack space="space.100">
-      <Text><Strong>Invite Foreman to a meeting</Strong></Text>
-      <Text><Em>Paste a Google Meet, Zoom, or Teams link. After you say Foreman once, keep talking for ~45s without the name. Say thanks to sleep. Speakers are never verified; confirm follow-ups here.</Em></Text>
-      <Inline space="space.100" alignBlock="center">
-        <Box>
-          <Textfield value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://meet.google.com/..." />
-        </Box>
-        <Button appearance="primary" onClick={invite} isDisabled={busy || !url.trim()}>{busy ? 'Inviting...' : 'Invite'}</Button>
-        {sid && <Button appearance="subtle" onClick={end} isDisabled={busy}>End session</Button>}
-      </Inline>
-      <Result msg={msg} />
-    </Stack>
-  );
-};
-
 // Editable list of {text, proofRule} rows, used when creating a contract.
 const CriteriaEditor = ({ rows, setRows }) => (
   <Stack space="space.100">
@@ -405,10 +367,7 @@ const describeProposal = (p) => {
   const what = p.action === 'update-followup'
     ? `Update ${p.targetKey}: ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`
     : `Create a linked follow-up for ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`;
-  const from = p.createdBy?.channel === 'meet'
-    ? ` Proposed from Meet${p.createdBy.verified ? '' : ' (speaker not verified — Confirm here to write)'}.`
-    : '';
-  return `${what}.${from}`;
+  return `${what}.`;
 };
 
 const blockerGlance = (rows = []) => {
@@ -423,7 +382,7 @@ const blockerGlance = (rows = []) => {
   }).join(' · ');
 };
 
-// "Ask Foreman": typed chat over the same engine the Meet transport uses. Replies are rendered from the
+// "Ask Foreman": typed chat over Foreman's conversation engine. Replies are rendered from the
 // stored Done Contract; nothing is written to Jira until a proposal is confirmed (once).
 const AskForeman = ({ onWrite, focusId = 'C1' }) => {
   const [log, setLog] = useState([]);
@@ -499,7 +458,7 @@ const AskForeman = ({ onWrite, focusId = 'C1' }) => {
         </Text>
       ))}
       {proposals.map((p) => (
-        <SectionMessage key={p.id} appearance={p.createdBy?.channel === 'meet' ? 'warning' : 'information'}>
+        <SectionMessage key={p.id} appearance="information">
           <Stack space="space.050">
             <Text><Strong>Pending Jira write</Strong> (Confirm once — single-use)</Text>
             <Text>{describeProposal(p)}</Text>
@@ -583,11 +542,9 @@ const App = () => {
         <Button onClick={load}>Refresh</Button>
         <Button onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof</Button>
         <Button onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
-        <Button onClick={() => setPanel(panel === 'meet' ? null : 'meet')}>Meet</Button>
       </ButtonGroup>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
-      {panel === 'meet' && <MeetInvite />}
       <AskForeman onWrite={load} focusId={(data.rows || []).find((r) => r.state !== 'proven')?.id || data.rows?.[0]?.id || 'C1'} />
     </Stack>
   );

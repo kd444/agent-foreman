@@ -61,7 +61,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 
 - **Board / any transition:** dragging the card to Done on the board hits the same validator. Every route through the workflow hits the same gate.
 - **Rovo:** ask the **Agent Foreman** Rovo agent to move an unproven item to Done. Its `move-to-done` action gets HTTP 400 with the Foreman message.
-- **MCP (optional):** read-only tools `get-contract`, `check-done-ready`, `get-foreman-settings`, plus `submit-evidence`. External MCP access is off by default. To enable:
+- **MCP (optional):** read-only tools `get-contract` and `check-done-ready`, plus `submit-evidence`. External MCP access is off by default. To enable:
   1. Atlassian Administration → **Apps** → **Sites** → your site → **Connected apps** → **Agent Foreman** → **View app details** → **Tools** → turn on exposing tools to MCP-compatible apps.
   2. Connect a client to `https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, for example
      `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, then `/mcp` → **Authenticate**.
@@ -72,7 +72,6 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 ## What's out of scope
 
 - Marketplace listing (install is by sharing link).
-- Voice bots and chat companions — not part of this demo.
 - Preventing an admin from editing the workflow: an admin can still remove the validator.
 - Judging test *quality* beyond Hollow Proof's two counter-takes.
 

@@ -9,7 +9,6 @@ import { loadSettings } from '../settings.js';
 import { templateForIssueType } from '../settingsModel.js';
 import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from '../readiness.js';
 import { converse, confirmProposal, cancelProposal, listPendingProposals, makeForgeDeps } from '../converse/index.js';
-import { inviteToMeeting, endMeeting } from '../meet/forge.js';
 import { kvs } from '@forge/kvs';
 import { fetch as forgeFetch } from '@forge/api';
 import { getSnap } from '../verify/snap.js';
@@ -108,25 +107,6 @@ resolver.define('rerunCriterion', writer((key, p, actor) =>
   rerunCriterion(key, String(p.criterionId || '').toUpperCase(), actor)));
 resolver.define('challengeCriterion', writer((key, p, actor) =>
   challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor)));
-
-resolver.define('inviteToMeeting', async ({ payload, context }) => {
-  const issueKey = issueOf(context).key;
-  if (!issueKey) return { ok: false, error: 'No work item in context.' };
-  try {
-    return await inviteToMeeting({ issueKey, meetingUrl: payload?.meetingUrl }, context);
-  } catch (e) {
-    console.error('inviteToMeeting error', e);
-    return { ok: false, error: String(e?.message || e).slice(0, 200) };
-  }
-});
-resolver.define('endMeeting', async ({ payload, context }) => {
-  try {
-    return await endMeeting({ sid: payload?.sid }, context);
-  } catch (e) {
-    console.error('endMeeting error', e);
-    return { ok: false, error: String(e?.message || e).slice(0, 200) };
-  }
-});
 
 // ---- "Ask Foreman" chat (src/converse). Runs as the signed-in user: Jira enforces what they can see/create.
 

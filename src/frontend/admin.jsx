@@ -251,34 +251,6 @@ const TemplatesTab = ({ data, save }) => {
   );
 };
 
-const VoiceTab = ({ data, save }) => {
-  const [v, setV] = useState(data.settings.voice);
-  const field = (k, label) => (
-    <Box>
-      <Label labelFor={k}>{label}</Label>
-      <Textfield id={k} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
-    </Box>
-  );
-  const styles = [{ label: 'Short', value: 'short' }, { label: 'Chatty', value: 'chatty' }];
-  return (
-    <Stack space="space.200">
-      <Text>Voice agents (ours or your own) read these through the get-foreman-settings Rovo action / MCP tool.</Text>
-      {field('name', 'Name')}
-      {field('wakeWord', 'Wake word')}
-      {field('language', 'Language (e.g. en)')}
-      <Box>
-        <Label labelFor="style">Style</Label>
-        <Select inputId="style" options={styles} value={styles.find((s) => s.value === v.style)} onChange={(o) => setV({ ...v, style: o.value })} />
-      </Box>
-      <Inline space="space.100" alignBlock="center">
-        <Toggle id="addressed" isChecked={v.speakOnlyWhenAddressed} onChange={() => setV({ ...v, speakOnlyWhenAddressed: !v.speakOnlyWhenAddressed })} />
-        <Label labelFor="addressed">Speak only when addressed</Label>
-      </Inline>
-      <Inline><Button appearance="primary" onClick={() => save({ voice: v })}>Save voice persona</Button></Inline>
-    </Stack>
-  );
-};
-
 const App = () => {
   const [data, setData] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -307,13 +279,11 @@ const App = () => {
           <Tab>Sample data</Tab>
           <Tab>Policy</Tab>
           <Tab>Templates</Tab>
-          <Tab>Voice persona</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.200"><ProjectsTab data={data} onChanged={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><SamplesTab data={data} site={site} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><PolicyTab data={data} save={save} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><TemplatesTab data={data} save={save} /></Box></TabPanel>
-        <TabPanel><Box paddingBlock="space.200"><VoiceTab data={data} save={save} /></Box></TabPanel>
       </Tabs>
     </Stack>
   );

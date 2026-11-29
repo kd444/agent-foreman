@@ -2,7 +2,6 @@ import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion
 import { makeIssueGraph } from './graph.js';
 import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
 import { loadSettings } from './settings.js';
-import { publicSettings } from './settingsModel.js';
 import { transitionToDone } from './jira.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
@@ -90,8 +89,3 @@ export const moveToDone = async (payload, context) => {
   return transitionToDone(issueKey, 'user');
 };
 
-// Read-only: voice persona + policy, so any voice agent / MCP client can configure itself.
-export const getForemanSettings = async (payload, context) => {
-  logCall('get-foreman-settings', payload, context);
-  return publicSettings(await loadSettings());
-};
