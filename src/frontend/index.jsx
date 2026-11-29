@@ -143,16 +143,20 @@ const ProofSnap = ({ row }) => {
     <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
         <Text><Strong>Proof Snap</Strong>: the frames Foreman judged, from the CI run</Text>
-        <Inline space="space.200" shouldWrap>
-          <Stack space="space.050">
-            <Text>{realCaption}</Text>
-            <Image src={snap.real} alt={`${row.id}: the page the approved test saw in CI`} width="280px" />
-          </Stack>
-          {snap.sabotaged && row.state !== 'rejected' && (
+        <Inline space="space.200" alignBlock="end" shouldWrap>
+          <Box xcss={{ width: '260px' }}>
             <Stack space="space.050">
-              <Text>{sabCaption}</Text>
-              <Image src={snap.sabotaged} alt={`${row.id}: the same page with the promised text erased by Foreman`} width="280px" />
+              <Text>{realCaption}</Text>
+              <Image src={snap.real} alt={`${row.id}: the page the approved test saw in CI`} width="260px" />
             </Stack>
+          </Box>
+          {snap.sabotaged && row.state !== 'rejected' && (
+            <Box xcss={{ width: '260px' }}>
+              <Stack space="space.050">
+                <Text>{sabCaption}</Text>
+                <Image src={snap.sabotaged} alt={`${row.id}: the same page with the promised text erased by Foreman`} width="260px" />
+              </Stack>
+            </Box>
           )}
         </Inline>
         <Text><Em>From the {snap.source === 'CI artifact' ? 'CI artifact' : snap.source} {snap.artifact} (run {snap.runId}).</Em></Text>
