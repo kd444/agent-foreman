@@ -122,16 +122,17 @@ export const snapKey = (runId, hash12) => `snap:${runId}:${hash12}`;
 const reelKey = (runId, hash12) => `${snapKey(runId, hash12)}:reel`;
 
 /**
- * Frames for one verified run of one criterion version: storage first, then the copies bundled
- * with the app for the demo runs, then GitHub. Never throws; returns { available: false, reason }.
+ * Frames for one verified run of one criterion version: the copies bundled with the app for the
+ * demo runs first, then storage, then GitHub. Never throws; returns { available: false, reason }.
  */
 export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, fetch, token, now = () => new Date().toISOString() }) => {
   if (!runId || !repo || !hash12) return { available: false, reason: 'No Foreman Verify run is attached to this criterion.' };
   const key = snapKey(runId, hash12);
-  const cached = await storage.get(key);
-  if (cached) return { available: true, ...cached, reel: cached.hasReel ? await storage.get(reelKey(runId, hash12)) : null };
+  // The demo runs' copies ship with the app and win over anything cached, so a rebuilt reel shows up.
   const saved = bundled[`${runId}:${hash12}`];
   if (saved) return { available: true, ...saved, source: 'saved copy of the CI artifact' };
+  const cached = await storage.get(key);
+  if (cached) return { available: true, ...cached, reel: cached.hasReel ? await storage.get(reelKey(runId, hash12)) : null };
   let got;
   try {
     got = await fetchArtifactFrames({ fetch, token, repo, runId, hash12 });

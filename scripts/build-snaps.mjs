@@ -1,6 +1,6 @@
 // Builds src/snaps/bundled.js: cropped frames and the Proof Reel from the saved Foreman Verify
 // artifacts of the demo runs (foreman-demo-app/evidence/ci-artifacts), so Load demo items still
-// show them after GitHub deletes the originals. Runs that predate the reel step get their reel
+// show them after GitHub deletes the originals. Every reel is rebuilt
 // here, from the recordings in their own artifact, made by the same script Foreman Verify runs
 // (foreman-demo-app/foreman/proof-reel.mjs). Requires ffmpeg.
 // Usage: node scripts/build-snaps.mjs <ci-artifacts dir> [<path to proof-reel.mjs>]
@@ -48,7 +48,8 @@ for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.zip')).sort()) {
   const testId = f.match(/foreman-(C\d+)-/)[1];
   const zip = new Uint8Array(fs.readFileSync(path.join(dir, f)));
   const frames = framesFromZip(zip, testId);
-  const reel = frames.reel || makeReel(zip, testId, frames.names);
+  // Always rebuilt with today's reel script, so every demo reel looks the same (verdict frame first).
+  const reel = makeReel(zip, testId, frames.names) || frames.reel;
   out[`${runId}:${hash12}`] = { real: frames.real, sabotaged: frames.sabotaged, reel, artifact: `foreman-${f.match(/foreman-(C\d+-[0-9a-f]{12})/)[1]}`, runId, repo: 'kd444/foreman-demo-app' };
   console.log(f, 'reel', reel ? `${Math.round(reel.length / 1024)} KB (base64)` : 'none');
 }
