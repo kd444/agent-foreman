@@ -159,6 +159,7 @@ const ApiSnap = ({ row, m }) => {
 
 const ProofSnap = ({ row }) => {
   const [snap, setSnap] = useState(null);
+  const [stills, setStills] = useState(false);
   const apiMutation = row.evidence?.verification?.details?.apiMutation || null;
   const show = row.proofRule === 'build-green' && SNAP_STATES.includes(row.state) && /\/actions\/runs\/\d+/.test(row.evidence?.url || '') && !apiMutation;
   useEffect(() => {
@@ -174,6 +175,20 @@ const ProofSnap = ({ row }) => {
   const sabCaption = row.state === 'hollow'
     ? `${phrase ? `\u201c${phrase}\u201d` : 'Promised text'} erased by Foreman: \u2713 still passed \u2192 HOLLOW`
     : `${phrase ? `\u201c${phrase}\u201d` : 'Promised text'} erased by Foreman: \u2717 failed \u2192 the test can fail`;
+  const source = <Text><Em>From the {snap.source === 'CI artifact' ? 'CI artifact' : snap.source} {snap.artifact} (run {snap.runId}).</Em></Text>;
+  // Proof Reel: both of the run's recordings side by side, looping, with each result.
+  if (snap.reel && !stills) {
+    return (
+      <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+        <Stack space="space.100">
+          <Text><Strong>Proof Reel</Strong>: the approved test, recorded in CI{snap.sabotaged && row.state !== 'rejected' ? ` on the real page and with ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'} erased by Foreman` : ''}</Text>
+          <Image src={snap.reel} alt={`${row.id}: ${row.state === 'hollow' ? 'the test passed on both pages, so it is hollow' : row.state === 'rejected' ? 'the test failed on the real page' : 'the test passed on the real page and failed with the promised text erased'}`} width="540px" />
+          {source}
+          <Inline><Button appearance="subtle" onClick={() => setStills(true)}>Show still frames</Button></Inline>
+        </Stack>
+      </Box>
+    );
+  }
   return (
     <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
@@ -194,7 +209,8 @@ const ProofSnap = ({ row }) => {
             </Box>
           )}
         </Inline>
-        <Text><Em>From the {snap.source === 'CI artifact' ? 'CI artifact' : snap.source} {snap.artifact} (run {snap.runId}).</Em></Text>
+        {source}
+        {snap.reel && <Inline><Button appearance="subtle" onClick={() => setStills(false)}>Play the reel</Button></Inline>}
       </Stack>
     </Box>
   );

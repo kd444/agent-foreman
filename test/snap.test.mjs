@@ -124,3 +124,29 @@ test('bundled demo frames cover the four demo runs and fit storage', () => {
   assert.ok(bundled['46196544196:6a562da1156d'].sabotaged, 'HOLLOW run has a sabotaged frame');
   assert.ok(bundled['46197129899:6a562da1156d'].sabotaged, 'PROVEN run has a sabotaged frame');
 });
+
+test('Proof Reel: read from the artifact, stored under its own key, served from storage next time', async () => {
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]);
+  const zip = zipSync({
+    'test-results/C5-C5-order-total-chromium/test-finished-1.png': new Uint8Array(page()),
+    'foreman-report/proof-reel.webp': webp,
+  });
+  const frames = framesFromZip(zip, 'C5');
+  assert.equal(frames.reel, `data:image/webp;base64,${Buffer.from(webp).toString('base64')}`);
+
+  const storage = memory();
+  const fetch = async (url) => {
+    if (url.includes('/artifacts?')) return { status: 200, json: async () => ({ artifacts: [{ name: 'foreman-C5-6a562da1156d', expired: false, size_in_bytes: 10, archive_download_url: 'https://api.github.com/zip/9' }] }) };
+    if (url === 'https://api.github.com/zip/9') return { status: 200, arrayBuffer: async () => zip.buffer };
+    return { status: 404 };
+  };
+  const first = await getSnap(ref, { storage, fetch, token: 't' });
+  assert.equal(first.reel, frames.reel);
+  assert.equal(storage.m.get(snapKey('111', '6a562da1156d')).reel, undefined, 'the reel is not inside the frames value');
+  const again = await getSnap(ref, { storage, fetch: async () => { throw new Error('no network expected'); } });
+  assert.equal(again.reel, frames.reel);
+});
+
+test('Proof Reel: an artifact without one gives reel null', () => {
+  assert.equal(framesFromZip(artifactZip(), 'C5').reel, null);
+});

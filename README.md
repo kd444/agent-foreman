@@ -62,7 +62,7 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | --- | --- | --- |
 | ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
 
-**Proof Snap** shows the frames Foreman judged inside the ticket: the real page and the page with the quoted text erased. They come from the run's CI artifact (`src/verify/snap.js`) and are saved, so they outlive GitHub's 30-day retention.
+**Proof Reel** plays inside the ticket: Foreman Verify stacks Playwright's two recordings of the approved test (real page | quoted text erased) into a small looping WebP (`foreman/proof-reel.mjs` in the demo app). **Proof Snap** shows the still frames. Both come from the run's CI artifact (`src/verify/snap.js`) and are saved, so they outlive GitHub's 30-day retention. Demo runs that predate the reel get one built by the same script from their saved artifact (`scripts/build-snaps.mjs`).
 
 | HOLLOW | PROVEN |
 | --- | --- |

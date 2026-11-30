@@ -10,6 +10,10 @@ import { unzipSync } from 'fflate';
 import { PNG } from 'pngjs';
 
 const MAX_FRAME_BYTES = 200 * 1024; // per frame, before base64
+// Proof Reel (foreman/proof-reel.mjs in Foreman Verify): an animated WebP, kept under its own
+// storage key because a storage value is capped at 240 KiB.
+const REEL_PATH = 'foreman-report/proof-reel.webp';
+const MAX_REEL_BYTES = 170 * 1024;
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const PAD = 14;
 
@@ -76,7 +80,8 @@ const dataUri = (buf) => (buf ? `data:image/png;base64,${Buffer.from(buf).toStri
 /** Turns an artifact zip into cropped data-URI frames. */
 export const framesFromZip = (zip, testId = null) => {
   const files = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip), {
-    filter: (f) => f.name.startsWith('test-results/') && f.name.endsWith('.png') && f.originalSize <= 4 * 1024 * 1024,
+    filter: (f) => (f.name.startsWith('test-results/') && f.name.endsWith('.png') && f.originalSize <= 4 * 1024 * 1024)
+      || (f.name === REEL_PATH && f.originalSize <= MAX_REEL_BYTES),
   });
   const { real, sabotaged } = pickFrames(files, testId);
   const frame = (name) => {
@@ -84,7 +89,8 @@ export const framesFromZip = (zip, testId = null) => {
     const cropped = cropToContent(files[name]);
     return cropped.length <= MAX_FRAME_BYTES ? dataUri(cropped) : null;
   };
-  return { real: frame(real), sabotaged: frame(sabotaged), names: { real, sabotaged } };
+  const reel = files[REEL_PATH] ? `data:image/webp;base64,${Buffer.from(files[REEL_PATH]).toString('base64')}` : null;
+  return { real: frame(real), sabotaged: frame(sabotaged), reel, names: { real, sabotaged } };
 };
 
 /**
@@ -113,6 +119,7 @@ export const fetchArtifactFrames = async ({ fetch, token, repo, runId, hash12 })
 };
 
 export const snapKey = (runId, hash12) => `snap:${runId}:${hash12}`;
+const reelKey = (runId, hash12) => `${snapKey(runId, hash12)}:reel`;
 
 /**
  * Frames for one verified run of one criterion version: storage first, then the copies bundled
@@ -122,7 +129,7 @@ export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, 
   if (!runId || !repo || !hash12) return { available: false, reason: 'No Foreman Verify run is attached to this criterion.' };
   const key = snapKey(runId, hash12);
   const cached = await storage.get(key);
-  if (cached) return { available: true, ...cached };
+  if (cached) return { available: true, ...cached, reel: cached.hasReel ? await storage.get(reelKey(runId, hash12)) : null };
   const saved = bundled[`${runId}:${hash12}`];
   if (saved) return { available: true, ...saved, source: 'saved copy of the CI artifact' };
   let got;
@@ -138,7 +145,10 @@ export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, 
     return { available: false, reason };
   }
   if (!got.real) return { available: false, reason: 'The artifact has no screenshot of the test run.' };
-  const value = { real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact' };
-  if (JSON.stringify(value).length < 230 * 1024) await storage.set(key, value);
-  return { available: true, ...value };
+  const value = { real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact', hasReel: Boolean(got.reel) };
+  if (JSON.stringify(value).length < 230 * 1024) {
+    if (got.reel) await storage.set(reelKey(runId, hash12), got.reel);
+    await storage.set(key, value);
+  }
+  return { available: true, ...value, reel: got.reel || null };
 };
