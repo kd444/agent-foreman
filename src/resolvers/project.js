@@ -104,7 +104,7 @@ resolver.define('getItem', async ({ payload, context }) => {
   }
 });
 
-// The Judge passport, for the guided path on this page.
+// The Guided tour, for the guided path on this page.
 resolver.define('getPassport', async ({ payload }) => ({ passport: passportModel(await loadPassport(), String(payload?.site || '')) }));
 
 export const projectHandler = resolver.getDefinitions();

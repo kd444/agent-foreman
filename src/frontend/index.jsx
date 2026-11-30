@@ -287,7 +287,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
       <Stack space="space.150">
         <Inline space="space.100" alignBlock="center">
           <Lozenge appearance={st.appearance} isBold>{st.label}</Lozenge>
-          <Text><Em>Promise {row.id}</Em></Text>
+          <Text><Em>Criterion {row.id}</Em></Text>
         </Inline>
         <Heading size="small">{row.text}</Heading>
         <Text>{headline(row)}</Text>
@@ -682,10 +682,10 @@ const App = () => {
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Lozenge appearance={r.ready ? 'success' : 'removed'} isBold>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
-          <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'promise' : 'promises'} proven</Text>
+          <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'criterion' : 'criteria'} proven</Text>
         </Inline>
         <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
-        <Text><Em>Agent Foreman lets this work item reach Done only when every promise has a test that passed and could have failed.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
+        <Text><Em>Agent Foreman lets this work item reach Done only when every criterion has a test that passed and could have failed.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
       </Stack>
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
@@ -705,7 +705,7 @@ const App = () => {
       <Inline space="space.100" shouldWrap>
         <Button appearance="subtle" onClick={load}>Refresh</Button>
         <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof by URL</Button>
-        <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit promises</Button>
+        <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
         <Button appearance="subtle" onClick={() => setPanel(panel === 'ask' ? null : 'ask')}>Ask Foreman</Button>
       </Inline>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}

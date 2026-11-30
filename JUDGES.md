@@ -16,9 +16,9 @@
 
 Install with the sharing link in [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md) (Distribution = Sharing with anyone · Jira). Accept the scopes for your site.
 
-## Start here: the Judge passport (about 10 minutes)
+## Start here: the Guided tour (about 10 minutes)
 
-Jira settings → Apps → **Agent Foreman** opens on the **Judge passport** tab. Pick a project and press **Load demo**. The passport then walks you through five stops, one per claim Agent Foreman makes:
+Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. Pick a project and press **Load demo**. The tour then walks you through five stops, one per claim Agent Foreman makes:
 
 1. A hollow proof can't reach Done.
 2. See exactly what Foreman judged (Proof Reel).
@@ -33,7 +33,7 @@ At each stop it says what to click, what you should see, and how to **check it w
 After Load demo, open the project: it has an **Agent Foreman** tab next to Board and Timeline.
 - **Tiles** count the project's work items by verdict: Done but not proven, Proven, Hollow, Rejected, Stale, No proof.
 - **"Done without a proof that could fail"** lists items already marked Done whose proof can't stand.
-- **The guided tour** shows the passport's next stop.
+- **The guided tour** shows the tour's next stop.
 - **The table** lists every work item worst first. **Show proof** opens each one's verdicts and Proof Reel in place.
 
 The page only lists work items the viewer can see in Jira.
@@ -52,7 +52,7 @@ Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.co
 
 ## Load demo
 
-Jira settings → Apps → **Agent Foreman** → **Judge passport** (or **Sample data**) → pick a project → **Load demo**. In one click it:
+Jira settings → Apps → **Agent Foreman** → **Guided tour** (or **Sample data**) → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
 - creates five work items:

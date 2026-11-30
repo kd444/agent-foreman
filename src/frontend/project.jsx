@@ -26,7 +26,7 @@ const Tile = ({ t, n }) => (
   </Box>
 );
 
-// The guided Judge passport, as a tracker: stamped stops are done, the first open one is current.
+// The guided Guided tour, as a tracker: stamped stops are done, the first open one is current.
 const Tour = ({ passport, site }) => {
   if (!passport?.ready) return null;
   const req = passport.stops.filter((s) => !s.optional);
@@ -46,7 +46,7 @@ const Tour = ({ passport, site }) => {
             {current.url && <Text><Link href={current.url}>Open {current.ticket}</Link></Text>}
           </Stack>
         ) : (
-          <Text>Every claim checked. Each one also lists how to verify it without trusting Foreman: Jira settings → Apps → Agent Foreman → Judge passport.</Text>
+          <Text>Every claim checked. Each one also lists how to verify it without trusting Foreman: Jira settings → Apps → Agent Foreman → Guided tour.</Text>
         )}
         {passport.stops.find((s) => s.id === 'fool') && (
           <Text>Want to play the cheating agent? <Link href={`${site}/browse/${passport.stops.find((s) => s.id === 'fool').ticket}`}>Try to fool Foreman</Link> on the SAVE20 item.</Text>
@@ -113,14 +113,14 @@ const App = () => {
       <Stack space="space.100">
         <Heading size="large">Is Done really done in {data.projectKey}?</Heading>
         <Text>
-          Agent Foreman lets a work item reach Done only when each promise has a test that passed and could have failed.
+          Agent Foreman lets a work item reach Done only when each criterion has a test that passed and could have failed.
           Before it trusts a passing test, it attacks the proof: it erases the promised text from the page, or changes the promised value in the API, and the test must notice.
         </Text>
       </Stack>
       {data.items.length === 0 ? (
         <EmptyState
           header="No Done Contracts in this project yet"
-          description="Open any work item and create its Done Contract from the Agent Foreman panel, or load the demo: Jira settings → Apps → Agent Foreman → Judge passport → Load demo."
+          description="Open any work item and create its Done Contract from the Agent Foreman panel, or load the demo: Jira settings → Apps → Agent Foreman → Guided tour → Load demo."
         />
       ) : (
         <Stack space="space.300">
@@ -142,7 +142,7 @@ const App = () => {
               { key: 'item', content: 'Work item' },
               { key: 'status', content: 'Jira status' },
               { key: 'foreman', content: 'Foreman' },
-              { key: 'proven', content: 'Promises proven' },
+              { key: 'proven', content: 'Criteria proven' },
               { key: 'checked', content: 'Last checked' },
               { key: 'proof', content: '' },
             ] }}

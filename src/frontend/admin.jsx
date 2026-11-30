@@ -181,11 +181,11 @@ const PassportTab = ({ data, site }) => {
   const load = () => invoke('getPassport', { site }).then((r) => setPp(r?.passport || { ready: false, stops: [] }));
   useEffect(() => { if (site) load(); }, [site]);
   const options = data.projects.map((p) => ({ label: `${p.key} - ${p.name}`, value: p.key }));
-  if (!pp) return <Text>Loading the Judge passport...</Text>;
+  if (!pp) return <Text>Loading the guided tour...</Text>;
   return (
     <Stack space="space.200">
       <Text>
-        <Strong>Judge passport.</Strong> Five stops, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
+        <Strong>Guided tour.</Strong> Five stops, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
         and how to check it yourself without trusting Foreman. A stop is stamped when Foreman records that you did it. About 10 minutes in all.
       </Text>
       {(!pp.ready || reload) && <DemoLoader options={options} site={site} onLoaded={() => { setReload(false); load(); }} />}
@@ -443,7 +443,7 @@ const App = () => {
       <Result msg={msg} />
       <Tabs id="foreman-admin">
         <TabList>
-          <Tab>Judge passport</Tab>
+          <Tab>Guided tour</Tab>
           <Tab>Protected projects</Tab>
           <Tab>Sample data</Tab>
           <Tab>Policy</Tab>
