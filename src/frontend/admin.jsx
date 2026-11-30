@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, ButtonGroup, Heading, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
-  Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, List, ListItem, Link,
+  Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, List, ListItem, Link, Code, Em,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 
@@ -94,7 +94,7 @@ const ProjectsTab = ({ data, onChanged }) => {
 };
 
 // One click for judges and new teams: Done gate + the password-reset case with real CI proof.
-const DemoLoader = ({ options, site }) => {
+const DemoLoader = ({ options, site, onLoaded }) => {
   const [project, setProject] = useState(null);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -103,7 +103,9 @@ const DemoLoader = ({ options, site }) => {
     setBusy(true);
     setRes(null);
     try {
-      setRes(await invoke('loadDemo', { projectKey: project.value }));
+      const r = await invoke('loadDemo', { projectKey: project.value });
+      setRes(r);
+      if (r?.keys?.length && onLoaded) onLoaded();
     } catch (e) {
       setRes({ ok: false, error: `Load demo did not finish: ${String(e?.message || e).slice(0, 160)}. Check the project for created items before retrying.` });
     } finally {
@@ -138,6 +140,65 @@ const DemoLoader = ({ options, site }) => {
         <Text>
           Open {res.keys.map((k, i) => <Link key={k} href={`${site}/browse/${k}`} openNewTab>{(i ? ', ' : '') + k}</Link>)} and try to move them to Done.
         </Text>
+      )}
+    </Stack>
+  );
+};
+
+// Judge Passport: one guided path, a stop per claim. Each stop: what to click, what you should
+// see, and how to check it without trusting Foreman. Stamps come from what Foreman recorded.
+const Stop = ({ stop }) => (
+  <Box padding="space.200" backgroundColor={stop.stamp ? 'color.background.success' : 'color.background.neutral.subtle'}>
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Lozenge appearance={stop.stamp ? 'success' : 'default'} isBold={Boolean(stop.stamp)}>
+          {stop.stamp ? '✓ STAMPED' : stop.optional ? 'OPTIONAL' : 'NOT YET'}
+        </Lozenge>
+        <Heading size="xsmall">{stop.n}. {stop.title}</Heading>
+        {stop.ticket && <Link href={stop.url} openNewTab>{stop.ticket}</Link>}
+      </Inline>
+      <Text><Strong>Try it:</Strong></Text>
+      <List type="ordered">
+        {stop.try.map((t) => (
+          <ListItem key={t}>{t.startsWith('claude mcp add') ? <Code>{t}</Code> : t}</ListItem>
+        ))}
+      </List>
+      <Text><Strong>You should see:</Strong> {stop.see}</Text>
+      <Text><Strong>Check it without trusting Foreman:</Strong></Text>
+      <List type="unordered">
+        {stop.verify.map((v) => (
+          <ListItem key={v.label}>{v.url ? <Link href={v.url} openNewTab>{v.label}</Link> : v.label}</ListItem>
+        ))}
+      </List>
+      {stop.stamp && <Text><Em>Stamped {new Date(stop.stamp.at).toLocaleString()} on {stop.stamp.issueKey}{stop.stamp.note ? ` (${stop.stamp.note})` : ''}.</Em></Text>}
+    </Stack>
+  </Box>
+);
+
+const PassportTab = ({ data, site }) => {
+  const [pp, setPp] = useState(null);
+  const [reload, setReload] = useState(false);
+  const load = () => invoke('getPassport', { site }).then((r) => setPp(r?.passport || { ready: false, stops: [] }));
+  useEffect(() => { if (site) load(); }, [site]);
+  const options = data.projects.map((p) => ({ label: `${p.key} - ${p.name}`, value: p.key }));
+  if (!pp) return <Text>Loading the Judge passport...</Text>;
+  return (
+    <Stack space="space.200">
+      <Text>
+        <Strong>Judge passport.</Strong> Five stops, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
+        and how to check it yourself without trusting Foreman. A stop is stamped when Foreman records that you did it. About 10 minutes in all.
+      </Text>
+      {(!pp.ready || reload) && <DemoLoader options={options} site={site} onLoaded={() => { setReload(false); load(); }} />}
+      {pp.ready && (
+        <Stack space="space.150">
+          <Inline space="space.100" alignBlock="center">
+            <Lozenge appearance={pp.stamped === pp.total ? 'success' : 'inprogress'} isBold>{`${pp.stamped} of ${pp.total} stamped`}</Lozenge>
+            <Text>Demo in project {pp.projectKey}</Text>
+            <Button appearance="subtle" onClick={load}>Refresh stamps</Button>
+            {!reload && <Button appearance="subtle" onClick={() => setReload(true)}>Load a fresh demo</Button>}
+          </Inline>
+          {pp.stops.map((st) => <Stop key={st.id} stop={st} />)}
+        </Stack>
       )}
     </Stack>
   );
@@ -318,12 +379,14 @@ const App = () => {
       <Result msg={msg} />
       <Tabs id="foreman-admin">
         <TabList>
+          <Tab>Judge passport</Tab>
           <Tab>Protected projects</Tab>
           <Tab>Sample data</Tab>
           <Tab>Policy</Tab>
           <Tab>Templates</Tab>
           <Tab>Search</Tab>
         </TabList>
+        <TabPanel><Box paddingBlock="space.200"><PassportTab data={data} site={site} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><ProjectsTab data={data} onChanged={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><SamplesTab data={data} site={site} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><PolicyTab data={data} save={save} /></Box></TabPanel>

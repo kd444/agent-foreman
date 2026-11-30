@@ -16,9 +16,21 @@
 
 Install with the sharing link in [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md) (Distribution = Sharing with anyone · Jira). Accept the scopes for your site.
 
+## Start here: the Judge passport (about 10 minutes)
+
+Jira settings → Apps → **Agent Foreman** opens on the **Judge passport** tab. Pick a project and press **Load demo**. The passport then walks you through five stops, one per claim Agent Foreman makes:
+
+1. A hollow proof can't reach Done.
+2. See exactly what Foreman judged (Proof Reel).
+3. Done isn't forever (another repo changed: STALE, Re-run, PROVEN).
+4. An edited test can't become the judge (healer refusal).
+5. Agents can ask over MCP, but not approve.
+
+At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is stamped when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
+
 ## Load demo
 
-Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a project → **Load demo**. In one click it:
+Jira settings → Apps → **Agent Foreman** → **Judge passport** (or **Sample data**) → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
 - creates five work items:

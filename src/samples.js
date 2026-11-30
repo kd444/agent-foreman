@@ -151,6 +151,9 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
   const type = pickType(project.issueTypes || [], 'Story');
   if (!type) return { ok: false, steps, error: 'Project has no issue types.' };
 
+  // Create the items first (fast, and keeps keys in DEMO_CASES order), then give each one its
+  // contract, approved test and real CI run in parallel: done one by one, that took longer than a
+  // resolver may run (25 s).
   const keys = [];
   for (const demo of DEMO_CASES) {
     const r = await createIssue(client, { project: { id: project.id }, issuetype: { id: type.id }, summary: demo.summary });
@@ -158,20 +161,26 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
       const msg = [...(r.body?.errorMessages || []), ...Object.values(r.body?.errors || {})].join(' ') || `HTTP ${r.status}`;
       return { ok: false, steps, keys, error: `Creating "${demo.summary}" failed: ${msg.slice(0, 160)}` };
     }
-    const key = r.body.key;
-    keys.push(key);
-    const c = await create(key, demo.criteria, actor, null);
-    const a = c?.error ? null : await approveTest(key, 'C1', { repo: REPO, path: demo.test.path, ref: demo.test.ref }, actor, { seed: true });
-    const e = c?.error || a?.error ? null : await addEvidence(key, 'C1', { url: demo.evidence }, actor);
-    const verdict = e?.verification?.details?.hollow ? 'HOLLOW' : e?.verification?.status || null;
-    const err = c?.error || a?.error || e?.error || null;
-    let moved = null;
-    if (!err && demo.moveToDone && verdict === 'verified' && transitionToDone) {
-      const t = await transitionToDone(key, 'user');
-      moved = t?.status === 204 ? 'moved to Done' : `could not move to Done (HTTP ${t?.status ?? '?'})`;
-    }
-    const note = err || [verdict ? `Foreman says: ${verdict}` : null, moved, demo.next || null].filter(Boolean).join('; ') || null;
-    steps.push({ step: `${key}: contract, approved test, real CI run`, ok: !err, note });
+    keys.push(r.body.key);
   }
+  const prepare = async (demo, key) => {
+    try {
+      const c = await create(key, demo.criteria, actor, null);
+      const a = c?.error ? null : await approveTest(key, 'C1', { repo: REPO, path: demo.test.path, ref: demo.test.ref }, actor, { seed: true });
+      const e = c?.error || a?.error ? null : await addEvidence(key, 'C1', { url: demo.evidence }, actor);
+      const verdict = e?.verification?.details?.hollow ? 'HOLLOW' : e?.verification?.status || null;
+      const err = c?.error || a?.error || e?.error || null;
+      let moved = null;
+      if (!err && demo.moveToDone && verdict === 'verified' && transitionToDone) {
+        const t = await transitionToDone(key, 'user');
+        moved = t?.status === 204 ? 'moved to Done' : `could not move to Done (HTTP ${t?.status ?? '?'})`;
+      }
+      const note = err || [verdict ? `Foreman says: ${verdict}` : null, moved, demo.next || null].filter(Boolean).join('; ') || null;
+      return { step: `${key}: contract, approved test, real CI run`, ok: !err, note };
+    } catch (e) {
+      return { step: `${key}: contract, approved test, real CI run`, ok: false, note: String(e?.message || e).slice(0, 160) };
+    }
+  };
+  steps.push(...(await Promise.all(DEMO_CASES.map((demo, i) => prepare(demo, keys[i])))));
   return { ok: steps.every((s) => s.ok), key: keys[0] || null, keys, steps };
 };

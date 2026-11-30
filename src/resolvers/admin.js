@@ -8,6 +8,7 @@ import { gateStatus, attachGate, detachGate } from '../workflows.js';
 import { createSampleIssues, loadDemo } from '../samples.js';
 import { createContract, approveTest, addEvidence, sweepDependencies, republishAllSearchStates } from '../contract.js';
 import { transitionToDone } from '../jira.js';
+import { rememberDemo, loadPassport, passportModel } from '../passport.js';
 
 const resolver = new Resolver();
 
@@ -63,8 +64,15 @@ resolver.define('createSamples', adminOnly(async ({ payload, context }) =>
   createSampleIssues(projectKeyOf(payload), await loadSettings(), actorOf(context))));
 
 // One click: gate on the project + the password-reset hero case with real CI proof.
-resolver.define('loadDemo', adminOnly(async ({ payload, context }) =>
-  loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence, transitionToDone })));
+resolver.define('loadDemo', adminOnly(async ({ payload, context }) => {
+  const res = await loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence, transitionToDone });
+  // The Judge Passport follows this demo set: one stop per claim, stamped as the judge goes.
+  if (res?.keys?.length) await rememberDemo(projectKeyOf(payload), res.keys);
+  return res;
+}));
+
+// Judge Passport: the guided path through the latest demo set, with stamps.
+resolver.define('getPassport', adminOnly(async ({ payload }) => ({ ok: true, passport: passportModel(await loadPassport(), String(payload?.site || '')) })));
 
 // "Done isn't forever": check every item whose criteria depend on other repos, now.
 resolver.define('checkDoneItems', adminOnly(async ({ context }) => sweepDependencies(actorOf(context))));

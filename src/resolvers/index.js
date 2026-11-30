@@ -3,6 +3,7 @@ import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
 import { trialMenu, TRIAL_REPO } from '../trials.js';
+import { recordEvent } from '../passport.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
@@ -50,10 +51,12 @@ resolver.define('getProofSnap', async ({ payload, context }) => {
     const d = c ? contract.evidence[c.id]?.verification?.details : null;
     if (!d?.runId) return { available: false, reason: 'No Foreman Verify run is attached to this criterion.' };
     const hash12 = d.criterionHash12 || criterionHash(c.text).slice(0, 12);
-    return await getSnap(
+    const snap = await getSnap(
       { runId: String(d.runId), repo: d.repo, hash12 },
       { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null },
     );
+    if (snap?.reel) await recordEvent(issueKey, 'reel-viewed');
+    return snap;
   } catch (e) {
     console.error('getProofSnap error', e);
     return { available: false, reason: 'Frames could not be loaded right now.' };

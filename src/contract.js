@@ -7,6 +7,7 @@ import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
 import { checkCriterionDrift, driftReason } from './drift.js';
 import { statusCategoryOf, addAppComment } from './jira.js';
 import { startTrial, trialStatus } from './trials.js';
+import { recordEvent } from './passport.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -188,6 +189,7 @@ export const rerunStatus = async (issueKey, criterionId, actor) => {
     delete fresh.pendingRuns[criterionId];
     await saveContract(fresh);
   }
+  if (result.verification?.status === 'verified') await recordEvent(issueKey, 'rerun-proven', { note: found.run.html_url });
   return { phase: 'done', runUrl: found.run.html_url, verification: result.verification || null, error: result.error || null };
 };
 
@@ -228,6 +230,7 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   if (watch?.state === 'hollow') {
     contract.history.push({ at: now, actor, event: 'test-approval-refused', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, runUrl: watch.runUrl || null });
     await saveContract(contract);
+    await recordEvent(issueKey, 'approval-refused', { note: `${cleanPath} @ ${got.ref}` });
     return {
       error: `Not approved: ${watch.reason} Foreman Verify attacked ${cleanPath} @ ${got.ref} and it survived.${watch.runUrl ? ` See ${watch.runUrl}` : ''} Fix the test so it checks the promise, push, and approve that version.`,
       refused: true, watchdog: watch,
@@ -378,5 +381,7 @@ export const startCriterionTrial = async (issueKey, criterionId, key, actor) => 
 export const criterionTrialStatus = async (issueKey, criterionId, trialId) => {
   const criterion = await trialCriterion(issueKey, criterionId);
   if (!criterion) return { error: `Criterion ${criterionId} not found.` };
-  return trialStatus({ issueKey, criterion, trialId }, trialDeps());
+  const out = await trialStatus({ issueKey, criterion, trialId }, trialDeps());
+  if (out.trial?.verdict) await recordEvent(issueKey, 'trial-judged', { note: `${out.trial.label}: ${out.trial.verdict}` });
+  return out;
 };

@@ -4,6 +4,7 @@ import { makeIssueGraph } from './graph.js';
 import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
 import { loadSettings } from './settings.js';
 import { transitionToDone } from './jira.js';
+import { recordEvent } from './passport.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
@@ -71,6 +72,7 @@ export const checkDoneReady = async (payload, context) => {
   logCall('check-done-ready', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
+  await recordEvent(issueKey, 'agent-asked', { note: context?.moduleKey || null });
   const contract = await loadContract(issueKey);
   const r = readiness(contract);
   // advice: per unproven criterion, reasonCode + fixHint + allowedNextTools (never an approve tool).
