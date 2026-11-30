@@ -251,7 +251,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     }
     const applied = deciding.filter((t) => t.conclusion && t.conclusion !== 'skipped');
     if (!applied.length) {
-      return done('unverified', `${criterionId} passed, but no counter-take applied: quote the on-screen text, or write the API promise in backticks, so Foreman can change it`);
+      return done('unverified', `${criterionId} passed, but Foreman found nothing to attack: quote the on-screen text, or write the API promise in backticks, so Foreman can change it`);
     }
     for (const t of applied.filter((x) => x.conclusion === 'failure')) {
       const log = await readLog();
@@ -263,10 +263,10 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         if (skipped) return done('rejected', `HOLLOW: ${criterionId} test is skipped (test.skip or test.fixme), so it can never fail (${at})`);
         return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
-      return done('unverified', `${criterionId} passed, but the counter-take "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
+      return done('unverified', `${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
     }
     const odd = applied.find((t) => t.conclusion !== 'success');
-    if (odd) return done('unverified', `${criterionId} passed, but the counter-take "${odd.step}" ended "${odd.conclusion}"`);
+    if (odd) return done('unverified', `${criterionId} passed, but the attack "${odd.step}" ended "${odd.conclusion}"`);
     if (job.conclusion === 'success' || baseTake.conclusion === 'failure') {
       // Old workflows failed the base step when the test also passed on the old code; that is
       // not evidence of a hollow test (the feature may predate it), so it never blocks here.
@@ -278,7 +278,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       }
       return done('verified', `${criterionId} passed in ${at}, and failed ${applied.map((t) => t.label).join(' and ')}${baseNote}`);
     }
-    return done('unverified', `Test and counter-takes passed but job concluded ${job.conclusion}`);
+    return done('unverified', `Test and attacks passed but job concluded ${job.conclusion}`);
   }
   if (outcome === 'failure') {
     // Needs a token: GitHub only serves job logs to authenticated callers. Never changes the verdict.
@@ -350,7 +350,7 @@ export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
     if (step(TEST_STEP_NAME) === 'failure') return { state: 'failing', reason: `The test fails on ${sha.slice(0, 7)}.`, ...at };
     if (step(TEST_STEP_NAME) !== 'success') return { state: 'unknown', reason: 'The test step never ran in that run.', ...at };
     const applied = COUNTER_TAKES.filter((t) => t.mode !== 'base').map((t) => ({ ...t, conclusion: step(t.step) })).filter((t) => t.conclusion && t.conclusion !== 'skipped');
-    if (!applied.length) return { state: 'not-attacked', reason: 'No counter-take applied to this criterion in that run.', ...at };
+    if (!applied.length) return { state: 'not-attacked', reason: 'Foreman found nothing to attack for this criterion in that run.', ...at };
     const survived = applied.find((t) => t.conclusion === 'failure');
     if (survived) {
       let lines = [];
@@ -365,10 +365,10 @@ export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
       if (hl) {
         return { state: 'hollow', mode: survived.mode, reason: `This version of the test still passes ${survived.label}, so it can't tell a working feature from a broken one.`, ...at };
       }
-      return { state: 'unknown', reason: `The counter-take "${survived.step}" couldn't run.`, ...at };
+      return { state: 'unknown', reason: `The attack "${survived.step}" couldn't run.`, ...at };
     }
     if (applied.every((t) => t.conclusion === 'success')) return { state: 'caught', reason: `Foreman made this test fail ${applied.map((t) => t.label).join(' and ')}.`, ...at };
-    return { state: 'unknown', reason: 'The counter-takes ended unexpectedly.', ...at };
+    return { state: 'unknown', reason: 'The attacks ended unexpectedly.', ...at };
   } catch {
     return { state: 'unknown', reason: `Couldn't check ${WORKFLOW_NAME} for this test.` };
   }

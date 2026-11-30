@@ -11,6 +11,9 @@ export const STATE = {
   challenged: { label: 'CHALLENGED', appearance: 'removed' },
 };
 
+// The colour of the verdict box for each state (SectionMessage appearance).
+export const BOX = { proven: 'success', hollow: 'error', rejected: 'error', challenged: 'error', stale: 'warning', unverified: 'warning', missing: 'information' };
+
 export const quotedPhrase = (text) => {
   const m = String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|\u201c([^\u201d]{3,80})\u201d/);
   return m ? (m[1] || m[2] || m[3]) : null;

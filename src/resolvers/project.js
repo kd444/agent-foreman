@@ -58,7 +58,12 @@ resolver.define('getOverview', async ({ context }) => {
     if (!projectKey) return { error: 'No project in context.' };
     const contracts = await projectContracts(projectKey);
     const issues = await searchIssues(contracts.map((c) => c.issueKey));
-    const items = contracts.filter((c) => issues[c.issueKey]).map((c) => {
+    // Only the newest demo set is shown: each "Load demo" makes fresh copies of the same items.
+    const { demo } = await loadPassport().catch(() => ({ demo: null }));
+    const current = new Set(Object.values(demo?.roles || {}).filter(Boolean));
+    const oldDemo = (c) => demo && String(issues[c.issueKey]?.summary || '').startsWith('[Foreman demo]') && !current.has(c.issueKey);
+    const shown = contracts.filter((c) => issues[c.issueKey] && !oldDemo(c));
+    const items = shown.map((c) => {
       const rows = rowsFor(c);
       const r = readiness(c);
       const state = r.ready ? 'proven' : worstState(rows);
@@ -74,6 +79,7 @@ resolver.define('getOverview', async ({ context }) => {
     return {
       projectKey,
       items,
+      hiddenDemo: contracts.filter((c) => issues[c.issueKey] && oldDemo(c)).length,
       tiles: {
         proven: count('proven'), hollow: count('hollow'), rejected: count('rejected'),
         stale: count('stale'), missing: count('missing') + count('unverified') + count('challenged'),

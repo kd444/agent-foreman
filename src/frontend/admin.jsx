@@ -170,7 +170,7 @@ const Stop = ({ stop }) => (
           <ListItem key={v.label}>{v.url ? <Link href={v.url} openNewTab>{v.label}</Link> : v.label}</ListItem>
         ))}
       </List>
-      {stop.stamp && <Text><Em>Stamped {new Date(stop.stamp.at).toLocaleString()} on {stop.stamp.issueKey}{stop.stamp.note ? ` (${stop.stamp.note})` : ''}.</Em></Text>}
+      {stop.stamp && <Text><Em>Checked {new Date(stop.stamp.at).toLocaleString()} on {stop.stamp.issueKey}{stop.stamp.note ? ` (${stop.stamp.note})` : ''}.</Em></Text>}
     </Stack>
   </Box>
 );
@@ -186,13 +186,13 @@ const PassportTab = ({ data, site }) => {
     <Stack space="space.200">
       <Text>
         <Strong>Guided tour.</Strong> Five stops, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
-        and how to check it yourself without trusting Foreman. A stop is stamped when Foreman records that you did it. About 10 minutes in all.
+        and how to check it yourself without trusting Foreman. A stop is checked off when Foreman records that you did it. About 10 minutes in all.
       </Text>
       {(!pp.ready || reload) && <DemoLoader options={options} site={site} onLoaded={() => { setReload(false); load(); }} />}
       {pp.ready && (
         <Stack space="space.150">
           <Inline space="space.100" alignBlock="center">
-            <Lozenge appearance={pp.stamped === pp.total ? 'success' : 'inprogress'} isBold>{`${pp.stamped} of ${pp.total} stamped`}</Lozenge>
+            <Lozenge appearance={pp.stamped === pp.total ? 'success' : 'inprogress'} isBold>{`${pp.stamped} of ${pp.total} checked`}</Lozenge>
             <Text>Demo in project {pp.projectKey}</Text>
             <Button appearance="subtle" onClick={load}>Refresh stamps</Button>
             {!reload && <Button appearance="subtle" onClick={() => setReload(true)}>Load a fresh demo</Button>}

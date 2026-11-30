@@ -7,17 +7,21 @@ import ForgeReconciler, {
 import { invoke, view } from '@forge/bridge';
 import { STATE, ago, headline, nextStep } from './verdict.js';
 
+// Two colours only: red for what blocks trust, green for proven, grey for the rest.
+// Tiles at zero are hidden, except the two a lead always wants to see.
 const TILES = [
-  { key: 'doneNotProven', label: 'Done, but not proven', note: 'Marked Done without a proof that could fail', bg: 'color.background.danger', alert: true },
-  { key: 'proven', label: 'Proven', note: 'A test that could fail, and didn’t', bg: 'color.background.success' },
-  { key: 'hollow', label: 'Hollow', note: 'The test passes even when the promise is broken', bg: 'color.background.danger' },
-  { key: 'rejected', label: 'Rejected', note: 'The test failed on the code', bg: 'color.background.warning' },
-  { key: 'stale', label: 'Stale', note: 'Proven before a change it depends on', bg: 'color.background.discovery' },
-  { key: 'missing', label: 'No proof yet', note: 'Waiting for a test or a run', bg: 'color.background.neutral' },
+  { key: 'doneNotProven', label: 'Done, but not proven', note: 'Marked Done without a proof that could fail', bad: true, always: true },
+  { key: 'proven', label: 'Proven', note: 'A test that could fail, and didn’t', good: true, always: true },
+  { key: 'hollow', label: 'Hollow', note: 'The test passes even when the promise is broken', bad: true },
+  { key: 'rejected', label: 'Rejected', note: 'The test failed on the code', bad: true },
+  { key: 'stale', label: 'Stale', note: 'Proven before a change it depends on' },
+  { key: 'missing', label: 'No proof yet', note: 'Waiting for a test or a run' },
 ];
 
+const tileBg = (t, n) => (!n ? 'color.background.neutral' : t.bad ? 'color.background.danger' : t.good ? 'color.background.success' : 'color.background.neutral');
+
 const Tile = ({ t, n }) => (
-  <Box padding="space.200" backgroundColor={t.alert && !n ? 'color.background.neutral' : t.bg} xcss={{ borderRadius: 'border.radius.200', width: '152px' }}>
+  <Box padding="space.200" backgroundColor={tileBg(t, n)} xcss={{ borderRadius: 'border.radius.200', width: '152px' }}>
     <Stack space="space.050">
       <Heading size="xlarge">{String(n)}</Heading>
       <Text><Strong>{t.label}</Strong></Text>
@@ -26,7 +30,7 @@ const Tile = ({ t, n }) => (
   </Box>
 );
 
-// The guided Guided tour, as a tracker: stamped stops are done, the first open one is current.
+// The Guided tour, as a tracker: checked stops are done, the first open one is current.
 const Tour = ({ passport, site }) => {
   if (!passport?.ready) return null;
   const req = passport.stops.filter((s) => !s.optional);
@@ -124,9 +128,6 @@ const App = () => {
         />
       ) : (
         <Stack space="space.300">
-          <Inline space="space.150" shouldWrap>
-            {TILES.map((x) => <Tile key={x.key} t={x} n={t[x.key]} />)}
-          </Inline>
           {flagged.length > 0 && (
             <SectionMessage appearance="error" title={`${flagged.length} work item${flagged.length === 1 ? ' is' : 's are'} Done without a proof that could fail`}>
               <Stack space="space.050">
@@ -134,6 +135,9 @@ const App = () => {
               </Stack>
             </SectionMessage>
           )}
+          <Inline space="space.150" shouldWrap>
+            {TILES.filter((x) => x.always || t[x.key]).map((x) => <Tile key={x.key} t={x} n={t[x.key]} />)}
+          </Inline>
           <Tour passport={passport} site={site} />
           {open && <Detail issueKey={open} site={site} onClose={() => setOpen(null)} />}
           <DynamicTable
@@ -162,7 +166,10 @@ const App = () => {
             })}
             rowsPerPage={15}
           />
-          <Inline><Button appearance="subtle" onClick={load}>Refresh</Button></Inline>
+          <Inline space="space.100" alignBlock="center">
+            <Button appearance="subtle" onClick={load}>Refresh</Button>
+            {data.hiddenDemo > 0 && <Text><Em>{data.hiddenDemo} items from earlier demo loads are hidden.</Em></Text>}
+          </Inline>
         </Stack>
       )}
     </Stack>

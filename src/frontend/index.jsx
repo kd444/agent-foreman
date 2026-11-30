@@ -3,7 +3,7 @@ import ForgeReconciler, {
   Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, ProgressBar, Heading,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { STATE, quotedPhrase, ago, headline, nextStep } from './verdict.js';
+import { STATE, BOX, quotedPhrase, ago, headline, nextStep } from './verdict.js';
 
 const RULES = [
   { value: 'any', label: 'Any proof' },
@@ -97,7 +97,7 @@ const ApiSnap = ({ row, m }) => {
   return (
     <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
-        <Text><Strong>Proof Snap</Strong>: the API answer Foreman changed, from the CI run</Text>
+        <Text><Strong>The proof</Strong>: what the API really answered, next to the value Foreman changed it to (from the CI run)</Text>
         <Inline space="space.300" shouldWrap>
           <Box xcss={{ width: '260px' }}>
             <Stack space="space.050">
@@ -129,8 +129,8 @@ const ProofSnap = ({ row }) => {
   }, [show, row.id, row.evidence?.url, row.state]);
   if (apiMutation && ['proven', 'hollow'].includes(row.state)) return <ApiSnap row={row} m={apiMutation} />;
   if (!show) return null;
-  if (!snap) return <Text><Em>Proof Snap: loading the frames from CI…</Em></Text>;
-  if (!snap.available) return <Text><Em>Proof Snap: {snap.reason}</Em></Text>;
+  if (!snap) return <Text><Em>Loading the proof from CI…</Em></Text>;
+  if (!snap.available) return <Text><Em>No proof to show: {snap.reason}</Em></Text>;
   const phrase = quotedPhrase(row.text);
   const realCaption = row.state === 'rejected' ? 'What the test saw: \u2717 test failed' : 'Real page: \u2713 test passed';
   const sabCaption = row.state === 'hollow'
@@ -153,7 +153,7 @@ const ProofSnap = ({ row }) => {
   return (
     <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
-        <Text><Strong>Proof Snap</Strong>: the frames Foreman judged, from the CI run</Text>
+        <Text><Strong>The proof</Strong>: the real page next to the page Foreman attacked (from the CI run)</Text>
         <Inline space="space.200" alignBlock="end" shouldWrap>
           <Box xcss={{ width: '260px' }}>
             <Stack space="space.050">
@@ -231,7 +231,7 @@ const TryToFool = ({ row }) => {
     return setTick((n) => n + 1);
   };
   if (!open) {
-    return <Inline><Button appearance="discovery" onClick={() => setOpen(true)}>Try to fool Foreman</Button></Inline>;
+    return <Inline><Button appearance="subtle" onClick={() => setOpen(true)}>Try to fool Foreman (sandbox)</Button></Inline>;
   }
   const running = trial && !(trial.phase === 'done' && trial.verdict);
   const secs = trial ? Math.max(0, Math.round((Date.now() - Date.parse(trial.since)) / 1000)) : 0;
@@ -249,7 +249,7 @@ const TryToFool = ({ row }) => {
         </Inline>
         <Text><Em>Or play fair:</Em></Text>
         <Inline space="space.100" shouldWrap>
-          {fair.map((t) => <Button key={t.key} appearance="subtle" onClick={() => start(t.key)} isDisabled={busy || running}>{t.label}</Button>)}
+          {fair.map((t) => <Button key={t.key} onClick={() => start(t.key)} isDisabled={busy || running}>{t.label}</Button>)}
         </Inline>
         {err && <SectionMessage appearance="error"><Text>{err}</Text></SectionMessage>}
         {trial && (
@@ -290,8 +290,12 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
           <Text><Em>Criterion {row.id}</Em></Text>
         </Inline>
         <Heading size="small">{row.text}</Heading>
-        <Text>{headline(row)}</Text>
-        {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
+        <SectionMessage appearance={BOX[row.state] || 'information'}>
+          <Stack space="space.050">
+            <Text>{headline(row)}</Text>
+            {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
+          </Stack>
+        </SectionMessage>
         {row.evidence?.drift && (
           <SectionMessage appearance="warning" title="Changed since it was proven">
             <Text>
@@ -304,7 +308,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
         <ProofSnap row={row} />
         <Inline space="space.100" shouldWrap>
           {buildGreen && row.approvedTest && <Button appearance={rerunFirst ? 'primary' : 'default'} onClick={() => onRerun(row.id)}>Re-run {row.id}</Button>}
-          {buildGreen && <Button appearance={!row.approvedTest ? 'primary' : 'default'} onClick={() => setForm(form === 'approve' ? null : 'approve')}>Approve test</Button>}
+          {buildGreen && <Button appearance={!row.approvedTest || row.state === 'hollow' ? 'primary' : 'default'} onClick={() => setForm(form === 'approve' ? null : 'approve')}>Approve test</Button>}
           {ev && (row.state === 'rejected' || row.state === 'unverified') && <Button onClick={() => onRecheck(row.id)}>Re-check</Button>}
           {row.dependsOn?.length > 0 && <Button onClick={onCheckDeps}>Check for changes</Button>}
           {LINKED.includes(row.proofRule) && !ev && <Button onClick={() => onCheckLinked(row.id)}>Check linked work in Jira</Button>}
