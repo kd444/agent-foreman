@@ -54,7 +54,7 @@ resolver.define('getProofSnap', async ({ payload, context }) => {
     const hash12 = d.criterionHash12 || criterionHash(c.text).slice(0, 12);
     const snap = await getSnap(
       { runId: String(d.runId), repo: d.repo, hash12 },
-      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken() },
+      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken(d.repo, forgeFetch) },
     );
     if (snap?.reel) await recordEvent(issueKey, 'reel-viewed');
     return snap;
@@ -117,7 +117,7 @@ resolver.define('getTrialReel', async ({ payload, context }) => {
     if (!c || !payload?.ghRunId) return { available: false, reason: 'No trial run.' };
     return await getSnap(
       { runId: String(payload.ghRunId), repo: TRIAL_REPO, hash12: criterionHash(c.text).slice(0, 12) },
-      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken() },
+      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken(TRIAL_REPO, forgeFetch) },
     );
   } catch (e) {
     console.error('getTrialReel error', e);

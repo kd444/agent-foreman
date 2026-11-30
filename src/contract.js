@@ -6,7 +6,7 @@ import { fetchTestForApproval, currentApproval, checkCandidateTest } from './ver
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
 import { checkCriterionDrift, driftReason } from './drift.js';
 import { statusCategoryOf, addAppComment } from './jira.js';
-import { startTrial, trialStatus } from './trials.js';
+import { startTrial, trialStatus, TRIAL_REPO } from './trials.js';
 import { recordEvent } from './passport.js';
 import { githubToken } from './githubToken.js';
 
@@ -79,11 +79,12 @@ export const createContract = async (issueKey, criteria, actor, templateId = nul
 // GitHub answers are cached in KVS (key ghcache:<sha256 of path>) to stay under 60 requests/hour.
 const kvsCache = { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) };
 
-// GitHub token: this site's own (admin setting) or the app's (src/githubToken.js).
+// GitHub token: this site's own (admin setting) where it can see the repo, else the app's (src/githubToken.js).
+const repoOfUrl = (url) => (String(url || '').match(/github\.com\/([\w.-]+\/[\w.-]+)/) || [])[1] || null;
 
 // opts.graph: Teamwork Graph reader, only passed from user-context callers (see src/graph.js).
 const runCheck = async (criterion, { url, text }, opts = {}) =>
-  verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken()) }, { criterion });
+  verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, { criterion });
 
 export const addEvidence = async (issueKey, criterionId, { url, text }, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
@@ -154,7 +155,7 @@ export const rerunCriterion = async (issueKey, criterionId, actor) => {
   const since = new Date().toISOString();
   // A per-run id in the run's title, so two people re-running at once each follow their own run.
   const runId = `${issueKey}-${criterionId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId, runId }, { token: (await githubToken()) });
+  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId, runId }, { token: (await githubToken(approval.repo, fetch)) });
   if (dispatched.error) return dispatched;
   contract.history.push({
     at: since, actor, event: 'verify-dispatched', criterionId,
@@ -171,7 +172,7 @@ export const rerunStatus = async (issueKey, criterionId, actor) => {
   const contract = await loadContract(issueKey);
   const pending = contract?.pendingRuns?.[criterionId];
   if (!pending) return { phase: 'none' };
-  const found = await findDispatchedRun({ repo: pending.repo, ref: pending.ref, since: pending.since, runId: pending.runId || null }, { fetch, token: (await githubToken()) });
+  const found = await findDispatchedRun({ repo: pending.repo, ref: pending.ref, since: pending.since, runId: pending.runId || null }, { fetch, token: (await githubToken(pending.repo, fetch)) });
   if (found.error) return { phase: 'waiting', note: found.error };
   if (!found.run) {
     const ageMs = Date.now() - Date.parse(pending.since);
@@ -223,10 +224,10 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   const cleanPath = String(path || `tests/foreman/${criterionId}.spec.ts`).trim();
   if (!REPO_RE.test(cleanRepo)) return { error: 'Repository must look like owner/repo.' };
   if (!PATH_RE.test(cleanPath)) return { error: 'Test path looks invalid.' };
-  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch, githubToken: (await githubToken()) });
+  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (got.error) return { error: got.error };
   const now = new Date().toISOString();
-  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch, githubToken: (await githubToken()) });
+  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (watch?.state === 'hollow') {
     contract.history.push({ at: now, actor, event: 'test-approval-refused', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, runUrl: watch.runUrl || null });
     await saveContract(contract);
@@ -317,7 +318,7 @@ export const checkDependencies = async (issueKey, actor) => {
       found.push({ id: c.id, drift: ev.drift, already: true });
       continue;
     }
-    const d = await checkCriterionDrift(c, ev, { fetch, token: (await githubToken()) });
+    const d = await checkCriterionDrift(c, ev, { fetch, token: (await githubToken(c.dependsOn?.[0]?.repo || null, fetch)) });
     if (d?.error) found.push({ id: c.id, error: d.error });
     else if (d) {
       ev.drift = d;
@@ -354,7 +355,7 @@ export const sweepDependencies = async (actor = { accountId: null, via: 'depende
 
 // ---- Try to fool Foreman (src/trials.js): live trials that never touch evidence or the gate ----
 const trialDeps = async () => {
-  const token = await githubToken();
+  const token = await githubToken(TRIAL_REPO, fetch);
   return {
   store: { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) },
   now: () => new Date().toISOString(),
