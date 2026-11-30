@@ -219,3 +219,36 @@ test('searchState: the most serious open problem wins; PROVEN only when all prov
   c.evidence.C2 = { ...ev(1, 'verified'), drift: { repo: 'o/r', from: 'a', files: ['x'] } };
   assert.equal(searchState(c).state, 'STALE');
 });
+
+test('advice: reason codes, fix hints and next tools; never an approve tool', async () => {
+  const { adviseCriterion, adviseContract } = await import('../src/advice.js');
+  const crit = (text, extra = {}) => ({ id: 'C1', text, version: 1, proofRule: 'build-green', approvedTest: { repo: 'o/r', path: 't.spec.ts', blobSha: 'b', criterionVersion: 1 }, ...extra });
+  const hollow = (details) => ({ criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b', ...details } } });
+
+  const page = adviseCriterion(crit("the order total reads '$80.00'"), hollow({ hollow: { mode: 'sabotage' } }));
+  assert.equal(page.reasonCode, 'HOLLOW_PAGE_TEXT_ERASED');
+  assert.match(page.fixHint, /'\$80\.00' erased/);
+  assert.match(page.fixHint, /getByText\("\$80\.00"\)/);
+  assert.match(page.fixHint, /agents cannot approve tests/);
+
+  const api = adviseCriterion(crit('refund: `POST /api/refund $.refundedCents == 2000`'), hollow({ hollow: { mode: 'api' }, apiMutation: { jsonPath: '$.refundedCents', from: '2000', to: '4001' } }));
+  assert.equal(api.reasonCode, 'HOLLOW_API_VALUE_CHANGED');
+  assert.match(api.fixHint, /refundedCents in the POST \/api\/refund answer to 4001/);
+  assert.match(api.fixHint, /\.refundedCents\)\.toBe\(2000\)/);
+
+  const failed = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b', failure: { summary: "'$80.00' didn't appear within 2 seconds" } } } });
+  assert.equal(failed.reasonCode, 'TEST_FAILED');
+  assert.match(failed.fixHint, /Fix the code \(not the test\)/);
+  assert.deepEqual(failed.allowedNextTools, ['request-rerun', 'rerun-status']);
+
+  const drift = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, drift: { repo: 'kd444/foreman-demo-api', files: ['server.js'] }, verification: { status: 'verified', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b' } } });
+  assert.equal(drift.reasonCode, 'DEPENDENCY_CHANGED');
+
+  const none = adviseCriterion(crit('x', { approvedTest: null }), null);
+  assert.equal(none.reasonCode, 'NO_PROOF');
+  assert.ok(!none.allowedNextTools.includes('request-rerun'), 'no re-run without an approved test');
+
+  for (const a of [page, api, failed, drift, none]) assert.ok(!a.allowedNextTools.some((t) => /approve/.test(t)));
+  const c = { criteria: [crit("total reads '$80.00'")], evidence: { C1: { criterionVersion: 1, verification: { status: 'verified', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b' } } } } };
+  assert.deepEqual(adviseContract(c), [], 'proven criteria get no advice');
+});

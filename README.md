@@ -101,7 +101,8 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
 | `jira:adminPage` | Protect projects, Load demo, Search help |
 | `rovo:agent` + actions | Agent Foreman in Rovo |
-| `rovo:mcp` | `get-contract`, `check-done-ready`, `submit-evidence` over Atlassian MCP |
+| `rovo:mcp` | `get-contract`, `check-done-ready` (with fix advice), `request-rerun`, `rerun-status`, `submit-evidence` over Atlassian MCP |
+| `rovo:skill` | `foreman-prove-it`: the ask, fix, re-run, never-approve loop for the Rovo agent |
 | `scheduledTrigger` | Hourly dependency check (Done isn't forever) |
 
 Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `storage:app`.

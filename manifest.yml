@@ -67,6 +67,8 @@ modules:
         - Each criterion has a proof rule; submit-evidence returns a verification status
           (verified, rejected with a reason, unverified). Report it exactly.
         - You cannot approve tests; a human does that in the Done Contract panel.
+        - To prove a criterion again, call request-rerun, then rerun-status until it is done.
+        - When check-done-ready returns advice, relay each fixHint plainly.
         - When asked to move or close an item to Done, call move-to-done and report the
           HTTP status and the body text exactly, even if it is an error.
 
@@ -81,6 +83,21 @@ modules:
         - edit-criterion
         - challenge-criterion
         - move-to-done
+        - request-rerun
+        - rerun-status
+      skills:
+        - foreman-prove-it
+  rovo:skill:
+    - key: foreman-prove-it
+      source:
+        dir: skills/foreman-prove-it
+      dependencies:
+        tools:
+          - check-done-ready
+          - get-contract
+          - request-rerun
+          - rerun-status
+          - submit-evidence
   rovo:mcp:
     - key: foreman-mcp
       name: Agent Foreman MCP
@@ -88,6 +105,8 @@ modules:
         - get-contract
         - submit-evidence
         - check-done-ready
+        - request-rerun
+        - rerun-status
   action:
     - key: get-contract
       name: Get Done Contract
@@ -104,7 +123,7 @@ modules:
       name: Check Done readiness
       function: checkDoneReadyFn
       actionVerb: GET
-      description: Says if a work item's Done Contract criteria are proven and lists missing, stale, rejected, hollow or unverified ones. ready means Foreman won't block Done; verified means every criterion is proven (false with no contract).
+      description: Says if a work item's Done Contract criteria are proven. advice gives each unproven criterion a reasonCode, a fixHint and allowedNextTools. ready means Foreman won't block Done; verified means all are proven.
       inputs:
         issueKey:
           title: Issue key
@@ -189,6 +208,38 @@ modules:
           type: string
           required: true
           description: Why this proof (or missing proof) is not acceptable to the reviewer
+    - key: request-rerun
+      name: Request a Foreman Verify re-run
+      function: requestRerunFn
+      actionVerb: CREATE
+      description: Starts a fresh Foreman Verify CI run for one criterion, on the commit its proof is about. Agents can request runs; only a human approves tests.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key, for example FMN-1
+        criterionId:
+          title: Criterion id
+          type: string
+          required: true
+          description: Criterion id such as C1
+    - key: rerun-status
+      name: Re-run status
+      function: rerunStatusFn
+      actionVerb: GET
+      description: Follows the run started by request-rerun. When it finishes, Foreman checks it and returns the new verdict, readiness and advice.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira work item key, for example FMN-1
+        criterionId:
+          title: Criterion id
+          type: string
+          required: true
+          description: Criterion id such as C1
     - key: move-to-done
       name: Move to Done
       function: moveToDoneFn
@@ -228,6 +279,10 @@ modules:
       handler: index.challengeCriterionAction
     - key: moveToDoneFn
       handler: index.moveToDone
+    - key: requestRerunFn
+      handler: index.requestRerun
+    - key: rerunStatusFn
+      handler: index.rerunStatusAction
     - key: opsFn
       handler: index.ops
     - key: adminResolver

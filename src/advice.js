@@ -1,0 +1,71 @@
+// Machine-readable next steps for agents (Rovo, Atlassian MCP): for each criterion, why it isn't
+// proven (reasonCode), what would fix it (fixHint), and which Foreman tools may help next.
+// Approving a test is never offered: only a human does that, in the Done Contract panel.
+import { criterionState, activeChallenge, testChangedSince, verificationReason } from './readiness.js';
+
+const quoted = (text) => {
+  const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/'([^']{3,80})'|"([^"]{3,80})"|“([^”]{3,80})”/);
+  return m ? m[1] || m[2] || m[3] : null;
+};
+const apiPromise = (text) => {
+  const m = String(text || '').match(/`(GET|POST|PUT|PATCH|DELETE) (\/[^\s`]*) \$((?:\.[A-Za-z_]\w*|\[\d+\])+) == ([^`]+)`/);
+  return m ? { method: m[1], path: m[2], field: m[3].replace(/^\./, ''), value: m[4].trim() } : null;
+};
+const HUMAN_APPROVAL = 'A human must approve the stronger test in the Jira Done Contract panel before it counts; agents cannot approve tests.';
+
+/** One criterion's advice. `rerunnable`: an approved test exists, so request-rerun can start CI. */
+export const adviseCriterion = (criterion, evidence) => {
+  const state = criterionState(criterion, evidence);
+  const rerunnable = criterion.proofRule === 'build-green' && Boolean(criterion.approvedTest);
+  const next = (...tools) => tools.filter((t) => t !== 'request-rerun' || rerunnable);
+  const d = evidence?.verification?.details || {};
+  const phrase = quoted(criterion.text);
+  const api = apiPromise(criterion.text);
+  const base = { id: criterion.id, text: criterion.text, state: state.toUpperCase() };
+
+  if (state === 'proven') return { ...base, reasonCode: 'PROVEN', fixHint: null, allowedNextTools: [] };
+  if (state === 'challenged') {
+    const ch = activeChallenge(criterion);
+    return { ...base, reasonCode: 'CHALLENGED', fixHint: `A reviewer challenged this proof: "${ch?.reason || 'no reason given'}". Address it, then submit new proof.`, allowedNextTools: next('submit-evidence', 'request-rerun') };
+  }
+  if (state === 'missing') {
+    return { ...base, reasonCode: 'NO_PROOF', fixHint: rerunnable ? 'Push your change, then call request-rerun to run the approved test in Foreman Verify, and rerun-status until it finishes.' : 'Attach proof with submit-evidence (for a build-green criterion, a human must approve a test first).', allowedNextTools: next('request-rerun', 'submit-evidence') };
+  }
+  if (state === 'stale') {
+    if (evidence?.drift) {
+      const dr = evidence.drift;
+      return { ...base, reasonCode: 'DEPENDENCY_CHANGED', fixHint: `${dr.repo} changed since the proof ran (${(dr.files || []).join(', ')}). Call request-rerun to prove it again against today's code.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+    }
+    if (testChangedSince(criterion, evidence)) {
+      return { ...base, reasonCode: 'TEST_REAPPROVED', fixHint: 'A different test is approved now. Call request-rerun to run the approved test.', allowedNextTools: next('request-rerun', 'rerun-status') };
+    }
+    return { ...base, reasonCode: 'CRITERION_CHANGED', fixHint: 'The criterion text changed after the proof. The test must match the new text, and a human must approve it.', allowedNextTools: next('submit-evidence') };
+  }
+  if (state === 'hollow') {
+    if (d.hollow?.mode === 'api' || (d.apiMutation && api)) {
+      const field = d.apiMutation?.jsonPath?.replace(/^\$\./, '') || api?.field || 'the promised field';
+      const want = d.apiMutation?.from ?? api?.value ?? 'the promised value';
+      return {
+        ...base,
+        reasonCode: 'HOLLOW_API_VALUE_CHANGED',
+        fixHint: `Your test passed even when Foreman changed ${field} in the ${api ? `${api.method} ${api.path}` : 'API'} answer${d.apiMutation ? ` to ${d.apiMutation.to}` : ''}. Assert the value itself, e.g. expect((await res.json()).${field}).toBe(${want}). ${HUMAN_APPROVAL}`,
+        allowedNextTools: next('request-rerun', 'rerun-status'),
+      };
+    }
+    return {
+      ...base,
+      reasonCode: 'HOLLOW_PAGE_TEXT_ERASED',
+      fixHint: `Your test passed even with ${phrase ? `'${phrase}'` : "the criterion's promised text"} erased from the page, so it never checked what the user sees. Assert it on the page, e.g. await expect(page.getByText(${JSON.stringify(phrase || '...')})).toBeVisible(). ${HUMAN_APPROVAL}`,
+      allowedNextTools: next('request-rerun', 'rerun-status'),
+    };
+  }
+  if (state === 'rejected') {
+    const failure = d.failure?.summary ? ` CI said: ${d.failure.summary}.` : '';
+    return { ...base, reasonCode: 'TEST_FAILED', fixHint: `The approved test failed on your code.${failure} Fix the code (not the test), push, then call request-rerun.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+  }
+  return { ...base, reasonCode: 'UNVERIFIED', fixHint: `Foreman couldn't check the proof: ${verificationReason(criterion, evidence) || 'no reason recorded'}.`, allowedNextTools: next('request-rerun', 'submit-evidence') };
+};
+
+/** Advice for every criterion that isn't proven yet. */
+export const adviseContract = (contract) =>
+  (contract?.criteria || []).map((c) => adviseCriterion(c, contract.evidence?.[c.id])).filter((a) => a.reasonCode !== 'PROVEN');

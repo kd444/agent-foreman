@@ -1,4 +1,5 @@
-import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion, describeActor } from './contract.js';
+import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion, describeActor, rerunCriterion, rerunStatus } from './contract.js';
+import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
 import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
 import { loadSettings } from './settings.js';
@@ -70,8 +71,50 @@ export const checkDoneReady = async (payload, context) => {
   logCall('check-done-ready', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
-  const r = readiness(await loadContract(issueKey));
-  return { issueKey, summary: summarize(issueKey, r), ...r };
+  const contract = await loadContract(issueKey);
+  const r = readiness(contract);
+  // advice: per unproven criterion, reasonCode + fixHint + allowedNextTools (never an approve tool).
+  return { issueKey, summary: summarize(issueKey, r), ...r, advice: adviseContract(contract) };
+};
+
+// Starts a fresh Foreman Verify run for one criterion, on the commit its proof is about.
+// Agents can ask for a run; they can't approve tests or decide the verdict.
+export const requestRerun = async (payload, context) => {
+  logCall('request-rerun', payload, context);
+  const issueKey = keyFrom(payload);
+  const criterionId = (payload?.criterionId || '').trim().toUpperCase();
+  if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
+  const r = await rerunCriterion(issueKey, criterionId, describeActor(payload, context));
+  if (r.error) return r;
+  return { ok: true, issueKey, criterionId, ref: r.ref, actionsUrl: r.actionsUrl, next: 'Call rerun-status every 30 seconds or so; a run usually takes 2 to 3 minutes.' };
+};
+
+// Follows the run started by request-rerun (or Re-run in Jira). When it has finished, Foreman checks
+// it exactly like pasted proof and returns the new verdict.
+export const rerunStatusAction = async (payload, context) => {
+  logCall('rerun-status', payload, context);
+  const issueKey = keyFrom(payload);
+  const criterionId = (payload?.criterionId || '').trim().toUpperCase();
+  if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
+  // Waits up to ~18 s for the run to finish before answering, so agents don't have to poll tightly
+  // (Forge functions have a 25 s limit).
+  const actor = describeActor(payload, context);
+  const started = Date.now();
+  let s = await rerunStatus(issueKey, criterionId, actor);
+  while (['queued', 'running', 'waiting'].includes(s.phase) && Date.now() - started < 18000) {
+    await new Promise((r) => setTimeout(r, 6000));
+    s = await rerunStatus(issueKey, criterionId, actor);
+  }
+  if (s.phase !== 'done') {
+    return { issueKey, criterionId, phase: s.phase, runUrl: s.runUrl || null, note: s.note || null, next: s.phase === 'none' ? 'No run is being followed; call request-rerun first.' : 'Still running. Call rerun-status again; each call waits up to ~20 seconds.' };
+  }
+  const contract = await loadContract(issueKey);
+  const r = readiness(contract);
+  return {
+    issueKey, criterionId, phase: 'done', runUrl: s.runUrl,
+    verification: s.verification ? { status: s.verification.status, reason: s.verification.reason } : null,
+    summary: summarize(issueKey, r), ready: r.ready, advice: adviseContract(contract),
+  };
 };
 
 export const editCriterionAction = async (payload, context) => {
