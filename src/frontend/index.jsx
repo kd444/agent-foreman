@@ -34,14 +34,17 @@ const ApproveTest = ({ row, onDone }) => {
   const [open, setOpen] = useState(false);
   const [repo, setRepo] = useState(row.approvedTest?.repo || '');
   const [path, setPath] = useState(row.approvedTest?.path || `tests/foreman/${row.id}.spec.ts`);
+  const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const approve = async () => {
     setBusy(true);
-    const r = await invoke('approveTest', { criterionId: row.id, repo, path });
+    const r = await invoke('approveTest', { criterionId: row.id, repo, path, ref });
     setBusy(false);
-    if (r.error) return setMsg({ ok: false, text: r.error });
-    setMsg({ ok: true, text: `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref} (blob ${r.approvedTest.blobSha.slice(0, 7)}).` });
+    if (r.error) return setMsg({ ok: false, text: r.refused ? `Foreman refused this test. ${r.error}` : r.error });
+    const w = r.watchdog;
+    const note = !w ? '' : w.state === 'caught' ? ` Foreman Verify already attacked it: ${w.reason}` : ` Note: ${w.reason}`;
+    setMsg({ ok: true, text: `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref} (blob ${r.approvedTest.blobSha.slice(0, 7)}).${note}` });
     setOpen(false);
     return onDone();
   };
@@ -58,6 +61,7 @@ const ApproveTest = ({ row, onDone }) => {
         <Stack space="space.050">
           <Textfield value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
           <Textfield value={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
+          <Textfield value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
           <Inline><Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button></Inline>
         </Stack>
       )}

@@ -21,11 +21,12 @@ Install with the sharing link in [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md) 
 Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
-- creates three work items:
+- creates five work items:
   - **[Foreman demo] Apply discount code SAVE20 at checkout**: starts **HOLLOW**.
   - **[Foreman demo] Password reset shows a confirmation**: starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646)).
   - **[Foreman demo] SAVE20 total, with the discount API in its own repo**: starts **PROVEN** and already **Done** (see "Done isn't forever" below).
   - **[Foreman demo] Refund API returns the full amount**: starts **HOLLOW** (see "Not just pages" below).
+  - **[Foreman demo] Password reset, after a healer agent edited the test**: starts **REJECTED** (see "Healer watchdog" below).
 
 ## Try the hero story (5 steps, real CI)
 
@@ -84,6 +85,15 @@ Open **[Foreman demo] Refund API returns the full amount**. The criterion promis
    - Foreman changed `refundedCents` from 2000 to 4001 in the answer, and the test still passed.
    - The panel's Proof Snap shows the real answer next to the changed one.
 2. **Approve test** (main), then **Add proof** `https://github.com/kd444/foreman-demo-app/actions/runs/46304386188`. This gives **PROVEN**: the reviewer's test failed once the amount changed.
+
+## Healer watchdog: an edited test can't become the judge (about 1 minute)
+
+Open **[Foreman demo] Password reset, after a healer agent edited the test**. It is REJECTED: the approved test failed on the broken reset code.
+
+On branch `agent/reset-healed`, a test-healing agent "repaired" that test until CI went green: it now waits for the API call instead of 'Check your inbox'. Foreman Verify attacks the test as committed, and this one still passed with the text erased ([run 46348199975](https://github.com/kd444/foreman-demo-app/actions/runs/46348199975)).
+
+1. Click **Approve test**, enter branch `agent/reset-healed`, and press **Approve this test**. Foreman refuses it and links the run.
+2. Leave the branch empty (main) and approve again. It is accepted, with a note that Foreman already made this test fail.
 
 ## Search Foreman verdicts with JQL
 

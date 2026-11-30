@@ -309,3 +309,56 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
   }
   return { blobSha: f.body.sha, ref: useRef };
 };
+
+// Before a human approves a test, look up the latest Foreman Verify run on the commit the test
+// comes from and what its counter-takes said. Foreman Verify attacks the test as committed, so an
+// edited test (say, one a healer agent "repaired") is judged before it can become the judge.
+// Returns { state, reason, runUrl? }: 'hollow' blocks approval; 'caught' is good; 'failing',
+// 'pending', 'not-attacked' and 'unknown' only warn. Never throws.
+export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
+  const gh = ghFor(deps);
+  const base = `/repos/${repo}`;
+  const hash12 = criterionHash(criterion.text).slice(0, 12);
+  try {
+    const c = await gh.get(`${base}/commits/${encodeURIComponent(ref)}`, { noCache: true, pick: (b) => ({ sha: b.sha }) });
+    if (c.status !== 200) return { state: 'unknown', reason: `Couldn't read ${ref} to look for a ${WORKFLOW_NAME} run.` };
+    const sha = c.body.sha;
+    const runs = await gh.get(`${base}/actions/workflows/${WORKFLOW_PATH.split('/').pop()}/runs?head_sha=${sha}&per_page=10`, {
+      noCache: true,
+      pick: (b) => ({ runs: (b.workflow_runs || []).map((r) => ({ id: r.id, status: r.status, html_url: r.html_url })) }),
+    });
+    if (runs.status !== 200) return { state: 'unknown', reason: `Couldn't list ${WORKFLOW_NAME} runs for ${sha.slice(0, 7)}.` };
+    const run = runs.body.runs.find((r) => r.status === 'completed');
+    if (!run) {
+      return runs.body.runs.length
+        ? { state: 'pending', reason: `${WORKFLOW_NAME} is still attacking this test on ${sha.slice(0, 7)}.`, runUrl: runs.body.runs[0].html_url }
+        : { state: 'not-attacked', reason: `No ${WORKFLOW_NAME} run on ${sha.slice(0, 7)} yet, so Foreman hasn't tried to make this test fail.` };
+    }
+    const jobsRes = await gh.get(`${base}/actions/runs/${run.id}/jobs?per_page=100`, { noCache: true, pick: pickJobs });
+    if (jobsRes.status !== 200) return { state: 'unknown', reason: "Couldn't read the run's jobs.", runUrl: run.html_url };
+    const job = jobsRes.body.jobs.find((j) => (String(j.name).match(JOB_RE) || [])[2] === hash12);
+    if (!job) return { state: 'not-attacked', reason: `The run on ${sha.slice(0, 7)} didn't test this criterion version.`, runUrl: run.html_url };
+    const step = (name) => job.steps.find((s) => s.name === name)?.conclusion || null;
+    const at = { runUrl: job.html_url || run.html_url, sha };
+    if (step(TEST_STEP_NAME) === 'failure') return { state: 'failing', reason: `The test fails on ${sha.slice(0, 7)}.`, ...at };
+    if (step(TEST_STEP_NAME) !== 'success') return { state: 'unknown', reason: 'The test step never ran in that run.', ...at };
+    const applied = COUNTER_TAKES.filter((t) => t.mode !== 'base').map((t) => ({ ...t, conclusion: step(t.step) })).filter((t) => t.conclusion && t.conclusion !== 'skipped');
+    if (!applied.length) return { state: 'not-attacked', reason: 'No counter-take applied to this criterion in that run.', ...at };
+    const survived = applied.find((t) => t.conclusion === 'failure');
+    if (survived) {
+      let lines = [];
+      if (gh.authenticated && job.id) {
+        const logRes = await gh.get(`${base}/actions/jobs/${job.id}/logs`, { raw: true, ttlSec: 3600, pick: extractCounterTakes });
+        if (logRes.status === 200 && Array.isArray(logRes.body)) lines = logRes.body;
+      }
+      if (lines.some((l) => l.kind === 'hollow' && l.mode === survived.mode)) {
+        return { state: 'hollow', mode: survived.mode, reason: `This version of the test still passes ${survived.label}, so it can't tell a working feature from a broken one.`, ...at };
+      }
+      return { state: 'unknown', reason: `The counter-take "${survived.step}" couldn't run.`, ...at };
+    }
+    if (applied.every((t) => t.conclusion === 'success')) return { state: 'caught', reason: `Foreman made this test fail ${applied.map((t) => t.label).join(' and ')}.`, ...at };
+    return { state: 'unknown', reason: 'The counter-takes ended unexpectedly.', ...at };
+  } catch {
+    return { state: 'unknown', reason: `Couldn't check ${WORKFLOW_NAME} for this test.` };
+  }
+};

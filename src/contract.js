@@ -2,7 +2,7 @@ import { kvs, WhereConditions } from '@forge/kvs';
 import api, { fetch, route } from '@forge/api';
 import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './readiness.js';
 import { verifyEvidence } from './verify/index.js';
-import { fetchTestForApproval, currentApproval } from './verify/github.js';
+import { fetchTestForApproval, currentApproval, checkCandidateTest } from './verify/github.js';
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
 import { checkCriterionDrift, driftReason } from './drift.js';
 import { statusCategoryOf, addAppComment } from './jira.js';
@@ -206,7 +206,10 @@ export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) 
 // Deliberately not exposed as a Rovo/MCP action, so an agent can't approve its own test.
 const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const PATH_RE = /^(?!.*\.\.)[\w./-]+$/;
-export const approveTest = async (issueKey, criterionId, { repo, path, ref }, actor) => {
+// Healer watchdog: Foreman Verify attacks the test as committed, so before pinning it we read that
+// run. A test that survived a counter-take (HOLLOW) can't be approved; other results only warn.
+// `seed` is for the demo loader, which replays recorded history on purpose.
+export const approveTest = async (issueKey, criterionId, { repo, path, ref }, actor, { seed = false } = {}) => {
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const criterion = contract.criteria.find((c) => c.id === criterionId);
@@ -218,13 +221,23 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch, githubToken: githubToken() });
   if (got.error) return { error: got.error };
   const now = new Date().toISOString();
+  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch, githubToken: githubToken() });
+  if (watch?.state === 'hollow') {
+    contract.history.push({ at: now, actor, event: 'test-approval-refused', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, runUrl: watch.runUrl || null });
+    await saveContract(contract);
+    return {
+      error: `Not approved: ${watch.reason} Foreman Verify attacked ${cleanPath} @ ${got.ref} and it survived.${watch.runUrl ? ` See ${watch.runUrl}` : ''} Fix the test so it checks the promise, push, and approve that version.`,
+      refused: true, watchdog: watch,
+    };
+  }
   criterion.approvedTest = {
     repo: cleanRepo, path: cleanPath, ref: got.ref, blobSha: got.blobSha, criterionVersion: criterion.version,
     approvedBy: actor?.accountId || null, via: actor?.via || null, at: now,
+    watchdog: watch ? { state: watch.state, reason: watch.reason, runUrl: watch.runUrl || null } : null,
   };
-  contract.history.push({ at: now, actor, event: 'test-approved', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha });
+  contract.history.push({ at: now, actor, event: 'test-approved', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, watchdog: watch?.state || null });
   await saveContract(contract);
-  return { ok: true, criterionId, approvedTest: criterion.approvedTest, readiness: readiness(contract) };
+  return { ok: true, criterionId, approvedTest: criterion.approvedTest, watchdog: watch, readiness: readiness(contract) };
 };
 
 // Change text and/or proof rule. Any real change bumps the version, so old evidence goes stale.

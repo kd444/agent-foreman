@@ -64,7 +64,7 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 };
 
 // ---- "Load the Foreman demo": one click for judges -------------------------------------------
-// Builds four real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
+// Builds five real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
 // checks every run through the GitHub API exactly as it would for a team's own proof.
 //  1. Password reset: the approved test FAILED on the broken build -> REJECTED.
 //  2. SAVE20 (the hero): the coding agent's own test only checked the API. It passed, and still
@@ -121,6 +121,19 @@ export const DEMO_CASES = [
     test: { path: 'tests/foreman/C7.spec.ts', ref: '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4' },
     evidence: run('46304364013'),
   },
+  {
+    // Healer watchdog: the honest test failed on the broken reset code (REJECTED). A test-healing
+    // agent then edited the test on branch agent/reset-healed until CI went green, by waiting for the
+    // API call instead of the heading. Foreman Verify attacked the edited test and it survived with
+    // 'Check your inbox' erased (run 46348199975). Approving that branch's test is refused.
+    summary: '[Foreman demo] Password reset, after a healer agent edited the test',
+    criteria: [
+      { text: "After entering an email and clicking Send reset link, the user sees 'Check your inbox' within 2 seconds", proofRule: 'build-green' },
+    ],
+    test: { path: 'tests/foreman/C3.spec.ts', ref: 'main' },
+    evidence: run('43764139646'),
+    next: 'Now click Approve test, enter branch agent/reset-healed (the healed test), and watch Foreman refuse it.',
+  },
 ];
 // Kept for older callers/tests.
 export const DEMO = { repo: REPO, failingRunUrl: DEMO_CASES[1].evidence };
@@ -148,7 +161,7 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
     const key = r.body.key;
     keys.push(key);
     const c = await create(key, demo.criteria, actor, null);
-    const a = c?.error ? null : await approveTest(key, 'C1', { repo: REPO, path: demo.test.path, ref: demo.test.ref }, actor);
+    const a = c?.error ? null : await approveTest(key, 'C1', { repo: REPO, path: demo.test.path, ref: demo.test.ref }, actor, { seed: true });
     const e = c?.error || a?.error ? null : await addEvidence(key, 'C1', { url: demo.evidence }, actor);
     const verdict = e?.verification?.details?.hollow ? 'HOLLOW' : e?.verification?.status || null;
     const err = c?.error || a?.error || e?.error || null;
@@ -157,7 +170,7 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
       const t = await transitionToDone(key, 'user');
       moved = t?.status === 204 ? 'moved to Done' : `could not move to Done (HTTP ${t?.status ?? '?'})`;
     }
-    const note = err || [verdict ? `Foreman says: ${verdict}` : null, moved].filter(Boolean).join('; ') || null;
+    const note = err || [verdict ? `Foreman says: ${verdict}` : null, moved, demo.next || null].filter(Boolean).join('; ') || null;
     steps.push({ step: `${key}: contract, approved test, real CI run`, ok: !err, note });
   }
   return { ok: steps.every((s) => s.ok), key: keys[0] || null, keys, steps };
