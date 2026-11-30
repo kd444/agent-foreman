@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { zipSync } from 'fflate';
 import { PNG } from 'pngjs';
 import { pickFrames, cropToContent, framesFromZip, getSnap, snapKey } from '../src/verify/snap.js';
-import bundled from '../src/snaps/bundled.js';
+import bundled from '../src/generated/demoSnaps.js';
 
 // A grey page with a white card at (x, y, w, h).
 const page = ({ width = 200, height = 150, card = [50, 30, 70, 60] } = {}) => {

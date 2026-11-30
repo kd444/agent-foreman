@@ -13,7 +13,7 @@ import { templateForIssueType } from '../settingsModel.js';
 import { kvs } from '@forge/kvs';
 import { fetch as forgeFetch } from '@forge/api';
 import { getSnap } from '../verify/snap.js';
-import bundledSnaps from '../snaps/bundled.js';
+import bundledSnaps from '../generated/demoSnaps.js';
 
 const resolver = new Resolver();
 

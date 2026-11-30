@@ -1,5 +1,5 @@
 // build-green (Foreman Verify) checker against recorded GitHub API responses.
-// "real" fixtures were recorded from api.github.com on 2026-11-15 (test/fixtures/g11).
+// "real" fixtures were recorded from api.github.com on 2026-11-15 (test/fixtures/github-runs).
 // "simulated" run/jobs bodies stand in for CI runs that GitHub refused to start (kd444 billing lock).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { fetchTestForApproval, currentApproval } from '../src/verify/github.js';
 import { criterionHash } from '../src/verify/hash.js';
 import { readiness, buildContract } from '../src/readiness.js';
 
-const fx = (name) => JSON.parse(readFileSync(new URL(`./fixtures/g11/${name}`, import.meta.url)));
+const fx = (name) => JSON.parse(readFileSync(new URL(`./fixtures/github-runs/${name}`, import.meta.url)));
 const REPO = 'https://api.github.com/repos/kd444/foreman-demo-app';
 const MAIN = 'f23b0e86b0ffa6ff08a4cdbcf9a9166fbb299b97';
 const BUGGY = '74584cb29efd4130500315384000e2e43ea2be72';

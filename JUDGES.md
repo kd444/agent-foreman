@@ -4,8 +4,8 @@
 
 ## Before you start
 
-- **You need:** a Jira Cloud site where you are a site admin. A company-managed software project is recommended.
-- **Admin page:** Jira settings (gear) → **Apps** → **Agent Foreman** → **Sample data**.
+- **You need:** a Jira Cloud site where you are a site admin (a free site works). Team-managed and company-managed projects both work.
+- **Admin page:** Jira settings (gear) → **Apps** → **Agent Foreman**. It opens on the **Guided tour** tab.
 - **Where to look on a work item:**
   - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
   - **Full panel:** click the hexagon **View app actions** button under the issue title → **Done Contract**. Jira remembers it after the first time.
@@ -14,7 +14,11 @@
 
 ## Install
 
-Install with the sharing link in [docs/INSTALL.md](docs/INSTALL.md) (Distribution = Sharing with anyone · Jira). Accept the scopes for your site.
+Open the installation link, choose **Jira** and your site, then **Install**:
+
+https://developer.atlassian.com/console/install/84dc554b-9ad6-4e19-a05c-89cf0a2be268?signature=AYABeHPBIaWYBKFobJtM%2B%2BAlceQAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBCqPxGd4496BYOK8AHHvqzwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDDtb%2Bp6OwFYid98jzgIBEIA7hsF4wIkF%2BvLhiZzJDDR3OdjH4gqiHD4OUp1iYfWMhMLepdsgUzYi2GL01H8HsOzR2W%2FvWRT2m7IXhuEAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHCRIs6cGC2MwkI5G58BwMPAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMc1rwPTcIn6grNjgXAgEQgDsr151ItkO0NwnYhqLbjvzGnZkqTn2k2A6msEbEWbgFPupOADcunzi2YggVKHLzL67beP7TZainHM%2BE%2FwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAY0auwYZAuO2C7PblVaePGkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzbLVwOO1GnyEWZp%2BACARCAOx%2F68TKm55Sknx1s4Q9etJuKY%2FJtZaNsjbtTsh6NRhCVgUnc5fj1ZAQeMgl92YpY6tnD2LZ2uxIgTsJ5AgAAAAAMAAAQAAAAAAAAAAAAAAAAAI%2BPULAFpxg9aR1Ommhh75n%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLpUmHoV4Wf4iKRME44BEWNjMJYtxfqLXPpYOoWmfHBppwAIzRWUlU10HL33MDq7nGfrTYO5ld8VQeC5Nscg4e6UMc%3D&product=jira
+
+Why each permission is needed is [below](#why-agent-foreman-asks-for-these-permissions). Privacy: [PRIVACY.md](https://github.com/kd444/foreman-demo-app/blob/main/PRIVACY.md) · Terms: [TERMS.md](https://github.com/kd444/foreman-demo-app/blob/main/TERMS.md)
 
 ## Start here: the Guided tour (about 10 minutes)
 
@@ -52,7 +56,7 @@ Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.co
 
 ## Load demo
 
-Jira settings → Apps → **Agent Foreman** → **Guided tour** (or **Sample data**) → pick a project → **Load demo**. In one click it:
+Jira settings → Apps → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
 - creates five work items:
@@ -155,17 +159,17 @@ Jira settings → Apps → Agent Foreman → **Search** lists ready-made queries
 
 It finds Done work whose proof no longer holds, for example the cross-repo demo item once its API repo has changed. Fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria` (e.g. `"C1:HOLLOW"`) and `foremanUpdated`.
 
-## Other routes
+## Agents over MCP, and other routes to Done
 
 - **Board / any transition:** dragging the card to Done on the board hits the same validator. Every route through the workflow hits the same gate.
 - **Rovo:** ask the **Agent Foreman** Rovo agent to move an unproven item to Done. Its `move-to-done` action gets HTTP 400 with the Foreman message.
-- **MCP (optional):** `get-contract`, `check-done-ready` (with `advice`: a reasonCode, a fixHint and allowedNextTools per unproven criterion), `request-rerun` and `rerun-status` (start and follow a fresh Foreman Verify run), plus `submit-evidence`. No tool approves tests. The open `foreman-prove-it` skill (`skills/foreman-prove-it/SKILL.md`, also a `rovo:skill` for the Rovo agent) teaches the loop: ask, fix, re-run, never approve. External MCP access is off by default. To enable:
+- **MCP:** `get-contract`, `check-done-ready` (with `advice`: a reasonCode, a fixHint and allowedNextTools per unproven criterion), `request-rerun` and `rerun-status` (start and follow a fresh Foreman Verify run), plus `submit-evidence`. No tool approves tests. The open `foreman-prove-it` skill (`skills/foreman-prove-it/SKILL.md`, also a `rovo:skill` for the Rovo agent) teaches the loop: ask, fix, re-run, never approve. External MCP access is off by default. To enable:
   1. Atlassian Administration → **Apps** → **Sites** → your site → **Connected apps** → **Agent Foreman** → **View app details** → **Tools** → turn on exposing tools to MCP-compatible apps.
   2. Connect a client to `https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, for example
      `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, then `/mcp` → **Authenticate**.
   3. Call `check-done-ready` on the SAVE20 item; it should match the panel. `ready` means Foreman won't block Done. `verified` means every criterion is proven, and it is false for items with no contract.
 
-  MCP works once an admin enables tools. Challenging a criterion is a human action in Jira, not an MCP write.
+  The tools show up once a site admin turns them on (step 1). Challenging a criterion is a human action in Jira, not an MCP write.
 
 ## What's out of scope
 
@@ -175,9 +179,10 @@ It finds Done work whose proof no longer holds, for example the cross-repo demo 
 
 ## Links
 
-- Public judge guide and demo app under test: https://github.com/kd444/foreman-demo-app (README, "For judges")
+- Overview: [README.md](README.md)
 - HOLLOW run: https://github.com/kd444/foreman-demo-app/actions/runs/46196544196
 - REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/46196990438
 - PROVEN run: https://github.com/kd444/foreman-demo-app/actions/runs/46197129899
 - Password-reset REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/43764139646
-- Install link: [docs/INSTALL.md](docs/INSTALL.md)
+- Healed test refused: https://github.com/kd444/foreman-demo-app/actions/runs/46419231363
+- Benchmark: https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md

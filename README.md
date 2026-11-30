@@ -2,18 +2,95 @@
 
 **Done means proven: by a test that could have failed.**
 
-AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: acceptance criteria, each bound to a test a person approved, pinned by its git blob SHA. A Jira workflow validator blocks Done until every criterion is PROVEN, and it fails closed.
+A Forge app for Jira. AI agents can now pick up Jira work and mark it Done. Agent Foreman lets an item reach Done only when every acceptance criterion has a test that passed **and could have failed**.
 
-Before Foreman trusts a passing test, it attacks the proof. The **Foreman Verify** workflow reruns the test with the promise broken: the quoted text erased from the page, or the promised value changed in the API's answer. A test that still passes never checked the promise, so the proof is **HOLLOW** and Done stays blocked. Proofs that depend on another repo turn **STALE** when it changes. No LLM decides a verdict.
+**Video:** on the Devpost page &nbsp;·&nbsp; **Try it without installing:** [the trial page](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; **Install and walk through it (10 min):** [JUDGES.md](JUDGES.md)
 
 ![Foreman reruns the agent's test on a page where "$80.00" can never appear. It still passes, so the proof is HOLLOW.](docs/images/hollow.gif)
 
-**Judges:** start at [JUDGES.md](JUDGES.md). The public judge guide lives in the [foreman-demo-app README](https://github.com/kd444/foreman-demo-app) ("For judges").
+## Why it matters
+
+A green check only says a test passed. It doesn't say the test could ever fail. When agents write and fix their own tests, that gap is where "Done" stops meaning done.
+
+- **140 of 140** judged tests got the verdict a hidden real bug called for (78 page tests, 62 API tests), with **no false alarms on 122 honest tests**. See the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md).
+- **Playwright's own test healer**, asked to fix a failing test, skipped it to turn CI green in **2 of 10 runs**. Foreman called both HOLLOW and refused to approve them.
+- **Agents can ask, but not approve.** Over Atlassian MCP an agent learns why its work isn't Done and what to fix. No tool lets it approve the test that judges it.
+
+## How it works
+
+1. **Done Contract.** Each work item lists its acceptance criteria. Each criterion is bound to a test a person approved, pinned by its git blob SHA.
+2. **Done gate.** A Jira workflow validator refuses Done until every criterion is PROVEN. The board, REST, Rovo and MCP all hit the same gate, and it fails closed.
+3. **Foreman attacks the proof.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), or the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``). A test that still passes never checked the promise.
+4. **Verdict in Jira.** The app reads the run through GitHub's API and shows the verdict, with the run's own recordings as a looping **Proof Reel**. No LLM decides a verdict.
+
+| Verdict | Meaning |
+| --- | --- |
+| **PROVEN** | The test passed, and failed when the promise was broken |
+| **HOLLOW** | The test passed even with the promise broken. Done stays blocked |
+| **REJECTED** | The test failed on the code |
+| **STALE** | The proof no longer covers the promise: the criterion changed, another test was approved, or a repo it depends on changed |
+| **NO PROOF** / **UNVERIFIED** / **CHALLENGED** | Nothing attached yet / couldn't be checked / a reviewer challenged it |
+
+### The hollow test, in one example
+
+The criterion: *after applying SAVE20 to a $100.00 cart, the order total reads '$80.00'.* The coding agent's test is green:
+
+```ts
+await page.getByRole("button", { name: "Apply" }).click();
+expect(response.status()).toBe(200);          // the discount API said OK...
+expect((await response.json()).ok).toBe(true); // ...but the page still shows $100.00
+```
+
+Foreman reruns it with "$80.00" erased from the page. It still passes, so it never checked the price: **HOLLOW**. The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, fails on the agent's code (**REJECTED**), and on the fixed code it passes and fails once "$80.00" is erased (**PROVEN**).
+
+| HOLLOW | REJECTED | PROVEN |
+| --- | --- | --- |
+| ![HOLLOW in the Done Contract panel](docs/images/jira-hollow.png) | ![REJECTED, quoting the failing Playwright line](docs/images/jira-rejected.png) | ![PROVEN, with the approved test pinned by blob](docs/images/jira-proven.png) |
+
+## Agents over Atlassian MCP
+
+Agent Foreman exposes five tools through Atlassian's MCP server: `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun` and `rerun-status`. There is no tool to approve a test, change a proof rule or override the gate. A real `check-done-ready` answer on the hollow demo item:
+
+```json
+{
+  "summary": "FMN-52 is NOT ready: 0 of 1 proven (... 1 hollow ...).",
+  "ready": false,
+  "advice": [{
+    "id": "C1",
+    "state": "HOLLOW",
+    "reasonCode": "HOLLOW_PAGE_TEXT_ERASED",
+    "fixHint": "Your test passed even with '$80.00' erased from the page, so it never checked what the user sees. Assert it on the page, e.g. await expect(page.getByText(\"$80.00\")).toBeVisible(). A human must approve the stronger test in the Jira Done Contract panel before it counts; agents cannot approve tests.",
+    "allowedNextTools": ["request-rerun", "rerun-status"]
+  }]
+}
+```
+
+| Who tries to move it to Done | What happens |
+| --- | --- |
+| A person, on the board | Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)` |
+| The Rovo agent (`move-to-done`) | HTTP 400 with the same message |
+| A coding agent over MCP | `check-done-ready` says why and what to fix; it can re-run CI and submit proof, never approve |
+
+The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill (also a `rovo:skill`) teaches agents the loop: ask, fix, re-run, never approve. How to connect a client: [JUDGES.md](JUDGES.md#agents-over-mcp-and-other-routes-to-done).
+
+## Works on your repo
+
+Any repo with Playwright tests in GitHub Actions can use Foreman: copy two paths and write one test per criterion ([how](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md)). [kd444/foreman-kit-check](https://github.com/kd444/foreman-kit-check), an unrelated Vite app, was set up with only those steps.
+
+## Repositories
+
+| Repo | What it is |
+| --- | --- |
+| **kd444/agent-foreman** (this one) | The Forge app |
+| [kd444/foreman-demo-app](https://github.com/kd444/foreman-demo-app) | The demo storefront under test, the Foreman Verify workflow and kit, the benchmark and the saved CI evidence |
+| [kd444/foreman-demo-api](https://github.com/kd444/foreman-demo-api) | A discount API in its own repo, for the "Done isn't forever" demo |
+| [kd444/foreman-kit-check](https://github.com/kd444/foreman-kit-check) | The kit on an unrelated app |
 
 ## Security model
 - **Agents act as the person who connected them.** Every MCP and Rovo action first checks, through Jira, that the caller can see the work item, and can edit it for anything that writes. If Jira can't be asked, the action does nothing.
-- **Agents can ask, not approve.** No agent tool approves a test, changes a proof rule or moves an item to Done past the gate. A person does those in the Done Contract panel.
-- **GitHub tokens.** A Jira admin can store the site's own fine-grained token as a Forge secret; it never reaches the browser. The app's own token is used only for its demo repos.
+- **Agents can ask, not approve.** No agent tool approves a test, changes a proof rule or moves an item past the gate.
+- **GitHub tokens.** A Jira admin can store the site's own fine-grained token as a Forge secret; it never reaches the browser. The app's own token is used only for the demo repos.
+- **Outside calls:** `api.github.com` and GitHub's artifact storage, nothing else.
 
 ## Architecture
 
@@ -63,89 +140,55 @@ sequenceDiagram
   J->>J: Done gate allows Done only when every criterion is PROVEN
 ```
 
-## Where the evidence is
-
-Each verdict links a real GitHub Actions run, and each run keeps the Playwright screenshot, video and trace as an artifact. The [foreman-demo-app README](https://github.com/kd444/foreman-demo-app#where-the-evidence-is) walks the path with screenshots: the Jira panel, then the CI run, then the artifact, then `npx playwright show-report`.
-
-| HOLLOW | REJECTED | PROVEN |
-| --- | --- | --- |
-| ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
-
-**Proof Reel** plays inside the ticket: Foreman Verify stacks Playwright's two recordings of the approved test (real page | quoted text erased) into a small looping WebP (`foreman/proof-reel.mjs` in the demo app). **Show still frames** shows the stills. Both come from the run's CI artifact (`src/verify/snap.js`) and are saved, so they outlive GitHub's 30-day retention. The demo runs' reels are rebuilt by the same script from their saved artifacts (`scripts/build-snaps.mjs`).
-
-| HOLLOW | PROVEN |
-| --- | --- |
-| ![Proof frames, HOLLOW](docs/images/proof-snap-hollow.png) | ![Proof frames, PROVEN](docs/images/proof-snap-proven.png) |
-
-![Playwright report from CI, with the failing assertion and the screenshot at $100.00](docs/images/ci-report-failure.png)
-
-## Layout
-
-| Path | What it is |
-| --- | --- |
-| `manifest.yml` | Forge modules: issue panel, issue sidebar context, admin page, workflow validator, Rovo agent, actions, `rovo:mcp` |
-| `src/contract.js` | Done Contract storage (Forge KVS), evidence, test approval, criterion versions / staleness |
-| `src/readiness.js` | Pure readiness logic: verdicts, gate message |
-| `src/gate.js`, `src/gateLogic.js` | The Done gate (`jira:workflowValidator`), fail-closed on read errors |
-| `src/verify/` | Evidence verification, including Foreman Verify run parsing and Hollow Proof counter-takes |
-| `src/verify/snap.js`, `src/snaps/` | Proof frames and Proof Reel: frames from the run's CI artifact, cropped and saved; bundled copies for the demo runs |
-| `src/actions.js` | Rovo / MCP actions: get-contract, check-done-ready, submit-evidence, request-rerun, rerun-status, challenge-criterion, edit-criterion (text only), move-to-done. Each checks the caller's Jira permissions first (`src/access.js`). |
-| `src/contextStatus.js` | Live lozenge for the issue sidebar item (e.g. `BLOCKED · C1 HOLLOW`, `READY 1/1`) |
-| `src/samples.js` | Admin sample data; `loadDemo` attaches the gate and creates the SAVE20 and password-reset demo items |
-| `src/workflows.js` | Attach / detach / inspect the Done gate on a project's workflows |
-| `src/frontend/index.jsx` | UI Kit Done Contract panel |
-| `src/frontend/context.jsx` | Compact Done Contract summary in the issue sidebar |
-| `src/frontend/admin.jsx` | Admin page (settings, Sample data → Load demo, Search) |
-| `src/drift.js`, `src/driftSweep.js` | Done isn't forever: compare proven criteria with later commits of repos they depend on (hourly) |
-| `src/verify/snap.js` | Proof frames and Proof Reel from the run's CI artifact |
-| `test/` | Unit tests (`node --test`) |
-
-## Forge modules and permissions
+## Forge modules
 
 | Module | Used for |
 | --- | --- |
 | `jira:issuePanel` | Done Contract panel: criteria, verdicts, Proof Reel, Approve test, Re-run, Try to fool Foreman |
 | `jira:issueContext` | Live status in the issue sidebar (`BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `jira:workflowValidator` | The Done gate (fail-closed) |
+| `jira:projectPage` | Project tab: every Done Contract worst first, and Done items without a proof that could fail |
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
-| `jira:projectPage` | The Agent Foreman project tab: every Done Contract worst first, verdict tiles, Done-but-not-proven, guided tour, Proof Reel per item |
-| `jira:adminPage` | Guided tour (Load demo + guided stops), Protect projects, Search help, GitHub access (per-site token) |
-| `rovo:agent` + actions | Agent Foreman in Rovo (the MCP tools plus challenge, reword and move-to-Done; none can approve a test) |
-| `rovo:mcp` | `get-contract`, `check-done-ready` (with fix advice), `request-rerun`, `rerun-status`, `submit-evidence` over Atlassian MCP |
-| `rovo:skill` | `foreman-prove-it`: the ask, fix, re-run, never-approve loop for the Rovo agent |
-| `scheduledTrigger` | Hourly dependency check (Done isn't forever) |
+| `jira:adminPage` | Guided tour and Load demo, protected projects, search help, GitHub access |
+| `rovo:agent`, `rovo:skill`, `action` | The Rovo agent, its skill and actions |
+| `rovo:mcp` | The five agent tools over Atlassian MCP |
+| `scheduledTrigger` | Hourly check of repos that proven criteria depend on |
 
 Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `storage:app`.
 
-External calls: `api.github.com` and `*.blob.core.windows.net` (GitHub's artifact and log storage). These are the only ones.
+## Code layout
 
-## States
+| Path | What it is |
+| --- | --- |
+| `src/contract.js` | Done Contracts in Forge storage: criteria, evidence, test approval, versions |
+| `src/readiness.js`, `src/contractRows.js` | Verdicts and readiness (pure) |
+| `src/gate.js`, `src/gateLogic.js`, `src/workflows.js` | The Done gate and attaching it to a project's workflows |
+| `src/verify/` | Reads Foreman Verify runs from GitHub: jobs, logs, blobs, attacks, recordings (`snap.js`), dispatch for Re-run |
+| `src/actions.js`, `src/access.js`, `src/advice.js` | Agent actions, their permission check, and the fix advice |
+| `src/githubToken.js` | Which GitHub token a call uses |
+| `src/drift.js`, `src/driftSweep.js` | Done isn't forever: re-check when a dependency repo changes |
+| `src/trials.js` | Try to fool Foreman |
+| `src/passport.js`, `src/samples.js` | Guided tour and Load demo |
+| `src/policy.js`, `src/settings*.js` | Admin settings and contract templates |
+| `src/frontend/` | UI Kit: panel, sidebar item, project tab, admin page |
+| `src/generated/demoSnaps.js` | Recordings of the demo runs, built by `scripts/build-snaps.mjs` from the saved CI artifacts |
+| `test/` | Unit tests (`node --test`) |
 
-- **PROVEN**: the approved test passed, and the sabotage counter-take made it fail on an assertion
-- **HOLLOW**: the test passed, and still passed with the criterion's quoted text erased from the page. Done is blocked.
-- **REJECTED** — the approved test failed; the reason is stored
-- **STALE**: the proof no longer covers the current promise. Either the criterion changed, a different test was approved, or a repo the criterion depends on changed since the proof ran
-- **NO PROOF** — nothing attached yet
-- **UNVERIFIED** — proof attached but could not be checked
-- **CHALLENGED** — a human reviewer challenged the proof in Jira
-
-## Secrets
-
-Secrets live in `.env` (gitignored). Copy `.env.example` and fill it in. Never commit `.env`.
-
-## Run and deploy
-
-Unit tests (104 tests, all passing):
-
-```bash
-npm test
-```
-
-Forge CLI. Two environments: `development` for testing, `production` for the shared install judges use.
+## Develop
 
 ```bash
-source ~/.nvm/nvm.sh && nvm use 24
+npm ci
+npm test         # unit tests
+npm run lint
 forge deploy -e development
 forge install --site <site>.atlassian.net --product jira -e development
-forge deploy -e production
 ```
+
+## Limitations
+- Criteria must name the promise: quoted on-screen text, or an API promise in backticks. Otherwise Foreman says "couldn't verify", never PROVEN.
+- GitHub Actions and Playwright only, for now.
+- Foreman proves a test would notice the promise being broken. It doesn't prove the test catches every other bug.
+- A Jira admin can still remove the validator from a workflow.
+
+## License
+MIT

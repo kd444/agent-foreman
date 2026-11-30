@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { verifyEvidence } from '../src/verify/index.js';
 import { parseDevArtifacts } from '../src/verify/graph.js';
 
-const g8 = JSON.parse(readFileSync(new URL('./fixtures/g8-twg-FMN-8.json', import.meta.url)));
+const g8 = JSON.parse(readFileSync(new URL('./fixtures/teamwork-graph-dev-info.json', import.meta.url)));
 const fmn8 = g8.twg.find((x) => x.label === 'twg jiraWorkItemDevelopmentArtifacts');
 const graphOf = (status, body) => async () => parseDevArtifacts(status, body);
 const run = (rule, graph) => verifyEvidence(rule, {}, { graph }, { criterion: { text: 'x', version: 1, proofRule: rule } });

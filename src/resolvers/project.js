@@ -11,7 +11,7 @@ import { getSnap } from '../verify/snap.js';
 import { criterionHash } from '../verify/hash.js';
 import { githubToken } from '../githubToken.js';
 import { loadPassport, passportModel } from '../passport.js';
-import bundledSnaps from '../snaps/bundled.js';
+import bundledSnaps from '../generated/demoSnaps.js';
 
 const resolver = new Resolver();
 const projectOf = (context) => context?.extension?.project?.key || null;
