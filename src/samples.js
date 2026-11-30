@@ -64,7 +64,7 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 };
 
 // ---- "Load the Foreman demo": one click for judges -------------------------------------------
-// Builds three real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
+// Builds four real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
 // checks every run through the GitHub API exactly as it would for a team's own proof.
 //  1. Password reset: the approved test FAILED on the broken build -> REJECTED.
 //  2. SAVE20 (the hero): the coding agent's own test only checked the API. It passed, and still
@@ -109,6 +109,17 @@ export const DEMO_CASES = [
     test: { path: 'tests/foreman/C5.spec.ts', ref: 'main' },
     evidence: run('46302394893'),
     moveToDone: true,
+  },
+  {
+    // Not just pages: the criterion promises an API value in backticks. The coding agent's test only
+    // checked that the refund API answered 200; Foreman changed refundedCents 2000 -> 4001 in the
+    // answer and the test still passed -> HOLLOW. The reviewer's test (main) fails on that change.
+    summary: '[Foreman demo] Refund API returns the full amount',
+    criteria: [
+      { text: 'Refunding order A100 gives the customer back $20.00: `POST /api/refund $.refundedCents == 2000`', proofRule: 'build-green' },
+    ],
+    test: { path: 'tests/foreman/C7.spec.ts', ref: '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4' },
+    evidence: run('46304364013'),
   },
 ];
 // Kept for older callers/tests.

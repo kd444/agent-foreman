@@ -1,6 +1,6 @@
 # Agent Foreman
 
-AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: a list of acceptance criteria, each bound to a human-approved Playwright test pinned by git blob SHA. The GitHub Actions workflow **Foreman Verify** runs one job per criterion, and a Jira workflow validator blocks Done until every criterion is proven (fail-closed). **Hollow Proof** checks that a passing test can actually fail: Foreman Verify reruns it (a) with the criterion's quoted on-screen text removed from the page by a sabotage proxy and (b) on the code from before the test was added. If a counter-take still passes, the proof is HOLLOW and Done stays blocked. PROVEN requires the test to pass and the sabotage counter-take to make it fail on an assertion. The base-build run is supporting evidence only. No LLM decides a verdict.
+AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: a list of acceptance criteria, each bound to a human-approved Playwright test pinned by git blob SHA. The GitHub Actions workflow **Foreman Verify** runs one job per criterion, and a Jira workflow validator blocks Done until every criterion is proven (fail-closed). **Hollow Proof** checks that a passing test can actually fail: Foreman Verify reruns it (a) with the criterion's quoted on-screen text removed from the page by a sabotage proxy and (b) on the code from before the test was added. If a counter-take still passes, the proof is HOLLOW and Done stays blocked. PROVEN requires the test to pass, and every counter-take that applies to make it fail on an assertion: the page with the quoted text erased, and (for an API promise written in backticks) the API answer with the promised value changed. The base-build run is supporting evidence only. Proven criteria that depend on other repos turn STALE when those repos change. No LLM decides a verdict.
 
 ![Foreman reruns the agent's test on a page where "$80.00" can never appear. It still passes, so the proof is HOLLOW.](docs/images/hollow.gif)
 
@@ -105,7 +105,7 @@ Secrets live in `.env` (gitignored). Copy `.env.example` and fill it in. Never c
 
 ## Run and deploy
 
-Unit tests (111 tests: 110 pass, 1 skipped):
+Unit tests (104 tests, all passing):
 
 ```bash
 npm test

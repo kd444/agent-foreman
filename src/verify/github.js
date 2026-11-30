@@ -16,6 +16,7 @@ export const INTEGRITY_STEP_NAME = 'Integrity check';
 // A counter-take that FAILS printed FOREMAN-HOLLOW (the test still passed) or FOREMAN-COUNTER-TAKE-ERROR.
 export const COUNTER_TAKES = [
   { step: 'Counter-take: sabotaged page', mode: 'sabotage', label: "with the criterion's promised text removed from the page" },
+  { step: 'Counter-take: mutated response', mode: 'api', label: "with the API's promised value changed" },
   { step: 'Counter-take: base build', mode: 'base', label: 'on the code from before the test was written' },
 ];
 
@@ -23,12 +24,15 @@ export const COUNTER_TAKES = [
 export const extractCounterTakes = (log) => {
   const out = [];
   for (const raw of String(log || '').split('\n')) {
-    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR|FOREMAN-COUNTER-TAKE-CAUGHT|FOREMAN-BASE-INCONCLUSIVE): (C\d+|criterion) (sabotage|base): (.*)$/);
+    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR|FOREMAN-COUNTER-TAKE-CAUGHT|FOREMAN-BASE-INCONCLUSIVE): (C\d+|criterion) (sabotage|api|base): (.*)$/);
     const KIND = { 'FOREMAN-HOLLOW': 'hollow', 'FOREMAN-COUNTER-TAKE-ERROR': 'error', 'FOREMAN-COUNTER-TAKE-CAUGHT': 'caught', 'FOREMAN-BASE-INCONCLUSIVE': 'inconclusive' };
     if (m) out.push({ kind: KIND[m[1]], mode: m[3], message: m[4].trim().slice(0, 200) });
     // Commits of other repos the test ran against (foreman/start-deps.mjs).
     const d = raw.match(/FOREMAN-DEPENDS: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40})\s*$/);
     if (d) out.push({ kind: 'depends', repo: d[1], sha: d[2] });
+    // What the mutated-response counter-take changed (foreman/counter-take.mjs api).
+    const a = raw.match(/FOREMAN-API-MUTATION: (C\d+|criterion) (GET|POST|PUT|PATCH|DELETE) (\S+) (\$\S+) (.+) -> (.+?)\s*$/);
+    if (a) out.push({ kind: 'api-mutation', method: a[2], path: a[3], jsonPath: a[4], from: a[5].slice(0, 80), to: a[6].slice(0, 80) });
   }
   return out;
 };
@@ -212,9 +216,10 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     // The test passed. Only trust it if Foreman Verify also tried to make it fail, and it did.
     const takes = COUNTER_TAKES.map((t) => ({ ...t, conclusion: job.steps.find((s) => s.name === t.step)?.conclusion || null }));
     details.counterTakes = takes.map(({ mode, conclusion }) => ({ mode, conclusion }));
-    // The sabotage counter-take decides. The base-build check only adds supporting evidence: if
-    // the feature already existed before the test was written, an honest test passes there too.
-    const sabotage = takes.find((t) => t.mode === 'sabotage');
+    // The deciding counter-takes are the page sabotage and the mutated API response: each one that
+    // applies must make the test fail. The base-build check only adds supporting evidence: if the
+    // feature already existed before the test was written, an honest test passes there too.
+    const deciding = takes.filter((t) => t.mode !== 'base');
     const baseTake = takes.find((t) => t.mode === 'base');
     const integrity = job.steps.find((s) => s.name === INTEGRITY_STEP_NAME);
     if (integrity && integrity.conclusion !== 'success') {
@@ -236,23 +241,25 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     };
     const depends = (await readLog()).filter((l) => l.kind === 'depends').map(({ repo, sha }) => ({ repo, sha }));
     if (depends.length) details.depends = depends;
-    if (!sabotage.conclusion) {
+    const mutation = (await readLog()).find((l) => l.kind === 'api-mutation');
+    if (mutation) details.apiMutation = { method: mutation.method, path: mutation.path, jsonPath: mutation.jsonPath, from: mutation.from, to: mutation.to };
+    if (!deciding.some((t) => t.conclusion)) {
       return done('unverified', `${criterionId} passed, but this run never tried to make the test fail. Re-run with the current ${WORKFLOW_NAME} workflow`);
     }
-    if (sabotage.conclusion === 'skipped') {
-      return done('unverified', `${criterionId} passed, but no counter-take applied: quote the on-screen text in the criterion so Foreman can sabotage it`);
+    const applied = deciding.filter((t) => t.conclusion && t.conclusion !== 'skipped');
+    if (!applied.length) {
+      return done('unverified', `${criterionId} passed, but no counter-take applied: quote the on-screen text, or write the API promise in backticks, so Foreman can change it`);
     }
-    if (sabotage.conclusion === 'failure') {
+    for (const t of applied.filter((x) => x.conclusion === 'failure')) {
       const log = await readLog();
-      if (log.some((l) => l.kind === 'hollow' && l.mode === 'sabotage')) {
-        details.hollow = { mode: 'sabotage', step: sabotage.step };
-        return done('rejected', `HOLLOW: ${criterionId} test still passed ${sabotage.label} (${at})`);
+      if (log.some((l) => l.kind === 'hollow' && l.mode === t.mode)) {
+        details.hollow = { mode: t.mode, step: t.step };
+        return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
-      return done('unverified', `${criterionId} passed, but the counter-take "${sabotage.step}" could not run, so Foreman can't tell whether the test can fail`);
+      return done('unverified', `${criterionId} passed, but the counter-take "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
     }
-    if (sabotage.conclusion !== 'success') {
-      return done('unverified', `${criterionId} passed, but the sabotage counter-take ended "${sabotage.conclusion}"`);
-    }
+    const odd = applied.find((t) => t.conclusion !== 'success');
+    if (odd) return done('unverified', `${criterionId} passed, but the counter-take "${odd.step}" ended "${odd.conclusion}"`);
     if (job.conclusion === 'success' || baseTake.conclusion === 'failure') {
       // Old workflows failed the base step when the test also passed on the old code; that is
       // not evidence of a hollow test (the feature may predate it), so it never blocks here.
@@ -262,7 +269,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         const said = log.find((l) => l.mode === 'base');
         baseNote = !said || said.kind === 'caught' ? ' and on the code from before the test was written' : '';
       }
-      return done('verified', `${criterionId} passed in ${at}, and failed ${sabotage.label}${baseNote}`);
+      return done('verified', `${criterionId} passed in ${at}, and failed ${applied.map((t) => t.label).join(' and ')}${baseNote}`);
     }
     return done('unverified', `Test and counter-takes passed but job concluded ${job.conclusion}`);
   }

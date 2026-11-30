@@ -62,6 +62,7 @@ const job = (name, conclusion, testStep = conclusion, takes = { sabotage: 'succe
     ...(testStep === 'success' && takes
       ? [
         { name: 'Counter-take: sabotaged page', conclusion: takes.sabotage },
+        ...(takes.api ? [{ name: 'Counter-take: mutated response', conclusion: takes.api }] : []),
         { name: 'Find base build', conclusion: 'success' },
         { name: 'Counter-take: base build', conclusion: takes.base },
       ]
@@ -316,4 +317,37 @@ test('integrity check step failed -> unverified even if everything passed', asyn
   const { v } = await check('910009', r);
   assert.equal(v.status, 'unverified');
   assert.match(v.reason, /workspace changed/);
+});
+
+// ---- API promises: the mutated-response counter-take ----
+const API_LOG_HOLLOW = '2026-11-29T20:04:36.1720104Z FOREMAN-API-MUTATION: C7 POST /api/refund $.refundedCents 2000 -> 4001\n'
+  + "2026-11-29T20:04:36.1722923Z FOREMAN-HOLLOW: C7 api: the test still passed with the API's promised value changed\n";
+const API_LOG_CAUGHT = '2026-11-29T20:04:52.8332189Z FOREMAN-API-MUTATION: C7 POST /api/refund $.refundedCents 2000 -> 4001\n'
+  + '2026-11-29T20:04:52.8341061Z FOREMAN-COUNTER-TAKE-CAUGHT: C7 api: the test failed as it should with POST /api/refund $.refundedCents changed to 4001: Error: expect(received).toBe(expected)\n';
+
+test('API test that only checks status, with the promised value changed and still passing -> HOLLOW (api)', async () => {
+  const { v } = await check('920001', greenRun(920001, { sabotage: 'skipped', api: 'failure', base: 'skipped' }, { [LOG_URL]: { log: API_LOG_HOLLOW } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'rejected');
+  assert.match(v.reason, /^HOLLOW: C1 test still passed with the API's promised value changed/);
+  assert.deepEqual(v.details.hollow, { mode: 'api', step: 'Counter-take: mutated response' });
+  assert.deepEqual(v.details.apiMutation, { method: 'POST', path: '/api/refund', jsonPath: '$.refundedCents', from: '2000', to: '4001' });
+});
+
+test('API test that checks the value -> verified; the reason names the API change', async () => {
+  const { v } = await check('920002', greenRun(920002, { sabotage: 'skipped', api: 'success', base: 'success' }, { [LOG_URL]: { log: API_LOG_CAUGHT } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'verified');
+  assert.match(v.reason, /failed with the API's promised value changed/);
+  assert.equal(v.details.apiMutation.to, '4001');
+});
+
+test('page sabotage caught but API change survived -> HOLLOW: every counter-take that applies must catch it', async () => {
+  const { v } = await check('920003', greenRun(920003, { sabotage: 'success', api: 'failure', base: 'skipped' }, { [LOG_URL]: { log: API_LOG_HOLLOW } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'rejected');
+  assert.equal(v.details.hollow.mode, 'api');
+});
+
+test('both page and API counter-takes caught -> verified, reason names both', async () => {
+  const { v } = await check('920004', greenRun(920004, { sabotage: 'success', api: 'success', base: 'skipped' }, { [LOG_URL]: { log: API_LOG_CAUGHT } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'verified');
+  assert.match(v.reason, /removed from the page and with the API's promised value changed/);
 });

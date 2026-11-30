@@ -1,6 +1,6 @@
 # Agent Foreman — Judge guide
 
-**One line:** Agent Foreman blocks Jira Done until every acceptance criterion is proven by a human-approved browser test — and Hollow Proof checks that the test can actually fail.
+**One line:** Agent Foreman blocks Jira Done until every acceptance criterion is proven by a human-approved test, and checks that the test could have failed. It changes the promised value wherever it lives (the page, an API answer) and keeps checking after Done when a repo the criterion depends on changes.
 
 ## Before you start
 
@@ -25,6 +25,7 @@ Jira settings → Apps → **Agent Foreman** → **Sample data** → pick a proj
   - **[Foreman demo] Apply discount code SAVE20 at checkout**: starts **HOLLOW**.
   - **[Foreman demo] Password reset shows a confirmation**: starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646)).
   - **[Foreman demo] SAVE20 total, with the discount API in its own repo**: starts **PROVEN** and already **Done** (see "Done isn't forever" below).
+  - **[Foreman demo] Refund API returns the full amount**: starts **HOLLOW** (see "Not just pages" below).
 
 ## Try the hero story (5 steps, real CI)
 
@@ -73,6 +74,16 @@ Open **[Foreman demo] SAVE20 total, with the discount API in its own repo**. It 
 What it caught on the way, as recorded runs:
 - The API's "v2" commit (`462ed31`) renamed `totalCents`, and the checkout test failed on it ([run 46302639858](https://github.com/kd444/foreman-demo-app/actions/runs/46302639858)).
 - The fix (`6fc1c42`) keeps the old field.
+
+## Not just pages: an API promise (about 2 minutes)
+
+Open **[Foreman demo] Refund API returns the full amount**. The criterion promises an API value in backticks: `` `POST /api/refund $.refundedCents == 2000` ``.
+
+1. **HOLLOW.**
+   - The agent's test only checked that the refund API answered 200.
+   - Foreman changed `refundedCents` from 2000 to 4001 in the answer, and the test still passed.
+   - The panel's Proof Snap shows the real answer next to the changed one.
+2. **Approve test** (main), then **Add proof** `https://github.com/kd444/foreman-demo-app/actions/runs/46304386188`. This gives **PROVEN**: the reviewer's test failed once the amount changed.
 
 ## Other routes
 

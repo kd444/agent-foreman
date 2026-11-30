@@ -115,9 +115,10 @@ const DemoLoader = ({ options, site }) => {
     <Stack space="space.100">
       <Heading size="small">Load the Foreman demo</Heading>
       <Text>
-        Attaches the Done gate to the project and creates three work items bound to real Playwright tests and real CI runs:
+        Attaches the Done gate to the project and creates four work items bound to real Playwright tests and real CI runs:
         SAVE20, whose agent-written test is HOLLOW (it passes even with '$80.00' removed from the page); a password reset whose test failed;
-        and a SAVE20 item already Done whose discount API lives in another repo that has changed since (press Check for changes).
+        a SAVE20 item already Done whose discount API lives in another repo that has changed since (press Check for changes);
+        and a refund API whose agent-written test is HOLLOW (it passes even when Foreman changes the refunded amount).
       </Text>
       <Box>
         <Label labelFor="dproject">Project (company-managed works best)</Label>

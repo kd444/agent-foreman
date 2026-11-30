@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image, Code,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -125,13 +125,43 @@ const quotedPhrase = (text) => {
   const m = String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|\u201c([^\u201d]{3,80})\u201d/);
   return m ? (m[1] || m[2] || m[3]) : null;
 };
+// API version of Proof Snap: what the API really answered next to what Foreman changed it to.
+const ApiSnap = ({ row, m }) => {
+  const field = m.jsonPath.replace(/^\$\./, '');
+  const result = row.state === 'hollow' ? '\u2713 still passed \u2192 HOLLOW' : row.state === 'proven' ? '\u2717 failed \u2192 the test can fail' : null;
+  return (
+    <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.100">
+        <Text><Strong>Proof Snap</Strong>: the API answer Foreman changed, from the CI run</Text>
+        <Inline space="space.300" shouldWrap>
+          <Box xcss={{ width: '260px' }}>
+            <Stack space="space.050">
+              <Text>Real answer: {'\u2713'} test passed</Text>
+              <Code>{`${m.method} ${m.path}\n{ "${field}": ${m.from} }`}</Code>
+            </Stack>
+          </Box>
+          <Box xcss={{ width: '260px' }}>
+            <Stack space="space.050">
+              <Text>Changed by Foreman{result ? `: ${result}` : ''}</Text>
+              <Code>{`${m.method} ${m.path}\n{ "${field}": ${m.to} }`}</Code>
+            </Stack>
+          </Box>
+        </Inline>
+        <Text><Em>From the Foreman Verify log of the run ({row.evidence?.url?.split('/').pop()}).</Em></Text>
+      </Stack>
+    </Box>
+  );
+};
+
 const ProofSnap = ({ row }) => {
   const [snap, setSnap] = useState(null);
-  const show = row.proofRule === 'build-green' && SNAP_STATES.includes(row.state) && /\/actions\/runs\/\d+/.test(row.evidence?.url || '');
+  const apiMutation = row.evidence?.verification?.details?.apiMutation || null;
+  const show = row.proofRule === 'build-green' && SNAP_STATES.includes(row.state) && /\/actions\/runs\/\d+/.test(row.evidence?.url || '') && !apiMutation;
   useEffect(() => {
     setSnap(null);
     if (show) invoke('getProofSnap', { criterionId: row.id }).then(setSnap).catch(() => setSnap({ available: false, reason: 'Frames could not be loaded right now.' }));
   }, [show, row.id, row.evidence?.url, row.state]);
+  if (apiMutation && ['proven', 'hollow'].includes(row.state)) return <ApiSnap row={row} m={apiMutation} />;
   if (!show) return null;
   if (!snap) return <Text><Em>Proof Snap: loading the frames from CI…</Em></Text>;
   if (!snap.available) return <Text><Em>Proof Snap: {snap.reason}</Em></Text>;
@@ -191,7 +221,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
         <SectionMessage appearance="error" title="Hollow proof: this test can't fail">
           <Text>
             The approved test passed, then Foreman ran it again{' '}
-            {row.hollow?.mode === 'base' ? 'on the code from before the test was written' : "with the criterion's promised text removed from the page"}
+            {row.hollow?.mode === 'base' ? 'on the code from before the test was written' : row.hollow?.mode === 'api' ? "with the API's promised value changed" : "with the criterion's promised text removed from the page"}
             , and it still passed. It never checked what {row.id} promises. A human must approve a stronger test.
           </Text>
           {row.jobUrl && <Text><Link href={row.jobUrl} openNewTab>Open the counter-take in GitHub Actions</Link></Text>}
