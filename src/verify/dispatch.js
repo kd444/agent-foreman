@@ -13,7 +13,7 @@ const REF_RE = /^[\w./-]+$/;
  * @param {{ fetch?: typeof fetch, token?: string|null }} deps
  * @returns {Promise<{ ok: true, repo: string, ref: string, workflow: string, criterionId?: string, actionsUrl: string } | { error: string }>}
  */
-export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId }, deps = {}) => {
+export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onlyTest }, deps = {}) => {
   const cleanRepo = String(repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
   const cleanRef = String(ref || 'main').trim() || 'main';
   const id = criterionId ? String(criterionId).trim().toUpperCase() : null;
@@ -45,8 +45,11 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId }, d
     return first.status >= 500 ? post(body) : first;
   };
   let sentRunId = cleanRunId;
-  let res = await send(cleanRunId ? { ref: cleanRef, inputs: { foreman_run_id: cleanRunId } } : { ref: cleanRef });
-  if (res.status === 422 && cleanRunId) {
+  // onlyTest (for example "C5") narrows the run to one criterion test (workflow input `criterion`).
+  const only = onlyTest && /^C\d{1,3}$/i.test(String(onlyTest)) ? String(onlyTest).toUpperCase() : null;
+  const inputs = { ...(cleanRunId ? { foreman_run_id: cleanRunId } : {}), ...(only ? { criterion: only } : {}) };
+  let res = await send(Object.keys(inputs).length ? { ref: cleanRef, inputs } : { ref: cleanRef });
+  if (res.status === 422 && Object.keys(inputs).length) {
     sentRunId = null;
     res = await send({ ref: cleanRef });
   }

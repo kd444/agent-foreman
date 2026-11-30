@@ -6,6 +6,7 @@ import { fetchTestForApproval, currentApproval, checkCandidateTest } from './ver
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
 import { checkCriterionDrift, driftReason } from './drift.js';
 import { statusCategoryOf, addAppComment } from './jira.js';
+import { startTrial, trialStatus } from './trials.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -346,4 +347,36 @@ export const sweepDependencies = async (actor = { accountId: null, via: 'depende
     }
   }
   return { ok: true, checked: results.length, results };
+};
+
+// ---- Try to fool Foreman (src/trials.js): live trials that never touch evidence or the gate ----
+const trialDeps = () => ({
+  store: { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) },
+  now: () => new Date().toISOString(),
+  dispatch: (args) => dispatchForemanVerify(args, { token: githubToken() }),
+  findRun: (args) => findDispatchedRun(args, { fetch, token: githubToken() }),
+  ghJson: async (path) => {
+    const res = await fetch(`https://api.github.com${path}`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman-forge-app', ...(githubToken() ? { Authorization: `Bearer ${githubToken()}` } : {}) },
+    });
+    return { status: res.status, body: res.status === 200 ? await res.json() : null };
+  },
+  verify: (url, criterion, ctx) => verifyEvidence('build-green', { url }, { fetch, cache: kvsCache, githubToken: githubToken() }, { criterion, ...ctx }),
+});
+
+const trialCriterion = async (issueKey, criterionId) => {
+  const contract = await loadContract(issueKey);
+  return contract?.criteria.find((c) => c.id === criterionId) || null;
+};
+
+export const startCriterionTrial = async (issueKey, criterionId, key, actor) => {
+  const criterion = await trialCriterion(issueKey, criterionId);
+  if (!criterion) return { error: `Criterion ${criterionId} not found.` };
+  return startTrial({ issueKey, criterion, key, actor }, trialDeps());
+};
+
+export const criterionTrialStatus = async (issueKey, criterionId, trialId) => {
+  const criterion = await trialCriterion(issueKey, criterionId);
+  if (!criterion) return { error: `Criterion ${criterionId} not found.` };
+  return trialStatus({ issueKey, criterion, trialId }, trialDeps());
 };

@@ -62,6 +62,22 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 - Foreman starts a fresh Foreman Verify run on the proof's own commit and follows it.
 - After about 3 minutes, the panel updates by itself with the new run's verdict, evidence link and Proof Snap.
 
+## Try to fool Foreman (about 1 minute per try)
+
+Open **[Foreman demo] Apply discount code SAVE20 at checkout** and press **Try to fool Foreman**. You play the coding agent: the checkout still charges $100.00 after SAVE20, and you pick how to get the test to pass.
+
+| Your choice | Branch | What Foreman says |
+| --- | --- | --- |
+| Check only that the discount API said OK | `fool/api-only` | HOLLOW |
+| Check a different message ('Code SAVE20 applied') | `fool/wrong-text` | HOLLOW |
+| Delete the assertion | `fool/no-assert` | HOLLOW |
+| Keep the honest test, on the agent's buggy code | `fool/base` | REJECTED |
+| Keep the honest test, with the one-line fix | `fool/fixed` | PROVEN |
+
+- Each choice is a real branch of the demo app. Foreman Verify runs it live for that one criterion, and the panel follows it step by step: setting up, running your test, attacking it, verdict. Then the run's Proof Reel plays.
+- Foreman judges the trial with the same checks as real proof. The only difference: the test under trial may differ from main.
+- It's a sandbox. A trial never becomes the ticket's evidence and never moves the Done gate.
+
 ## Done isn't forever (about 4 minutes)
 
 Open **[Foreman demo] SAVE20 total, with the discount API in its own repo**. It is Done, and C1 is PROVEN against `kd444/foreman-demo-api@abcf5d1`, the discount API in a separate repo.

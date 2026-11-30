@@ -366,3 +366,17 @@ test('another workflow that borrows the Foreman Verify name is still rejected', 
   assert.equal(v.status, 'rejected');
   assert.match(v.reason, /not the Foreman Verify workflow/);
 });
+
+// The tampered commit's compare touches tests/foreman/C3.spec.ts (fixture). As a trial of that
+// file, tamper check 1 lets it through to the next checks; as normal proof it is rejected.
+test('trial mode: the test under trial may differ from main; as normal proof the same commit is rejected', async () => {
+  const routes = { ...realBase, ...greenRun(940002, { sabotage: 'success', base: 'skipped' }) };
+  routes[`${REPO}/actions/runs/940002`] = simRun(940002, TAMPERED);
+  const url = runUrl(940002);
+  const asProof = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion() });
+  assert.match(asProof.reason, /protected Foreman files/);
+  const asTrial = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion(), trialTestPath: 'tests/foreman/C3.spec.ts' });
+  assert.doesNotMatch(asTrial.reason, /protected Foreman files/);
+  const otherTrial = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion(), trialTestPath: 'tests/foreman/C9.spec.ts' });
+  assert.match(otherTrial.reason, /protected Foreman files/);
+});

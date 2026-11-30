@@ -198,7 +198,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (cmpRes.status !== 200) return { ...ghTrouble(cmpRes.status, 'commit comparison'), details };
   const cmp = cmpRes.body;
   if (cmp.files.length >= 300) return done('unverified', 'Diff too large to inspect through the public API');
-  const touched = cmp.files.filter((f) => PROTECTED_PATHS.some((re) => re.test(f)));
+  // A "Try to fool Foreman" trial runs a test that is meant to differ: only that one file may.
+  const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && PROTECTED_PATHS.some((re) => re.test(f)));
   if (touched.length) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${touched.slice(0, 3).join(', ')}`);
 
   // Tamper check 2: the test file at the run's commit is the approved one for this criterion version.

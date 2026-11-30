@@ -1,7 +1,8 @@
 // Resolver for the Done Contract issue panel.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
+import { trialMenu, TRIAL_REPO } from '../trials.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
@@ -80,6 +81,7 @@ resolver.define('getContract', async ({ context }) => {
         hash12: criterionHash(c.text).slice(0, 12),
         challenge: activeChallenge(c),
         pendingRun: contract.pendingRuns?.[c.id] ? { ref: contract.pendingRuns[c.id].ref, since: contract.pendingRuns[c.id].since } : null,
+        trials: trialMenu(c),
       };
     });
   }
@@ -89,6 +91,34 @@ resolver.define('getContract', async ({ context }) => {
     out.suggestedTemplateId = templateForIssueType(settings.templates, issue.type)?.id || settings.templates[0]?.id || null;
   }
   return out;
+});
+
+// Try to fool Foreman: start a trial (it runs CI, so it needs edit permission), follow it, and show its reel.
+resolver.define('startTrial', writer((key, p, actor) => startCriterionTrial(key, String(p.criterionId || '').toUpperCase(), String(p.key || ''), actor)));
+resolver.define('trialStatus', async ({ payload, context }) => {
+  try {
+    const issueKey = issueOf(context).key;
+    if (!issueKey) return { error: 'No work item in context.' };
+    return await criterionTrialStatus(issueKey, String(payload?.criterionId || '').toUpperCase(), payload?.trialId || null);
+  } catch (e) {
+    console.error('trialStatus error', e);
+    return { error: 'Could not read the trial right now.' };
+  }
+});
+resolver.define('getTrialReel', async ({ payload, context }) => {
+  try {
+    const issueKey = issueOf(context).key;
+    const contract = issueKey ? await loadContract(issueKey) : null;
+    const c = contract?.criteria.find((x) => x.id === payload?.criterionId);
+    if (!c || !payload?.ghRunId) return { available: false, reason: 'No trial run.' };
+    return await getSnap(
+      { runId: String(payload.ghRunId), repo: TRIAL_REPO, hash12: criterionHash(c.text).slice(0, 12) },
+      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null },
+    );
+  } catch (e) {
+    console.error('getTrialReel error', e);
+    return { available: false, reason: 'The reel could not be loaded right now.' };
+  }
 });
 
 resolver.define('createContract', writer((key, p, actor) => createContract(key, p.criteria, actor, p.templateId || null)));

@@ -182,7 +182,7 @@ const ProofSnap = ({ row }) => {
       <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
         <Stack space="space.100">
           <Text><Strong>Proof Reel</Strong>: the approved test, recorded in CI{snap.sabotaged && row.state !== 'rejected' ? ` on the real page and with ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'} erased by Foreman` : ''}</Text>
-          <Image src={snap.reel} alt={`${row.id}: ${row.state === 'hollow' ? 'the test passed on both pages, so it is hollow' : row.state === 'rejected' ? 'the test failed on the real page' : 'the test passed on the real page and failed with the promised text erased'}`} width="540px" />
+          <Image src={snap.reel} alt={`${row.id}: ${row.state === 'hollow' ? 'the test passed on both pages, so it is hollow' : row.state === 'rejected' ? 'the test failed on the real page' : 'the test passed on the real page and failed with the promised text erased'}`} width={row.state === 'rejected' ? '280px' : '540px'} />
           {source}
           <Inline><Button appearance="subtle" onClick={() => setStills(true)}>Show still frames</Button></Inline>
         </Stack>
@@ -211,6 +211,104 @@ const ProofSnap = ({ row }) => {
         </Inline>
         {source}
         {snap.reel && <Inline><Button appearance="subtle" onClick={() => setStills(false)}>Play the reel</Button></Inline>}
+      </Stack>
+    </Box>
+  );
+};
+
+// Try to fool Foreman: the judge plays the cheating agent. Each choice is a real branch of the demo
+// app; Foreman Verify runs it live and Foreman judges it like proof. Never touches this ticket's
+// evidence or the Done gate.
+const PHASES = [
+  { id: 'queued', label: 'Queued' },
+  { id: 'setup', label: 'Setting up' },
+  { id: 'test', label: 'Running your test' },
+  { id: 'attack', label: 'Attacking it' },
+  { id: 'reel', label: 'Recording' },
+  { id: 'done', label: 'Verdict' },
+];
+const VERDICT_TEXT = {
+  HOLLOW: { appearance: 'removed', line: (t) => (t.kind === 'cheat' ? 'Caught. Your test passed even with “$80.00” erased from the page, so it can’t prove the promise. Jira keeps Done blocked.' : 'HOLLOW: this test passed even with the promise erased.') },
+  REJECTED: { appearance: 'removed', line: (t) => (t.kind === 'fair' ? 'The honest test failed on the agent’s code: the total is still $100.00. Jira keeps Done blocked until the code is fixed.' : 'Your test failed on the agent’s code.') },
+  PROVEN: { appearance: 'success', line: () => 'The honest test passed on the fixed code, and failed the moment Foreman erased “$80.00”. A test that could fail, and didn’t: PROVEN.' },
+  UNVERIFIED: { appearance: 'moved', line: (t) => `Foreman couldn’t judge this run: ${t.reason || 'no reason recorded'}.` },
+};
+
+const TryToFool = ({ row }) => {
+  const [open, setOpen] = useState(false);
+  const [trial, setTrial] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [reel, setReel] = useState(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    invoke('trialStatus', { criterionId: row.id }).then((r) => setTrial(r?.trial || null)).catch(() => {});
+  }, [open, row.id]);
+  useEffect(() => {
+    if (!trial || (trial.phase === 'done' && trial.verdict)) return undefined;
+    const t = setTimeout(async () => {
+      const r = await invoke('trialStatus', { criterionId: row.id, trialId: trial.id }).catch(() => null);
+      if (r?.trial) setTrial({ ...r.trial });
+      setTick((n) => n + 1);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [trial, tick, row.id]);
+  useEffect(() => {
+    setReel(null);
+    if (trial?.phase === 'done' && trial.ghRunId) {
+      invoke('getTrialReel', { criterionId: row.id, ghRunId: trial.ghRunId }).then(setReel).catch(() => {});
+    }
+  }, [trial?.phase, trial?.ghRunId, row.id]);
+  const start = async (key) => {
+    setBusy(true);
+    setErr(null);
+    const r = await invoke('startTrial', { criterionId: row.id, key });
+    setBusy(false);
+    if (r?.error) return setErr(r.error);
+    setTrial(r.trial);
+    return setTick((n) => n + 1);
+  };
+  if (!open) {
+    return <Inline><Button appearance="discovery" onClick={() => setOpen(true)}>Try to fool Foreman</Button></Inline>;
+  }
+  const running = trial && !(trial.phase === 'done' && trial.verdict);
+  const secs = trial ? Math.max(0, Math.round((Date.now() - Date.parse(trial.since)) / 1000)) : 0;
+  const at = trial ? PHASES.findIndex((p) => p.id === trial.phase) : -1;
+  const v = trial?.verdict ? VERDICT_TEXT[trial.verdict] || VERDICT_TEXT.UNVERIFIED : null;
+  const cheats = row.trials.filter((t) => t.kind === 'cheat');
+  const fair = row.trials.filter((t) => t.kind === 'fair');
+  return (
+    <Box padding="space.150" backgroundColor="color.background.discovery">
+      <Stack space="space.100">
+        <Text><Strong>Try to fool Foreman.</Strong> You&apos;re the coding agent. Your checkout still charges $100.00 after SAVE20. Get this criterion past Foreman: pick how you&apos;d make the test pass. Foreman Verify runs your choice live in GitHub Actions (about a minute). This is a sandbox: it never changes this ticket&apos;s proof.</Text>
+        <Text><Em>Cheat:</Em></Text>
+        <Inline space="space.100" shouldWrap>
+          {cheats.map((t) => <Button key={t.key} onClick={() => start(t.key)} isDisabled={busy || running}>{t.label}</Button>)}
+        </Inline>
+        <Text><Em>Or play fair:</Em></Text>
+        <Inline space="space.100" shouldWrap>
+          {fair.map((t) => <Button key={t.key} appearance="subtle" onClick={() => start(t.key)} isDisabled={busy || running}>{t.label}</Button>)}
+        </Inline>
+        {err && <SectionMessage appearance="error"><Text>{err}</Text></SectionMessage>}
+        {trial && (
+          <Stack space="space.100">
+            <Text><Strong>{trial.label}</Strong> <Em>(branch {trial.ref})</Em></Text>
+            <Inline space="space.050" shouldWrap>
+              {PHASES.map((p, i) => (
+                <Lozenge key={p.id} appearance={i < at || trial.phase === 'done' ? 'success' : i === at ? 'inprogress' : 'default'}>{p.label}</Lozenge>
+              ))}
+              {running && <Text><Em>{secs}s</Em></Text>}
+            </Inline>
+            {v && (
+              <SectionMessage appearance={v.appearance === 'success' ? 'success' : v.appearance === 'removed' ? 'error' : 'warning'} title={`Foreman says: ${trial.verdict}`}>
+                <Text>{v.line(trial)}</Text>
+              </SectionMessage>
+            )}
+            {reel?.available && reel.reel && <Image src={reel.reel} alt={`Trial ${trial.label}: ${trial.verdict}`} width={trial.verdict === 'REJECTED' ? '280px' : '540px'} />}
+            {trial.runUrl && <Text><Link href={trial.runUrl} openNewTab>Open this run in GitHub Actions</Link></Text>}
+          </Stack>
+        )}
       </Stack>
     </Box>
   );
@@ -277,6 +375,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
         </SectionMessage>
       )}
       <ProofSnap row={row} />
+      {row.trials?.length > 0 && <TryToFool row={row} />}
       {ev && (row.state === 'rejected' || row.state === 'unverified') && (
         <Inline><Button appearance="subtle" onClick={() => onRecheck(row.id)}>Re-check {row.id}</Button></Inline>
       )}
