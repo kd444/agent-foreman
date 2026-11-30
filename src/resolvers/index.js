@@ -2,17 +2,14 @@
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
-import { trialMenu, TRIAL_REPO } from '../trials.js';
+import { TRIAL_REPO } from '../trials.js';
 import { recordEvent } from '../passport.js';
 import { rowsFor } from '../contractRows.js';
 import { githubToken } from '../githubToken.js';
 import { makeIssueGraph } from '../graph.js';
-import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
 import { loadSettings } from '../settings.js';
 import { templateForIssueType } from '../settingsModel.js';
-import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from '../readiness.js';
-import { converse, confirmProposal, cancelProposal, listPendingProposals, makeForgeDeps } from '../converse/index.js';
 import { kvs } from '@forge/kvs';
 import { fetch as forgeFetch } from '@forge/api';
 import { getSnap } from '../verify/snap.js';
@@ -130,52 +127,5 @@ resolver.define('rerunStatus', writer((key, p, actor) =>
 resolver.define('checkDependencies', writer((key, p, actor) => checkDependencies(key, actor)));
 resolver.define('challengeCriterion', writer((key, p, actor) =>
   challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor)));
-
-// ---- "Ask Foreman" chat (src/converse). Runs as the signed-in user: Jira enforces what they can see/create.
-
-// The session id is derived on the server from who is asking and where, never taken from the browser.
-const sessionIdFor = (context) => `jira:${context?.accountId || 'anon'}:${issueOf(context).key}`;
-const speakerOf = (context) => ({ accountId: context?.accountId || null, name: null, verified: Boolean(context?.accountId) });
-const convDeps = (context) => makeForgeDeps({ actor: { mode: 'user', accountId: context?.accountId || null }, siteUrl: context?.siteUrl || null });
-const validTimeZone = (tz) => {
-  try {
-    return tz && new Intl.DateTimeFormat('en-US', { timeZone: tz }) ? tz : null;
-  } catch {
-    return null;
-  }
-};
-const timeZoneOf = (payload, context) => validTimeZone(payload?.timeZone) || validTimeZone(context?.timezone) || 'America/Chicago';
-
-const chat = (fn) => async ({ payload, context }) => {
-  const issueKey = issueOf(context).key;
-  if (!issueKey) return { error: 'No work item in context.' };
-  if (!context?.accountId) return { error: 'Sign in to use Ask Foreman.' };
-  try {
-    return await fn(issueKey, payload || {}, context);
-  } catch (e) {
-    console.error('converse resolver error', e);
-    return { error: String(e?.message || e).slice(0, 200) };
-  }
-};
-
-resolver.define('converse', chat((issueKey, p, context) => converse({
-  text: String(p.text || '').slice(0, 1000),
-  channel: 'jira',
-  speaker: speakerOf(context),
-  issueKey,
-  sessionId: sessionIdFor(context),
-  now: new Date(),
-  timeZone: timeZoneOf(p, context),
-}, convDeps(context))));
-
-resolver.define('listProposals', chat(async (issueKey, p, context) => ({ proposals: await listPendingProposals(issueKey, convDeps(context), new Date()) })));
-
-resolver.define('confirmProposal', chat((issueKey, p, context) => confirmProposal({
-  proposalId: String(p.proposalId || ''), sessionId: sessionIdFor(context), speaker: speakerOf(context), now: new Date(), timeZone: timeZoneOf(p, context),
-}, convDeps(context))));
-
-resolver.define('cancelProposal', chat((issueKey, p, context) => cancelProposal({
-  proposalId: String(p.proposalId || ''), sessionId: sessionIdFor(context), speaker: speakerOf(context), now: new Date(),
-}, convDeps(context))));
 
 export const handler = resolver.getDefinitions();

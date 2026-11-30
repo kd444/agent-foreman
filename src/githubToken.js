@@ -2,7 +2,7 @@
 // A Jira admin can store the site's own token (Agent Foreman settings → GitHub access), kept as a
 // Forge KVS secret (encrypted, never returned to the browser). It is needed for private repos and
 // for Re-run (starting Foreman Verify needs Actions write on the repo). Without one, Foreman uses
-// the app's own token, which only reaches the demo repos; public repos can be read either way.
+// the app's own token, and only for the demo repos; public repos can be read either way.
 // The token is only ever sent to api.github.com.
 import { kvs, WhereConditions } from '@forge/kvs';
 
@@ -29,24 +29,41 @@ const canSee = async (token, repo, fetchFn) => {
   return r.status === 200;
 };
 
+// The app's own token is only ever used for the demo repos. Any other repo gets this site's token,
+// or none (public repos can be read without one), so one Jira site can never reach another's repos
+// through the app.
+export const DEMO_REPOS = ['kd444/foreman-demo-app', 'kd444/foreman-demo-api'];
+export const isDemoRepo = (repo) => DEMO_REPOS.includes(String(repo || '').trim().toLowerCase());
+
+/**
+ * Pure choice, given what is known: the site token if it can see the repo (or nothing better
+ * exists), else the app token for a demo repo, else null.
+ */
+export const pickToken = ({ site, app, repo, siteSees }) => {
+  const demoApp = isDemoRepo(repo) ? app || null : null;
+  if (!site) return demoApp;
+  if (!demoApp || siteSees !== false) return site;
+  return demoApp;
+};
+
 /**
  * The token for GitHub calls about `repo`: this site's own token when it can see that repo, else the
- * app's. Without a repo (or a site token), the site's token if set, else the app's.
+ * app's token for the demo repos only.
  */
 export const githubToken = async (repo = null, fetchFn = null) => {
   const site = await siteToken();
-  if (!site) return appToken();
-  if (!repo || !fetchFn || !appToken()) return site;
+  const app = appToken();
+  if (!site || !isDemoRepo(repo) || !app || !fetchFn) return pickToken({ site, app, repo });
   const cached = await kvs.get(seesKey(repo)).catch(() => null);
-  if (cached && Date.now() - cached.at < 60 * 60 * 1000) return cached.site ? site : appToken();
-  let ok = true;
+  if (cached && Date.now() - cached.at < 60 * 60 * 1000) return pickToken({ site, app, repo, siteSees: cached.site });
+  let ok;
   try {
     ok = await canSee(site, repo, fetchFn);
   } catch {
     return site; // GitHub unreachable: keep the admin's choice.
   }
   await kvs.set(seesKey(repo), { site: ok, at: Date.now() }).catch(() => {});
-  return ok ? site : appToken();
+  return pickToken({ site, app, repo, siteSees: ok });
 };
 
 // Forget which repos the old token could see.

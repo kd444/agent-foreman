@@ -287,7 +287,8 @@ export const addCriterion = async (issueKey, { text, proofRule }, actor) => {
 // (both run as the signed-in human), so "mcp" means "action call without a Rovo agent id".
 export const describeActor = (payload, context, via) => ({
   accountId: context?.principal?.accountId || context?.accountId || payload?.context?.accountId || null,
-  via: via || payload?.__via || (payload?.context?.agentId ? 'rovo' : 'mcp'),
+  // Where the call came from is decided here, never by the caller's payload.
+  via: via || (payload?.context?.agentId ? 'rovo' : 'mcp'),
   agentId: payload?.context?.agentId || null,
   moduleKey: context?.moduleKey || payload?.context?.moduleKey || null,
 });

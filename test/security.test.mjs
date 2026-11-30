@@ -1,0 +1,46 @@
+// What agents and other Jira sites must never be able to do.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { guard } from '../src/access.js';
+import { pickToken, isDemoRepo } from '../src/githubToken.js';
+import { editCriterionAction } from '../src/actions.js';
+
+const deps = (see, edit) => ({ canSee: async () => see, canEdit: async () => edit });
+
+test('guard: a bad key, an unseen item and a read-only user are refused', async () => {
+  assert.match((await guard('read', 'not a key', deps(true, true))).error, /PROJ-123/);
+  assert.match((await guard('read', 'FMN-1', deps(false, true))).error, /can't see FMN-1/);
+  assert.match((await guard('write', 'FMN-1', deps(true, false))).error, /permission to edit FMN-1/);
+  assert.equal(await guard('read', 'FMN-1', deps(true, false)), null);
+  assert.equal(await guard('write', 'FMN-1', deps(true, true)), null);
+});
+
+test('guard fails closed when Jira cannot be asked', async () => {
+  const boom = { canSee: async () => { throw new Error('down'); }, canEdit: async () => true };
+  assert.match((await guard('read', 'FMN-1', boom)).error, /did nothing/);
+});
+
+test('an agent cannot change a proof rule', async () => {
+  const r = await editCriterionAction({ issueKey: 'FMN-1', criterionId: 'C1', newText: 'x', proofRule: 'any' }, {});
+  assert.match(r.error, /cannot change a proof rule/);
+});
+
+test('the app token is only used for the demo repos', () => {
+  assert.equal(isDemoRepo('kd444/foreman-demo-app'), true);
+  assert.equal(isDemoRepo('KD444/Foreman-Demo-API'), true);
+  assert.equal(pickToken({ site: null, app: 'APP', repo: 'someone/private' }), null);
+  assert.equal(pickToken({ site: null, app: 'APP', repo: null }), null);
+  assert.equal(pickToken({ site: null, app: 'APP', repo: 'kd444/foreman-demo-app' }), 'APP');
+  assert.equal(pickToken({ site: 'SITE', app: 'APP', repo: 'someone/private', siteSees: false }), 'SITE');
+  assert.equal(pickToken({ site: 'SITE', app: 'APP', repo: 'kd444/foreman-demo-app', siteSees: false }), 'APP');
+  assert.equal(pickToken({ site: 'SITE', app: 'APP', repo: 'kd444/foreman-demo-app', siteSees: true }), 'SITE');
+});
+
+test('the MCP tools can ask and submit, never approve or edit', () => {
+  const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
+  const list = m.slice(m.indexOf('rovo:mcp'), m.indexOf('\n  action:'));
+  const tools = [...list.matchAll(/^\s+- ([a-z-]+)\s*$/gm)].map((x) => x[1]);
+  assert.deepEqual(tools.sort(), ['check-done-ready', 'get-contract', 'request-rerun', 'rerun-status', 'submit-evidence']);
+  assert.ok(!/key: edit-criterion[\s\S]{0,600}proofRule:/.test(m), 'edit-criterion still takes a proof rule');
+});

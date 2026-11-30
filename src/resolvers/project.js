@@ -29,14 +29,24 @@ const projectContracts = async (projectKey) => {
   return out;
 };
 
+const toRow = (it) => ({ summary: it.fields?.summary || '', status: it.fields?.status?.name || '', done: it.fields?.status?.statusCategory?.key === 'done' });
+
+// Looks the keys up as the viewing user, 100 at a time. Jira rejects a whole `key in (...)` search
+// if one key was deleted or moved, so a failed batch is retried one item at a time.
 const searchIssues = async (keys) => {
   const found = {};
+  const one = async (key) => {
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary,status`, { headers: { Accept: 'application/json' } });
+    if (res.status === 200) found[key] = toRow(await res.json());
+  };
   for (let i = 0; i < keys.length; i += 100) {
-    const jql = `key in (${keys.slice(i, i + 100).join(',')})`;
+    const batch = keys.slice(i, i + 100);
+    const jql = `key in (${batch.join(',')})`;
     const res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&maxResults=100`, { headers: { Accept: 'application/json' } });
-    if (res.status !== 200) continue;
-    for (const it of (await res.json()).issues || []) {
-      found[it.key] = { summary: it.fields?.summary || '', status: it.fields?.status?.name || '', done: it.fields?.status?.statusCategory?.key === 'done' };
+    if (res.status === 200) {
+      for (const it of (await res.json()).issues || []) found[it.key] = toRow(it);
+    } else {
+      for (let j = 0; j < batch.length; j += 10) await Promise.all(batch.slice(j, j + 10).map((k) => one(k).catch(() => {})));
     }
   }
   return found;

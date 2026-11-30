@@ -189,12 +189,7 @@ modules:
           title: New text
           type: string
           required: true
-          description: The new criterion text
-        proofRule:
-          title: Proof rule
-          type: string
-          required: false
-          description: Optional new proof rule - any, pr-merged, build-green, doc-link or text
+          description: The new criterion text. Only a person can change its proof rule, in Jira.
     - key: challenge-criterion
       name: Challenge criterion
       function: challengeCriterionFn
@@ -259,11 +254,6 @@ modules:
           type: string
           required: true
           description: Jira work item key
-  webtrigger:
-    - key: foreman-ops
-      function: opsFn
-      response:
-        type: dynamic
   scheduledTrigger:
     - key: foreman-dependency-sweep
       function: driftSweepFn
@@ -291,8 +281,6 @@ modules:
       handler: index.requestRerun
     - key: rerunStatusFn
       handler: index.rerunStatusAction
-    - key: opsFn
-      handler: index.ops
     - key: adminResolver
       handler: index.adminHandler
     - key: projectResolver

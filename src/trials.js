@@ -83,6 +83,7 @@ export const trialStatus = async ({ issueKey, criterion, trialId }, deps) => {
   if (!trial) return { trial: null, history: list };
   if (trial.phase === 'done' && trial.verdict) return { trial, history: list };
   const cfg = trialConfig(criterion);
+  if (!cfg) return { trial, history: list };
   const save = async (patch) => {
     Object.assign(trial, patch);
     const fresh = (await deps.store.get(key)) || [];

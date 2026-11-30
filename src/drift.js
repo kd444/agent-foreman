@@ -5,7 +5,7 @@
 // someone re-runs it. Pure logic; GitHub access is injected.
 
 const globToRe = (glob) =>
-  new RegExp(`^${String(glob).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`);
+  new RegExp(`^${String(glob).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`); // eslint-disable-line no-control-regex
 
 /** Files in `files` matched by any of `globs` (default: every file). */
 export const matchingFiles = (files, globs) => {

@@ -2,9 +2,9 @@ import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion
 import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
 import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
-import { loadSettings } from './settings.js';
 import { transitionToDone } from './jira.js';
 import { recordEvent } from './passport.js';
+import { guard } from './access.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
@@ -15,6 +15,8 @@ export const getContract = async (payload, context) => {
   logCall('get-contract', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
+  const denied = await guard('read', issueKey);
+  if (denied) return denied;
   const contract = await loadContract(issueKey);
   if (!contract) return { issueKey, hasContract: false };
   return {
@@ -53,6 +55,8 @@ export const challengeCriterionAction = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId || !payload?.reason) return { error: 'issueKey, criterionId and reason are required' };
+  const denied = await guard('write', issueKey);
+  if (denied) return denied;
   return challengeCriterion(issueKey, criterionId, { reason: payload.reason }, describeActor(payload, context));
 };
 
@@ -61,6 +65,8 @@ export const submitEvidence = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
+  const denied = await guard('write', issueKey);
+  if (denied) return denied;
   const actor = describeActor(payload, context);
   if (payload?.agentName) actor.selfReportedAgent = String(payload.agentName).slice(0, 80);
   // Rovo / MCP actions run as the user, so the linked-* rules can read Teamwork Graph here.
@@ -72,6 +78,8 @@ export const checkDoneReady = async (payload, context) => {
   logCall('check-done-ready', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
+  const denied = await guard('read', issueKey);
+  if (denied) return denied;
   await recordEvent(issueKey, 'agent-asked', { note: context?.moduleKey || null });
   const contract = await loadContract(issueKey);
   const r = readiness(contract);
@@ -86,6 +94,8 @@ export const requestRerun = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
+  const denied = await guard('write', issueKey);
+  if (denied) return denied;
   const r = await rerunCriterion(issueKey, criterionId, describeActor(payload, context));
   if (r.error) return r;
   return { ok: true, issueKey, criterionId, ref: r.ref, actionsUrl: r.actionsUrl, next: 'Call rerun-status every 30 seconds or so; a run usually takes 2 to 3 minutes.' };
@@ -98,17 +108,19 @@ export const rerunStatusAction = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
-  // Waits up to ~18 s for the run to finish before answering, so agents don't have to poll tightly
-  // (Forge functions have a 25 s limit).
+  const denied = await guard('read', issueKey);
+  if (denied) return denied;
+  // Waits up to ~8 s for the run to finish before answering, so agents don't have to poll tightly,
+  // and stays well inside Forge's 25 s limit even when GitHub is slow.
   const actor = describeActor(payload, context);
   const started = Date.now();
   let s = await rerunStatus(issueKey, criterionId, actor);
-  while (['queued', 'running', 'waiting'].includes(s.phase) && Date.now() - started < 18000) {
-    await new Promise((r) => setTimeout(r, 6000));
+  while (['queued', 'running', 'waiting'].includes(s.phase) && Date.now() - started < 8000) {
+    await new Promise((r) => setTimeout(r, 4000));
     s = await rerunStatus(issueKey, criterionId, actor);
   }
   if (s.phase !== 'done') {
-    return { issueKey, criterionId, phase: s.phase, runUrl: s.runUrl || null, note: s.note || null, next: s.phase === 'none' ? 'No run is being followed; call request-rerun first.' : 'Still running. Call rerun-status again; each call waits up to ~20 seconds.' };
+    return { issueKey, criterionId, phase: s.phase, runUrl: s.runUrl || null, note: s.note || null, next: s.phase === 'none' ? 'No run is being followed; call request-rerun first.' : 'Still running. Call rerun-status again; each call waits up to ~10 seconds.' };
   }
   const contract = await loadContract(issueKey);
   const r = readiness(contract);
@@ -124,13 +136,20 @@ export const editCriterionAction = async (payload, context) => {
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId || !payload?.newText) return { error: 'issueKey, criterionId and newText are required' };
-  return editCriterion(issueKey, criterionId, { text: payload.newText, proofRule: payload.proofRule || undefined }, describeActor(payload, context));
+  // Agents may reword a criterion (which makes its proof stale and needs a person to re-approve the
+  // test), but never change its proof rule: a weaker rule would let an agent prove it with anything.
+  if (payload.proofRule) return { error: 'Agents cannot change a proof rule. A person does that in the Done Contract panel in Jira.' };
+  const denied = await guard('write', issueKey);
+  if (denied) return denied;
+  return editCriterion(issueKey, criterionId, { text: payload.newText }, describeActor(payload, context));
 };
 
 export const moveToDone = async (payload, context) => {
   logCall('move-to-done', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
+  const denied = await guard('write', issueKey);
+  if (denied) return denied;
   return transitionToDone(issueKey, 'user');
 };
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, ButtonGroup, Heading, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
-  Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, List, ListItem, Link, Code, Em,
+  Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, List, ListItem, Link, Code, Em,
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 

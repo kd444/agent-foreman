@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image, Code, ProgressBar, Heading,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, ProgressBar, Heading,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { STATE, quotedPhrase, ago, headline, nextStep } from './verdict.js';
@@ -467,22 +467,6 @@ const EditForm = ({ rows, onDone }) => {
   );
 };
 
-// The user's time zone, so "Monday" means their Monday. Falls back to the server default if unavailable.
-const userTimeZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch {
-    return null;
-  }
-};
-
-const describeProposal = (p) => {
-  const what = p.action === 'update-followup'
-    ? `Update ${p.targetKey}: ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`
-    : `Create a linked follow-up for ${p.ownerName} to fix ${p.criterionId} by ${p.dueLabel}`;
-  return `${what}.`;
-};
-
 const blockerGlance = (rows = []) => {
   const bad = rows.filter((r) => r.state && r.state !== 'proven');
   if (!bad.length) return null;
@@ -495,109 +479,6 @@ const blockerGlance = (rows = []) => {
   }).join(' · ');
 };
 
-// "Ask Foreman": typed chat over Foreman's conversation engine. Replies are rendered from the
-// stored Done Contract; nothing is written to Jira until a proposal is confirmed (once).
-const AskForeman = ({ onWrite, focusId = 'C1' }) => {
-  const [log, setLog] = useState([]);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [proposals, setProposals] = useState([]);
-  const timeZone = userTimeZone();
-  const loadProposals = () => invoke('listProposals').then((r) => setProposals(r.proposals || [])).catch(() => {});
-  useEffect(() => {
-    loadProposals();
-  }, []);
-  const append = (who, r) => setLog((l) => [...l, {
-    who,
-    text: r.error ? `Error: ${r.error}` : r.reply,
-    receipt: r.receipt || null,
-  }].slice(-12));
-  const after = async (r, { wrote = false } = {}) => {
-    append('Foreman', r);
-    await loadProposals();
-    if (wrote || r.receipt) onWrite();
-  };
-  const send = async () => {
-    const t = text.trim();
-    if (!t || busy) return;
-    setBusy(true);
-    setText('');
-    setLog((l) => [...l, { who: 'You', text: t }].slice(-12));
-    try {
-      const r = await invoke('converse', { text: t, timeZone });
-      // Proposal may appear — refresh list; contract reload only after a confirmed write.
-      await after(r, { wrote: Boolean(r.receipt) });
-    } catch (e) {
-      append('Foreman', { error: String(e?.message || e || 'Ask Foreman failed') });
-    }
-    setBusy(false);
-  };
-  const confirm = async (id) => {
-    setBusy(true);
-    try {
-      const r = await invoke('confirmProposal', { proposalId: id, timeZone });
-      await after(r, { wrote: true });
-    } catch (e) {
-      append('Foreman', { error: String(e?.message || e || 'Confirm failed') });
-    }
-    setBusy(false);
-  };
-  const cancel = async (id) => {
-    setBusy(true);
-    try {
-      const r = await invoke('cancelProposal', { proposalId: id });
-      await after(r, { wrote: false });
-    } catch (e) {
-      append('Foreman', { error: String(e?.message || e || 'Cancel failed') });
-    }
-    setBusy(false);
-  };
-  const onKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault?.();
-      send();
-    }
-  };
-  return (
-    <Stack space="space.100">
-      <Strong>Ask Foreman</Strong>
-      <Text><Em>Type, then press Send. Try "Is this ready?", "Why is {focusId} failing?", then "I'll fix {focusId} by Monday" → Confirm.</Em></Text>
-      {log.length === 0 && <Text><Em>Nothing is written to Jira until you press Confirm.</Em></Text>}
-      {log.map((m, i) => (
-        <Text key={i}>
-          <Strong>{m.who}:</Strong> {m.text}
-          {m.receipt ? ' ' : null}
-          {m.receipt ? <Link href={m.receipt.url} openNewTab>{m.receipt.key}</Link> : null}
-        </Text>
-      ))}
-      {proposals.map((p) => (
-        <SectionMessage key={p.id} appearance="information">
-          <Stack space="space.050">
-            <Text><Strong>Pending Jira write</Strong> (Confirm once — single-use)</Text>
-            <Text>{describeProposal(p)}</Text>
-            <ButtonGroup>
-              <Button appearance="primary" onClick={() => confirm(p.id)} isDisabled={busy}>
-                {busy ? 'Writing...' : p.action === 'update-followup' ? `Confirm update ${p.targetKey}` : 'Confirm create follow-up'}
-              </Button>
-              <Button onClick={() => cancel(p.id)} isDisabled={busy}>Cancel</Button>
-            </ButtonGroup>
-          </Stack>
-        </SectionMessage>
-      ))}
-      <Inline space="space.100" alignBlock="center">
-        <Box>
-          <Textfield
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder='Try "Is this ready?"'
-          />
-        </Box>
-        <Button appearance="primary" onClick={send} isDisabled={busy || !text.trim()}>{busy ? 'Thinking...' : 'Send'}</Button>
-      </Inline>
-    </Stack>
-  );
-};
 
 const App = () => {
   const [data, setData] = useState(null);
@@ -706,11 +587,9 @@ const App = () => {
         <Button appearance="subtle" onClick={load}>Refresh</Button>
         <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof by URL</Button>
         <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
-        <Button appearance="subtle" onClick={() => setPanel(panel === 'ask' ? null : 'ask')}>Ask Foreman</Button>
       </Inline>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
-      {panel === 'ask' && <AskForeman onWrite={load} focusId={(data.rows || []).find((x) => x.state !== 'proven')?.id || data.rows?.[0]?.id || 'C1'} />}
     </Stack>
   );
 };
