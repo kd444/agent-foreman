@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image, Code,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image, Code, ProgressBar, Heading,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -29,9 +29,9 @@ const STATE = {
 
 const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage> : null);
 
-// A human pins the generated test (repo + path + git blob sha) that build-green runs must use.
-const ApproveTest = ({ row, onDone }) => {
-  const [open, setOpen] = useState(false);
+// A human pins the test (repo + path + git blob sha) that build-green runs must use. The card's
+// button row opens this form; the approved file and hashes live under "Show details".
+const ApproveTest = ({ row, onDone, onClose }) => {
   const [repo, setRepo] = useState(row.approvedTest?.repo || '');
   const [path, setPath] = useState(row.approvedTest?.path || `tests/foreman/${row.id}.spec.ts`);
   const [ref, setRef] = useState('');
@@ -44,91 +44,59 @@ const ApproveTest = ({ row, onDone }) => {
     if (r.error) return setMsg({ ok: false, text: r.refused ? `Foreman refused this test. ${r.error}` : r.error });
     const w = r.watchdog;
     const note = !w ? '' : w.state === 'caught' ? ` Foreman Verify already attacked it: ${w.reason}` : ` Note: ${w.reason}`;
-    setMsg({ ok: true, text: `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref} (blob ${r.approvedTest.blobSha.slice(0, 7)}).${note}` });
-    setOpen(false);
+    setMsg({ ok: true, text: `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref}.${note}` });
     return onDone();
   };
   return (
-    <Stack space="space.050">
-      <Text>
-        <Em>
-          Test: {row.approvedTest
-            ? `approved ${row.approvedTest.repo}/${row.approvedTest.path} blob ${row.approvedTest.blobSha.slice(0, 7)}`
-            : 'not approved for this version'} (criterion hash {row.hash12})
-        </Em>
-      </Text>
-      {open && (
-        <Stack space="space.050">
-          {!row.approvedTest && (
-            <Text>
-              <Em>No test yet? In a repo with the Foreman kit, start one with </Em>
-              <Code>{`node foreman/new-test.mjs ${JSON.stringify(row.text)}`}</Code>
-              <Em> then write the body, push, and approve it here.</Em>
-            </Text>
-          )}
-          <Textfield value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
-          <Textfield value={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
-          <Textfield value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
-          <Inline><Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button></Inline>
-        </Stack>
-      )}
-      <Result msg={msg} />
-      {!open && <Inline><Button appearance="subtle" onClick={() => setOpen(true)}>Approve test</Button></Inline>}
-    </Stack>
+    <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.100">
+        <Text><Strong>Approve the test that judges {row.id}</Strong>. Foreman pins this exact file, and refuses it if Foreman Verify has already shown it can't fail.</Text>
+        {!row.approvedTest && (
+          <Text>
+            <Em>No test yet? In a repo with the Foreman kit, start one with </Em>
+            <Code>{`node foreman/new-test.mjs ${JSON.stringify(row.text)}`}</Code>
+          </Text>
+        )}
+        <Textfield value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
+        <Textfield value={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
+        <Textfield value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
+        <Inline space="space.100">
+          <Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button>
+          <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Close</Button>
+        </Inline>
+        <Result msg={msg} />
+      </Stack>
+    </Box>
   );
 };
 
-const ChallengeForm = ({ row, onDone }) => {
-  const [open, setOpen] = useState(false);
+const ChallengeForm = ({ row, onDone, onClose }) => {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  // A "challenged" receipt is only true until the criterion changes; drop it when it does.
-  useEffect(() => setMsg(null), [row.state, row.version]);
-  if (row.challenge) {
-    return (
-      <Text>
-        <Em>Reviewer challenge: {row.challenge.reason} (at {row.challenge.at}). New verified proof clears this.</Em>
-      </Text>
-    );
-  }
   const submit = async () => {
     setBusy(true);
     const r = await invoke('challengeCriterion', { criterionId: row.id, reason });
     setBusy(false);
     if (r.error) return setMsg({ ok: false, text: r.error });
-    setMsg({ ok: true, text: `${row.id} challenged — Done stays blocked until new verified proof.` });
-    setOpen(false);
     setReason('');
+    onClose();
     return onDone();
   };
   return (
-    <Stack space="space.050">
-      {open && (
-        <Stack space="space.050">
-          <Textfield
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Why this proof is not acceptable"
-          />
-          <Inline>
-            <Button appearance="danger" onClick={submit} isDisabled={busy || reason.trim().length < 5}>
-              {busy ? 'Challenging...' : `Challenge ${row.id}`}
-            </Button>
-            <Button appearance="subtle" onClick={() => setOpen(false)} isDisabled={busy}>Cancel</Button>
-          </Inline>
-        </Stack>
-      )}
-      <Result msg={msg} />
-      {!open && (
-        <Inline>
-          <Button appearance="subtle" onClick={() => setOpen(true)}>Challenge</Button>
+    <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.100">
+        <Text><Strong>Challenge this proof</Strong>. Done stays blocked until new verified proof arrives.</Text>
+        <Textfield value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this proof is not acceptable" />
+        <Inline space="space.100">
+          <Button appearance="danger" onClick={submit} isDisabled={busy || reason.trim().length < 5}>{busy ? 'Challenging...' : `Challenge ${row.id}`}</Button>
+          <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Close</Button>
         </Inline>
-      )}
-    </Stack>
+        <Result msg={msg} />
+      </Stack>
+    </Box>
   );
 };
-
 
 // Proof Snap: the frames behind a Foreman Verify verdict, from the run's own CI artifact.
 const SNAP_STATES = ['proven', 'hollow', 'rejected'];
@@ -321,80 +289,117 @@ const TryToFool = ({ row }) => {
   );
 };
 
+// "3 hours ago" instead of an ISO timestamp.
+const ago = (iso) => {
+  const t = Date.parse(iso || '');
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return `${Math.round(h / 24)} days ago`;
+};
+
+// One plain sentence: what this verdict means for this promise.
+const headline = (row) => {
+  const phrase = quotedPhrase(row.text);
+  const erased = phrase ? `\u201c${phrase}\u201d erased from the page` : "the promised text erased from the page";
+  switch (row.state) {
+    case 'hollow':
+      if (row.evidence?.verification?.details?.hollow?.skipped) return "This test can't fail: it is skipped (test.skip or test.fixme), so it passes whatever the app does.";
+      if (row.hollow?.mode === 'api') return "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
+      return `This test can't fail: it still passed with ${erased}.`;
+    case 'rejected':
+      return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
+    case 'proven':
+      return `Passed, and failed when Foreman broke the promise${phrase ? ` (${erased})` : ''}. A test that could fail, and didn't.`;
+    case 'stale':
+      return row.evidence?.drift ? `${row.evidence.drift.repo} changed since this was proven. Re-run to prove it on today's code.` : 'Proven for an earlier version of this promise or test. Prove it again.';
+    case 'missing':
+      if (row.proofRule === 'build-green') return row.approvedTest ? 'No proof yet. Re-run starts the approved test in GitHub Actions.' : 'No proof yet. First approve the test that judges this promise.';
+      return 'No proof yet.';
+    case 'challenged':
+      return `A reviewer challenged this proof: ${row.challenge?.reason || 'no reason given'}.`;
+    default:
+      return `Foreman couldn't check this proof: ${row.verificationReason || 'no reason recorded'}.`;
+  }
+};
+
+// What a person does next, by verdict.
+const nextStep = (row) => {
+  const bg = row.proofRule === 'build-green';
+  switch (row.state) {
+    case 'hollow': return bg ? 'a person approves a stronger test (Approve test) that checks what the promise says, then Re-run.' : 'add proof that actually checks the promise.';
+    case 'rejected': return bg ? 'fix the code, push, then Re-run. The test is doing its job.' : 'fix it and add new proof.';
+    case 'stale': return bg && row.approvedTest ? 'Re-run to prove it again.' : 'add fresh proof.';
+    case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
+    case 'challenged': return 'add new proof that answers the challenge.';
+    case 'unverified': return 'Re-check, or Re-run for a fresh run.';
+    default: return null;
+  }
+};
+
 const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload }) => {
   const ev = row.evidence;
   const st = STATE[row.state] || STATE.unverified;
+  const [form, setForm] = useState(null); // 'approve' | 'challenge' | null
+  const [details, setDetails] = useState(false);
+  const buildGreen = row.proofRule === 'build-green';
+  const rerunFirst = buildGreen && row.approvedTest && ['stale', 'rejected', 'missing', 'unverified'].includes(row.state);
   return (
-    <Stack space="space.050">
-      <Text>
-        <Lozenge appearance={st.appearance}>{st.label}</Lozenge> <Strong>{row.id}</Strong> (v{row.version}) {row.text}{' '}
-        <Tag text={ruleOption(row.proofRule).label} />
-      </Text>
-      {ev && (
-        <Inline space="space.050" alignBlock="center" shouldWrap>
-          <Text>Evidence: {ev.url ? <Link href={ev.url} openNewTab>{ev.url}</Link> : ev.text} by</Text>
-          {ev.actor?.accountId ? <User accountId={ev.actor.accountId} /> : <Text>an agent or automation</Text>}
-          <Text>{ev.actor?.via ? `via ${ev.actor.via} ` : ''}at {ev.at}</Text>
+    <Box padding="space.200" xcss={{ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'border.radius.200' }}>
+      <Stack space="space.150">
+        <Inline space="space.100" alignBlock="center">
+          <Lozenge appearance={st.appearance} isBold>{st.label}</Lozenge>
+          <Text><Em>Promise {row.id}</Em></Text>
         </Inline>
-      )}
-      {ev && row.verification !== 'not-required' && (
-        <Text>
-          <Em>Check: {row.verification}{row.verificationReason ? ` - ${row.verificationReason}` : ''}</Em>
-        </Text>
-      )}
-      {row.state === 'hollow' && (
-        <SectionMessage appearance="error" title="Hollow proof: this test can't fail">
-          <Text>
-            The approved test passed, then Foreman ran it again{' '}
-            {row.hollow?.mode === 'base' ? 'on the code from before the test was written' : row.hollow?.mode === 'api' ? "with the API's promised value changed" : "with the criterion's promised text removed from the page"}
-            , and it still passed. It never checked what {row.id} promises. A human must approve a stronger test.
-          </Text>
-          {row.jobUrl && <Text><Link href={row.jobUrl} openNewTab>Open the counter-take in GitHub Actions</Link></Text>}
-        </SectionMessage>
-      )}
-      {row.state === 'rejected' && row.failure?.summary && (
-        <SectionMessage appearance="error">
-          <Text>
-            <Strong>Playwright:</Strong> {row.failure.summary}
-            {row.failure.locator && !String(row.failure.summary || '').includes(row.failure.locator) && !/getByText/.test(row.failure.locator) ? ` (${row.failure.locator})` : ''}
-          </Text>
-          {row.jobUrl ? (
+        <Heading size="small">{row.text}</Heading>
+        <Text>{headline(row)}</Text>
+        {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
+        {row.evidence?.drift && (
+          <SectionMessage appearance="warning" title="Changed since it was proven">
             <Text>
-              <Link href={row.jobUrl} openNewTab>Open CI job (screenshot + video in artifacts)</Link>
+              Proven against {row.evidence.drift.repo}@{row.evidence.drift.from.slice(0, 7)}. That repo has changed
+              {row.evidence.drift.to ? ` (now ${row.evidence.drift.to.slice(0, 7)}${row.evidence.drift.message ? `: "${row.evidence.drift.message}"` : ''})` : ''}, touching {row.evidence.drift.files.join(', ')}.
             </Text>
-          ) : null}
-        </SectionMessage>
-      )}
-      {row.dependsOn?.length > 0 && (
-        <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Text><Em>Depends on: {row.dependsOn.map((d) => `${d.repo} (${(d.paths || ['all files']).join(', ')})`).join('; ')}{row.evidence?.verification?.details?.depends?.length ? `. Proven against ${row.evidence.verification.details.depends.map((d) => `${d.repo}@${d.sha.slice(0, 7)}`).join(', ')}` : ''}.</Em></Text>
-          <Button appearance="subtle" onClick={onCheckDeps}>Check for changes</Button>
+            <Text><Link href={row.evidence.drift.compareUrl} openNewTab>See what changed</Link></Text>
+          </SectionMessage>
+        )}
+        <ProofSnap row={row} />
+        <Inline space="space.100" shouldWrap>
+          {buildGreen && row.approvedTest && <Button appearance={rerunFirst ? 'primary' : 'default'} onClick={() => onRerun(row.id)}>Re-run {row.id}</Button>}
+          {buildGreen && <Button appearance={!row.approvedTest ? 'primary' : 'default'} onClick={() => setForm(form === 'approve' ? null : 'approve')}>Approve test</Button>}
+          {ev && (row.state === 'rejected' || row.state === 'unverified') && <Button onClick={() => onRecheck(row.id)}>Re-check</Button>}
+          {row.dependsOn?.length > 0 && <Button onClick={onCheckDeps}>Check for changes</Button>}
+          {LINKED.includes(row.proofRule) && !ev && <Button onClick={() => onCheckLinked(row.id)}>Check linked work in Jira</Button>}
+          {!row.challenge && <Button appearance="subtle" onClick={() => setForm(form === 'challenge' ? null : 'challenge')}>Challenge</Button>}
+          <Button appearance="subtle" onClick={() => setDetails(!details)}>{details ? 'Hide details' : 'Show details'}</Button>
         </Inline>
-      )}
-      {row.evidence?.drift && (
-        <SectionMessage appearance="warning" title="Changed since it was proven">
-          <Text>
-            {row.id} was proven against {row.evidence.drift.repo}@{row.evidence.drift.from.slice(0, 7)}. That repo has changed since
-            {row.evidence.drift.to ? ` (now ${row.evidence.drift.to.slice(0, 7)}${row.evidence.drift.message ? `: "${row.evidence.drift.message}"` : ''})` : ''}, touching {row.evidence.drift.files.join(', ')}.
-            The proof no longer covers the code that ships, so {row.id} is STALE. Press Re-run {row.id} to prove it again.
-          </Text>
-          <Text><Link href={row.evidence.drift.compareUrl} openNewTab>See what changed</Link></Text>
-        </SectionMessage>
-      )}
-      <ProofSnap row={row} />
-      {row.trials?.length > 0 && <TryToFool row={row} />}
-      {ev && (row.state === 'rejected' || row.state === 'unverified') && (
-        <Inline><Button appearance="subtle" onClick={() => onRecheck(row.id)}>Re-check {row.id}</Button></Inline>
-      )}
-      {LINKED.includes(row.proofRule) && !ev && (
-        <Inline><Button appearance="subtle" onClick={() => onCheckLinked(row.id)}>Check linked work in Jira</Button></Inline>
-      )}
-      {row.proofRule === 'build-green' && row.approvedTest && (
-        <Inline><Button appearance="subtle" onClick={() => onRerun(row.id)}>Re-run {row.id}</Button></Inline>
-      )}
-      {row.proofRule === 'build-green' && <ApproveTest row={row} onDone={reload} />}
-      <ChallengeForm row={row} onDone={reload} />
-    </Stack>
+        {form === 'approve' && <ApproveTest row={row} onDone={reload} onClose={() => setForm(null)} />}
+        {form === 'challenge' && <ChallengeForm row={row} onDone={reload} onClose={() => setForm(null)} />}
+        {row.trials?.length > 0 && <TryToFool row={row} />}
+        {details && (
+          <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
+            <Stack space="space.075">
+              <Text><Em>{row.id} (version {row.version}) · proof rule: {ruleOption(row.proofRule).label}</Em></Text>
+              {ev && (
+                <Inline space="space.050" alignBlock="center" shouldWrap>
+                  <Text>Proof: {ev.url ? <Link href={ev.url} openNewTab>{ev.url.replace(/^https:\/\/github\.com\//, '')}</Link> : ev.text}, added</Text>
+                  {ev.actor?.accountId ? <User accountId={ev.actor.accountId} /> : <Text>by an agent or automation</Text>}
+                  <Text>{ago(ev.at)}</Text>
+                </Inline>
+              )}
+              {ev && row.verification !== 'not-required' && <Text><Em>Foreman's check: {row.verification}{row.verificationReason ? `. ${row.verificationReason}` : ''}</Em></Text>}
+              {row.jobUrl && <Text><Link href={row.jobUrl} openNewTab>Open the CI job (log, screenshots and video)</Link></Text>}
+              {buildGreen && <Text><Em>Test: {row.approvedTest ? `${row.approvedTest.repo}/${row.approvedTest.path} @ ${row.approvedTest.ref}, blob ${row.approvedTest.blobSha.slice(0, 7)}` : 'not approved for this version'} · criterion hash {row.hash12}</Em></Text>}
+              {row.dependsOn?.length > 0 && <Text><Em>Depends on: {row.dependsOn.map((d) => `${d.repo} (${(d.paths || ['all files']).join(', ')})`).join('; ')}{row.evidence?.verification?.details?.depends?.length ? `. Proven against ${row.evidence.verification.details.depends.map((d) => `${d.repo}@${d.sha.slice(0, 7)}`).join(', ')}` : ''}.</Em></Text>}
+              {row.challenge && <Text><Em>Challenged {ago(row.challenge.at)}: {row.challenge.reason}. New verified proof clears it.</Em></Text>}
+            </Stack>
+          </Box>
+        )}
+      </Stack>
+    </Box>
   );
 };
 
@@ -738,24 +743,15 @@ const App = () => {
   const r = data.readiness;
   const glance = blockerGlance(data.rows);
   return (
-    <Stack space="space.150">
-      <Text>
-        <Strong>Done Contract v{data.contract.version}</Strong>: {r.proven} of {r.total} proven{' '}
-        <Lozenge appearance={r.ready ? 'success' : 'removed'}>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
-      </Text>
-      {!r.ready && (
-        <SectionMessage appearance="error">
-          <Text>
-            <Strong>Done is blocked.</Strong> Transitioning to Done shows: “Blocked by Agent Foreman… See Done Contract panel.”
-            {glance ? ` Still open: ${glance}.` : ''} Ask Foreman below to explain or file a follow-up — Confirm writes to Jira.
-          </Text>
-        </SectionMessage>
-      )}
-      {r.ready && (
-        <SectionMessage appearance="success">
-          <Text>All criteria proven. Done transitions are allowed for this work item.</Text>
-        </SectionMessage>
-      )}
+    <Stack space="space.200">
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance={r.ready ? 'success' : 'removed'} isBold>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
+          <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'promise' : 'promises'} proven</Text>
+        </Inline>
+        <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
+        <Text><Em>Agent Foreman lets this work item reach Done only when every promise has a test that passed and could have failed.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
+      </Stack>
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
       ))}
@@ -771,14 +767,15 @@ const App = () => {
         </SectionMessage>
       )}
       <Result msg={msg} />
-      <ButtonGroup>
-        <Button onClick={load}>Refresh</Button>
-        <Button onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof</Button>
-        <Button onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
-      </ButtonGroup>
+      <Inline space="space.100" shouldWrap>
+        <Button appearance="subtle" onClick={load}>Refresh</Button>
+        <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof by URL</Button>
+        <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit promises</Button>
+        <Button appearance="subtle" onClick={() => setPanel(panel === 'ask' ? null : 'ask')}>Ask Foreman</Button>
+      </Inline>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
-      <AskForeman onWrite={load} focusId={(data.rows || []).find((r) => r.state !== 'proven')?.id || data.rows?.[0]?.id || 'C1'} />
+      {panel === 'ask' && <AskForeman onWrite={load} focusId={(data.rows || []).find((x) => x.state !== 'proven')?.id || data.rows?.[0]?.id || 'C1'} />}
     </Stack>
   );
 };
