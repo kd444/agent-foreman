@@ -40,6 +40,14 @@ modules:
         - path: updated
           type: date
           searchAlias: foremanUpdated
+  # The project's home: every Done Contract at a glance, worst first, plus the guided passport.
+  jira:projectPage:
+    - key: foreman-project-page
+      resource: project
+      resolver:
+        function: projectResolver
+      render: native
+      title: Agent Foreman
   jira:adminPage:
     - key: foreman-admin
       resource: admin
@@ -287,6 +295,8 @@ modules:
       handler: index.ops
     - key: adminResolver
       handler: index.adminHandler
+    - key: projectResolver
+      handler: index.projectHandler
     - key: driftSweepFn
       handler: index.driftSweep
 resources:
@@ -296,6 +306,8 @@ resources:
     path: src/frontend/admin.jsx
   - key: context
     path: src/frontend/context.jsx
+  - key: project
+    path: src/frontend/project.jsx
 permissions:
   scopes:
     - read:jira-work

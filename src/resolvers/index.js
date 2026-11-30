@@ -4,6 +4,7 @@ import api, { route } from '@forge/api';
 import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
 import { trialMenu, TRIAL_REPO } from '../trials.js';
 import { recordEvent } from '../passport.js';
+import { rowsFor } from '../contractRows.js';
 import { githubToken } from '../githubToken.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
@@ -69,25 +70,7 @@ resolver.define('getContract', async ({ context }) => {
   const contract = issue.key ? await loadContract(issue.key) : null;
   const out = { issueKey: issue.key, issueType: issue.type || null, contract, readiness: readiness(contract) };
   if (contract) {
-    out.rows = contract.criteria.map((c) => {
-      const ev = contract.evidence[c.id] || null;
-      return {
-        ...c,
-        proofRule: ruleOf(c),
-        evidence: ev,
-        state: criterionState(c, ev),
-        verification: verificationStatus(c, ev),
-        verificationReason: verificationReason(c, ev),
-        failure: ev?.verification?.details?.failure || null,
-        jobUrl: ev?.verification?.details?.jobUrl || null,
-        hollow: ev?.verification?.details?.hollow || null,
-        approvedTest: currentApproval(c),
-        hash12: criterionHash(c.text).slice(0, 12),
-        challenge: activeChallenge(c),
-        pendingRun: contract.pendingRuns?.[c.id] ? { ref: contract.pendingRuns[c.id].ref, since: contract.pendingRuns[c.id].since } : null,
-        trials: trialMenu(c),
-      };
-    });
+    out.rows = rowsFor(contract);
   }
   if (!contract) {
     const settings = await loadSettings();

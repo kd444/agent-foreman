@@ -99,7 +99,8 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | `jira:issueContext` | Live status in the issue sidebar (`BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `jira:workflowValidator` | The Done gate (fail-closed) |
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
-| `jira:adminPage` | Protect projects, Load demo, Search help |
+| `jira:projectPage` | The Agent Foreman project tab: every Done Contract worst first, verdict tiles, Done-but-not-proven, guided tour, Proof Reel per item |
+| `jira:adminPage` | Judge passport (Load demo + guided stops), Protect projects, Search help, GitHub access (per-site token) |
 | `rovo:agent` + actions | Agent Foreman in Rovo |
 | `rovo:mcp` | `get-contract`, `check-done-ready` (with fix advice), `request-rerun`, `rerun-status`, `submit-evidence` over Atlassian MCP |
 | `rovo:skill` | `foreman-prove-it`: the ask, fix, re-run, never-approve loop for the Rovo agent |

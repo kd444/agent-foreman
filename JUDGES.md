@@ -28,6 +28,16 @@ Jira settings → Apps → **Agent Foreman** opens on the **Judge passport** tab
 
 At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is stamped when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
 
+## The project tab: is Done really done?
+
+After Load demo, open the project: it has an **Agent Foreman** tab next to Board and Timeline.
+- **Tiles** count the project's work items by verdict: Done but not proven, Proven, Hollow, Rejected, Stale, No proof.
+- **"Done without a proof that could fail"** lists items already marked Done whose proof can't stand.
+- **The guided tour** shows the passport's next stop.
+- **The table** lists every work item worst first. **Show proof** opens each one's verdicts and Proof Reel in place.
+
+The page only lists work items the viewer can see in Jira.
+
 ## Use it on your own repo
 
 Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md): copy two paths, then write one test per criterion (`node foreman/new-test.mjs "<criterion text>"`). For a private repo, or to use Re-run there, add your site's GitHub token in Agent Foreman settings → **GitHub access**. **Check access** tells you what Foreman can do with a given repo.

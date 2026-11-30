@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Text, Strong, Lozenge, Stack, Inline, Box, Button, ButtonGroup, Link, Label, Select, Textfield, SectionMessage, Tag, Em, User, Image, Code, ProgressBar, Heading,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { STATE, quotedPhrase, ago, headline, nextStep } from './verdict.js';
 
 const RULES = [
   { value: 'any', label: 'Any proof' },
@@ -15,17 +16,6 @@ const LINKED = ['linked-pr-merged', 'linked-build-green'];
 // A rule not offered in the menu (e.g. an older linked-* rule) is kept as-is, never silently
 // replaced by "Any proof".
 const ruleOption = (v) => RULES.find((r) => r.value === v) || (v ? { value: v, label: `${v} (kept)` } : RULES[0]);
-
-const STATE = {
-  proven: { label: 'PROVEN', appearance: 'success' },
-  missing: { label: 'NO PROOF', appearance: 'removed' },
-  stale: { label: 'STALE', appearance: 'moved' },
-  rejected: { label: 'REJECTED', appearance: 'removed' },
-  // The test passed but also passed when Foreman sabotaged the behaviour: the proof can't fail.
-  hollow: { label: 'HOLLOW', appearance: 'removed' },
-  unverified: { label: 'UNVERIFIED', appearance: 'moved' },
-  challenged: { label: 'CHALLENGED', appearance: 'removed' },
-};
 
 const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage> : null);
 
@@ -100,10 +90,6 @@ const ChallengeForm = ({ row, onDone, onClose }) => {
 
 // Proof Snap: the frames behind a Foreman Verify verdict, from the run's own CI artifact.
 const SNAP_STATES = ['proven', 'hollow', 'rejected'];
-const quotedPhrase = (text) => {
-  const m = String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|\u201c([^\u201d]{3,80})\u201d/);
-  return m ? (m[1] || m[2] || m[3]) : null;
-};
 // API version of Proof Snap: what the API really answered next to what Foreman changed it to.
 const ApiSnap = ({ row, m }) => {
   const field = m.jsonPath.replace(/^\$\./, '');
@@ -287,57 +273,6 @@ const TryToFool = ({ row }) => {
       </Stack>
     </Box>
   );
-};
-
-// "3 hours ago" instead of an ISO timestamp.
-const ago = (iso) => {
-  const t = Date.parse(iso || '');
-  if (!t) return '';
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`;
-  return `${Math.round(h / 24)} days ago`;
-};
-
-// One plain sentence: what this verdict means for this promise.
-const headline = (row) => {
-  const phrase = quotedPhrase(row.text);
-  const erased = phrase ? `\u201c${phrase}\u201d erased from the page` : "the promised text erased from the page";
-  switch (row.state) {
-    case 'hollow':
-      if (row.evidence?.verification?.details?.hollow?.skipped) return "This test can't fail: it is skipped (test.skip or test.fixme), so it passes whatever the app does.";
-      if (row.hollow?.mode === 'api') return "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
-      return `This test can't fail: it still passed with ${erased}.`;
-    case 'rejected':
-      return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
-    case 'proven':
-      return `Passed, and failed when Foreman broke the promise${phrase ? ` (${erased})` : ''}. A test that could fail, and didn't.`;
-    case 'stale':
-      return row.evidence?.drift ? `${row.evidence.drift.repo} changed since this was proven. Re-run to prove it on today's code.` : 'Proven for an earlier version of this promise or test. Prove it again.';
-    case 'missing':
-      if (row.proofRule === 'build-green') return row.approvedTest ? 'No proof yet. Re-run starts the approved test in GitHub Actions.' : 'No proof yet. First approve the test that judges this promise.';
-      return 'No proof yet.';
-    case 'challenged':
-      return `A reviewer challenged this proof: ${row.challenge?.reason || 'no reason given'}.`;
-    default:
-      return `Foreman couldn't check this proof: ${row.verificationReason || 'no reason recorded'}.`;
-  }
-};
-
-// What a person does next, by verdict.
-const nextStep = (row) => {
-  const bg = row.proofRule === 'build-green';
-  switch (row.state) {
-    case 'hollow': return bg ? 'a person approves a stronger test (Approve test) that checks what the promise says, then Re-run.' : 'add proof that actually checks the promise.';
-    case 'rejected': return bg ? 'fix the code, push, then Re-run. The test is doing its job.' : 'fix it and add new proof.';
-    case 'stale': return bg && row.approvedTest ? 'Re-run to prove it again.' : 'add fresh proof.';
-    case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
-    case 'challenged': return 'add new proof that answers the challenge.';
-    case 'unverified': return 'Re-check, or Re-run for a fresh run.';
-    default: return null;
-  }
 };
 
 const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload }) => {

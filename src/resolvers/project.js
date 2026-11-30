@@ -1,0 +1,110 @@
+// Resolver for the "Agent Foreman" project tab (jira:projectPage): every Done Contract in the project
+// at a glance, worst first. Work items come from a Jira search run as the viewing user, so the page
+// never shows an item that person can't see.
+import Resolver from '@forge/resolver';
+import api, { route, fetch as forgeFetch } from '@forge/api';
+import { kvs, WhereConditions } from '@forge/kvs';
+import { readiness } from '../readiness.js';
+import { rowsFor, worstState, STATE_ORDER } from '../contractRows.js';
+import { loadContract } from '../contract.js';
+import { getSnap } from '../verify/snap.js';
+import { criterionHash } from '../verify/hash.js';
+import { githubToken } from '../githubToken.js';
+import { loadPassport, passportModel } from '../passport.js';
+import bundledSnaps from '../snaps/bundled.js';
+
+const resolver = new Resolver();
+const projectOf = (context) => context?.extension?.project?.key || null;
+
+const projectContracts = async (projectKey) => {
+  const out = [];
+  let cursor;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith(`contract:${projectKey}-`)).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    out.push(...page.results.map((r) => r.value).filter(Boolean));
+    cursor = page.nextCursor;
+  } while (cursor && out.length < 500);
+  return out;
+};
+
+const searchIssues = async (keys) => {
+  const found = {};
+  for (let i = 0; i < keys.length; i += 100) {
+    const jql = `key in (${keys.slice(i, i + 100).join(',')})`;
+    const res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&maxResults=100`, { headers: { Accept: 'application/json' } });
+    if (res.status !== 200) continue;
+    for (const it of (await res.json()).issues || []) {
+      found[it.key] = { summary: it.fields?.summary || '', status: it.fields?.status?.name || '', done: it.fields?.status?.statusCategory?.key === 'done' };
+    }
+  }
+  return found;
+};
+
+resolver.define('getOverview', async ({ context }) => {
+  try {
+    const projectKey = projectOf(context);
+    if (!projectKey) return { error: 'No project in context.' };
+    const contracts = await projectContracts(projectKey);
+    const issues = await searchIssues(contracts.map((c) => c.issueKey));
+    const items = contracts.filter((c) => issues[c.issueKey]).map((c) => {
+      const rows = rowsFor(c);
+      const r = readiness(c);
+      const state = r.ready ? 'proven' : worstState(rows);
+      const last = Object.values(c.evidence || {}).map((e) => e?.verification?.checkedAt || e?.at).filter(Boolean).sort().pop() || null;
+      return {
+        issueKey: c.issueKey, ...issues[c.issueKey], state, proven: r.proven, total: r.total,
+        doneNotProven: issues[c.issueKey].done && !r.ready, updated: last,
+        open: rows.filter((x) => x.state !== 'proven').map((x) => `${x.id} ${x.state.toUpperCase()}`),
+      };
+    });
+    items.sort((a, b) => (b.doneNotProven - a.doneNotProven) || (STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state)) || a.issueKey.localeCompare(b.issueKey, undefined, { numeric: true }));
+    const count = (s) => items.filter((i) => i.state === s).length;
+    return {
+      projectKey,
+      items,
+      tiles: {
+        proven: count('proven'), hollow: count('hollow'), rejected: count('rejected'),
+        stale: count('stale'), missing: count('missing') + count('unverified') + count('challenged'),
+        doneNotProven: items.filter((i) => i.doneNotProven).length,
+      },
+    };
+  } catch (e) {
+    console.error('project overview error', e);
+    return { error: 'Could not load the Done Contracts for this project right now.' };
+  }
+});
+
+// One work item's promises, with the reel of the first one that has a CI run.
+resolver.define('getItem', async ({ payload, context }) => {
+  try {
+    const projectKey = projectOf(context);
+    const issueKey = String(payload?.issueKey || '');
+    if (!projectKey || !issueKey.startsWith(`${projectKey}-`)) return { error: 'That work item is not in this project.' };
+    const seen = await searchIssues([issueKey]);
+    if (!seen[issueKey]) return { error: 'You cannot see that work item.' };
+    const contract = await loadContract(issueKey);
+    if (!contract) return { error: 'No Done Contract.' };
+    const rows = rowsFor(contract);
+    const withRun = rows.find((r) => r.evidence?.verification?.details?.runId);
+    let snap = null;
+    if (withRun) {
+      const d = withRun.evidence.verification.details;
+      snap = await getSnap(
+        { runId: String(d.runId), repo: d.repo, hash12: d.criterionHash12 || criterionHash(withRun.text).slice(0, 12) },
+        { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken(d.repo, forgeFetch) },
+      );
+      snap = snap?.reel ? { criterionId: withRun.id, reel: snap.reel, runId: snap.runId } : null;
+    }
+    return { issueKey, rows: rows.map(({ id, text, state, evidence, hollow, failure, verificationReason, proofRule, approvedTest, challenge }) => ({ id, text, state, evidence: evidence ? { drift: evidence.drift || null, verification: { details: { hollow: evidence.verification?.details?.hollow || null } } } : null, hollow, failure, verificationReason, proofRule, approvedTest: Boolean(approvedTest), challenge })), snap };
+  } catch (e) {
+    console.error('project item error', e);
+    return { error: 'Could not load that work item right now.' };
+  }
+});
+
+// The Judge passport, for the guided path on this page.
+resolver.define('getPassport', async ({ payload }) => ({ passport: passportModel(await loadPassport(), String(payload?.site || '')) }));
+
+export const projectHandler = resolver.getDefinitions();
