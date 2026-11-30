@@ -1,10 +1,19 @@
 # Agent Foreman
 
-AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: a list of acceptance criteria, each bound to a human-approved Playwright test pinned by git blob SHA. The GitHub Actions workflow **Foreman Verify** runs one job per criterion, and a Jira workflow validator blocks Done until every criterion is proven (fail-closed). **Hollow Proof** checks that a passing test can actually fail: Foreman Verify reruns it (a) with the criterion's quoted on-screen text removed from the page by a sabotage proxy and (b) on the code from before the test was added. If a counter-take still passes, the proof is HOLLOW and Done stays blocked. PROVEN requires the test to pass, and every counter-take that applies to make it fail on an assertion: the page with the quoted text erased, and (for an API promise written in backticks) the API answer with the promised value changed. The base-build run is supporting evidence only. Proven criteria that depend on other repos turn STALE when those repos change. No LLM decides a verdict.
+**Done means proven: by a test that could have failed.**
+
+AI agents can mark Jira work Done. Agent Foreman makes them prove it. Each work item gets a **Done Contract**: acceptance criteria, each bound to a test a person approved, pinned by its git blob SHA. A Jira workflow validator blocks Done until every criterion is PROVEN, and it fails closed.
+
+Before Foreman trusts a passing test, it attacks the proof. The **Foreman Verify** workflow reruns the test with the promise broken: the quoted text erased from the page, or the promised value changed in the API's answer. A test that still passes never checked the promise, so the proof is **HOLLOW** and Done stays blocked. Proofs that depend on another repo turn **STALE** when it changes. No LLM decides a verdict.
 
 ![Foreman reruns the agent's test on a page where "$80.00" can never appear. It still passes, so the proof is HOLLOW.](docs/images/hollow.gif)
 
 **Judges:** start at [JUDGES.md](JUDGES.md). The public judge guide lives in the [foreman-demo-app README](https://github.com/kd444/foreman-demo-app) ("For judges").
+
+## Security model
+- **Agents act as the person who connected them.** Every MCP and Rovo action first checks, through Jira, that the caller can see the work item, and can edit it for anything that writes. If Jira can't be asked, the action does nothing.
+- **Agents can ask, not approve.** No agent tool approves a test, changes a proof rule or moves an item to Done past the gate. A person does those in the Done Contract panel.
+- **GitHub tokens.** A Jira admin can store the site's own fine-grained token as a Forge secret; it never reaches the browser. The app's own token is used only for its demo repos.
 
 ## Architecture
 
