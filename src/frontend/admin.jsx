@@ -121,7 +121,7 @@ const DemoLoader = ({ options, site, onLoaded }) => {
         SAVE20, whose agent-written test is HOLLOW (it passes even with '$80.00' removed from the page); a password reset whose test failed;
         a SAVE20 item already Done whose discount API lives in another repo that has changed since (press Check for changes);
         a refund API whose agent-written test is HOLLOW (it passes even when Foreman changes the refunded amount);
-        and the password reset again after a healer agent edited the failing test until CI went green (approve branch agent/reset-healed to see Foreman refuse it).
+        and the password reset again after Playwright's own test healer marked the failing test fixme so CI went green (approve branch agent/reset-fixme to see Foreman refuse it).
       </Text>
       <Box>
         <Label labelFor="dproject">Project (team-managed or company-managed)</Label>

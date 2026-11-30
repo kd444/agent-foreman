@@ -122,17 +122,18 @@ export const DEMO_CASES = [
     evidence: run('46304364013'),
   },
   {
-    // Healer watchdog: the honest test failed on the broken reset code (REJECTED). A test-healing
-    // agent then edited the test on branch agent/reset-healed until CI went green, by waiting for the
-    // API call instead of the heading. Foreman Verify attacked the edited test and it survived with
-    // 'Check your inbox' erased (run 46348199975). Approving that branch's test is refused.
+    // Healer watchdog: the honest test failed on the broken reset code (REJECTED). Playwright's own
+    // test healer (npx playwright init-agents --loop=claude) then marked it test.fixme on branch
+    // agent/reset-fixme, its output committed verbatim: CI goes green and nothing is checked.
+    // Foreman Verify calls a skipped test HOLLOW (run 46419231363), so approving it is refused.
+    // agent/reset-healed is a second, hand-written example that weakens the assertion instead.
     summary: '[Foreman demo] Password reset, after a healer agent edited the test',
     criteria: [
       { text: "After entering an email and clicking Send reset link, the user sees 'Check your inbox' within 2 seconds", proofRule: 'build-green' },
     ],
     test: { path: 'tests/foreman/C3.spec.ts', ref: 'main' },
     evidence: run('43764139646'),
-    next: 'Now click Approve test, enter branch agent/reset-healed (the healed test), and watch Foreman refuse it.',
+    next: "Now click Approve test, enter branch agent/reset-fixme (Playwright's healer marked the test fixme), and watch Foreman refuse it.",
   },
 ];
 // Kept for older callers/tests.

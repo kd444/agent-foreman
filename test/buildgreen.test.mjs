@@ -380,3 +380,12 @@ test('trial mode: the test under trial may differ from main; as normal proof the
   const otherTrial = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion(), trialTestPath: 'tests/foreman/C9.spec.ts' });
   assert.match(otherTrial.reason, /protected Foreman files/);
 });
+
+test('a skipped test (test.fixme from a healer) is HOLLOW with its own reason', async () => {
+  const log = '2026-11-30T10:00:00.000Z Sabotaged "Check your inbox": test did not run; sabotage script ran on 0 page(s), phrase still visible on 0.\n'
+    + '2026-11-30T10:00:00.100Z FOREMAN-HOLLOW: C3 sabotage: the test is skipped (test.skip or test.fixme), so it passes whatever the app does\n';
+  const { v } = await check('910099', greenRun(910099, { sabotage: 'failure', base: 'skipped' }, { [LOG_URL]: { log } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'rejected');
+  assert.match(v.reason, /^HOLLOW: C1 test is skipped \(test\.skip or test\.fixme\), so it can never fail/);
+  assert.equal(v.details.hollow.skipped, true);
+});

@@ -255,8 +255,12 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     }
     for (const t of applied.filter((x) => x.conclusion === 'failure')) {
       const log = await readLog();
-      if (log.some((l) => l.kind === 'hollow' && l.mode === t.mode)) {
-        details.hollow = { mode: t.mode, step: t.step };
+      const hl = log.find((l) => l.kind === 'hollow' && l.mode === t.mode);
+      if (hl) {
+        // A skipped test (test.skip / test.fixme) passes whatever the app does: hollow, said plainly.
+        const skipped = /skipped/i.test(hl.message || '');
+        details.hollow = { mode: t.mode, step: t.step, ...(skipped ? { skipped: true } : {}) };
+        if (skipped) return done('rejected', `HOLLOW: ${criterionId} test is skipped (test.skip or test.fixme), so it can never fail (${at})`);
         return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
       return done('unverified', `${criterionId} passed, but the counter-take "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
@@ -354,7 +358,11 @@ export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
         const logRes = await gh.get(`${base}/actions/jobs/${job.id}/logs`, { raw: true, ttlSec: 3600, pick: extractCounterTakes });
         if (logRes.status === 200 && Array.isArray(logRes.body)) lines = logRes.body;
       }
-      if (lines.some((l) => l.kind === 'hollow' && l.mode === survived.mode)) {
+      const hl = lines.find((l) => l.kind === 'hollow' && l.mode === survived.mode);
+      if (hl && /skipped/i.test(hl.message || '')) {
+        return { state: 'hollow', mode: survived.mode, skipped: true, reason: 'This version of the test is skipped (test.skip or test.fixme), so it passes whatever the app does.', ...at };
+      }
+      if (hl) {
         return { state: 'hollow', mode: survived.mode, reason: `This version of the test still passes ${survived.label}, so it can't tell a working feature from a broken one.`, ...at };
       }
       return { state: 'unknown', reason: `The counter-take "${survived.step}" couldn't run.`, ...at };

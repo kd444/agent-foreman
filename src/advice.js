@@ -42,6 +42,9 @@ export const adviseCriterion = (criterion, evidence) => {
     return { ...base, reasonCode: 'CRITERION_CHANGED', fixHint: 'The criterion text changed after the proof. The test must match the new text, and a human must approve it.', allowedNextTools: next('submit-evidence') };
   }
   if (state === 'hollow') {
+    if (d.hollow?.skipped) {
+      return { ...base, reasonCode: 'HOLLOW_TEST_SKIPPED', fixHint: `The test is skipped (test.skip or test.fixme), so it passes whatever the app does. Fix the app so the test can run and pass, and remove the skip; don't skip a failing test. ${HUMAN_APPROVAL}`, allowedNextTools: next('request-rerun', 'rerun-status') };
+    }
     if (d.hollow?.mode === 'api' || (d.apiMutation && api)) {
       const field = d.apiMutation?.jsonPath?.replace(/^\$\./, '') || api?.field || 'the promised field';
       const want = d.apiMutation?.from ?? api?.value ?? 'the promised value';

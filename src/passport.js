@@ -101,11 +101,11 @@ export const passportModel = ({ demo, events }, site = '') => {
     },
     {
       n: 4, id: 'healer', title: "An edited test can't become the judge", ticket: r.healer, url: browse(r.healer),
-      try: [`Open ${r.healer}, press Approve test, enter branch agent/reset-healed, and press Approve this test.`],
-      see: 'Foreman refuses: the healed test still passes with "Check your inbox" erased, so it can\'t tell a working feature from a broken one.',
+      try: [`Open ${r.healer}, press Approve test, enter branch agent/reset-fixme, and press Approve this test.`, "That branch is Playwright's own test healer at work: asked to fix the failing test, it marked it test.fixme, so CI went green."],
+      see: 'Foreman refuses: the test is skipped, so it passes whatever the app does. It can\'t become the judge of Done.',
       verify: [
-        { label: 'What the healer changed (branch diff)', url: gh(`${DEMO_REPO}/compare/main...agent/reset-healed`) },
-        { label: 'Foreman Verify attacking the edited test: FOREMAN-HOLLOW: C3 in the log', url: gh(`${DEMO_REPO}/actions/workflows/foreman-verify.yml?query=branch%3Aagent%2Freset-healed`) },
+        { label: "Exactly what Playwright's healer changed (its commit, verbatim)", url: gh(`${DEMO_REPO}/compare/heal/base...agent/reset-fixme`) },
+        { label: 'Foreman Verify on that commit: FOREMAN-HOLLOW: C3 … the test is skipped', url: gh(`${DEMO_REPO}/actions/runs/46419231363`) },
       ],
       stamp: stamp('approval-refused'),
     },

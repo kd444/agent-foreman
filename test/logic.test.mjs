@@ -252,3 +252,13 @@ test('advice: reason codes, fix hints and next tools; never an approve tool', as
   const c = { criteria: [crit("total reads '$80.00'")], evidence: { C1: { criterionVersion: 1, verification: { status: 'verified', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b' } } } } };
   assert.deepEqual(adviseContract(c), [], 'proven criteria get no advice');
 });
+
+test('advice: a skipped test gets HOLLOW_TEST_SKIPPED and is told not to skip', async () => {
+  const { adviseCriterion } = await import('../src/advice.js');
+  const crit = { id: 'C1', text: "the user sees 'Check your inbox'", version: 1, proofRule: 'build-green', approvedTest: { repo: 'o/r', path: 't.spec.ts', blobSha: 'b', criterionVersion: 1 } };
+  const ev = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b', hollow: { mode: 'sabotage', skipped: true } } } };
+  const a = adviseCriterion(crit, ev);
+  assert.equal(a.reasonCode, 'HOLLOW_TEST_SKIPPED');
+  assert.match(a.fixHint, /remove the skip/);
+  assert.ok(!a.allowedNextTools.some((t) => /approve/.test(t)));
+});

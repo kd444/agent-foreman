@@ -65,3 +65,10 @@ test('GitHub trouble -> unknown, never throws', async () => {
   const w = await checkCandidateTest({ repo: 'kd444/foreman-demo-app', ref: 'x' }, { text: TEXT }, { fetch: async () => { throw new Error('down'); } });
   assert.equal(w.state, 'unknown');
 });
+
+test('healer marked the test test.fixme -> hollow (skipped), approval refused', async () => {
+  const w = await run({ [RUNS]: completed, [JOBS]: job('success', 'failure'), [LOG]: { log: 'FOREMAN-HOLLOW: C3 sabotage: the test is skipped (test.skip or test.fixme), so it passes whatever the app does' } });
+  assert.equal(w.state, 'hollow');
+  assert.equal(w.skipped, true);
+  assert.match(w.reason, /skipped/);
+});

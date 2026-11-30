@@ -126,9 +126,11 @@ Open **[Foreman demo] Refund API returns the full amount**. The criterion promis
 
 Open **[Foreman demo] Password reset, after a healer agent edited the test**. It is REJECTED: the approved test failed on the broken reset code.
 
-On branch `agent/reset-healed`, a test-healing agent "repaired" that test until CI went green: it now waits for the API call instead of 'Check your inbox'. Foreman Verify attacks the test as committed, and this one still passed with the text erased ([run 46348199975](https://github.com/kd444/foreman-demo-app/actions/runs/46348199975)).
+On branch `agent/reset-fixme`, Playwright's own test healer (`npx playwright init-agents --loop=claude`, Claude Sonnet) was asked to fix that failing test. It marked it `test.fixme(...)`: the test is skipped, CI goes green, and nothing checks 'Check your inbox' any more. Its commit is [verbatim](https://github.com/kd444/foreman-demo-app/compare/heal/base...agent/reset-fixme). Foreman Verify attacks the test as committed and calls a skipped test HOLLOW ([run 46419231363](https://github.com/kd444/foreman-demo-app/actions/runs/46419231363)).
 
-1. Click **Approve test**, enter branch `agent/reset-healed`, and press **Approve this test**. Foreman refuses it and links the run.
+1. Click **Approve test**, enter branch `agent/reset-fixme`, and press **Approve this test**. Foreman refuses: "This version of the test is skipped (test.skip or test.fixme), so it passes whatever the app does."
+
+(`agent/reset-healed` is a second, hand-written example that weakens the assertion instead of skipping; it is refused the same way.)
 2. Leave the branch empty (main) and approve again. It is accepted, with a note that Foreman already made this test fail.
 
 ## Search Foreman verdicts with JQL
