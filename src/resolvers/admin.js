@@ -9,6 +9,8 @@ import { createSampleIssues, loadDemo } from '../samples.js';
 import { createContract, approveTest, addEvidence, sweepDependencies, republishAllSearchStates } from '../contract.js';
 import { transitionToDone } from '../jira.js';
 import { rememberDemo, loadPassport, passportModel } from '../passport.js';
+import { siteToken, setSiteToken, checkRepoAccess } from '../githubToken.js';
+import { fetch as forgeFetch } from '@forge/api';
 
 const resolver = new Resolver();
 
@@ -70,6 +72,11 @@ resolver.define('loadDemo', adminOnly(async ({ payload, context }) => {
   if (res?.keys?.length) await rememberDemo(projectKeyOf(payload), res.keys);
   return res;
 }));
+
+// GitHub access: this site's own token (stored as a Forge secret, never sent back to the browser).
+resolver.define('getGithubAccess', adminOnly(async () => ({ ok: true, siteTokenSet: Boolean(await siteToken()) })));
+resolver.define('setGithubToken', adminOnly(async ({ payload }) => setSiteToken(payload?.token)));
+resolver.define('checkRepoAccess', adminOnly(async ({ payload }) => checkRepoAccess(String(payload?.repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), forgeFetch)));
 
 // Judge Passport: the guided path through the latest demo set, with stamps.
 resolver.define('getPassport', adminOnly(async ({ payload }) => ({ ok: true, passport: passportModel(await loadPassport(), String(payload?.site || '')) })));

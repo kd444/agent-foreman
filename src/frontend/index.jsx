@@ -59,6 +59,13 @@ const ApproveTest = ({ row, onDone }) => {
       </Text>
       {open && (
         <Stack space="space.050">
+          {!row.approvedTest && (
+            <Text>
+              <Em>No test yet? In a repo with the Foreman kit, start one with </Em>
+              <Code>{`node foreman/new-test.mjs ${JSON.stringify(row.text)}`}</Code>
+              <Em> then write the body, push, and approve it here.</Em>
+            </Text>
+          )}
           <Textfield value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
           <Textfield value={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
           <Textfield value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />

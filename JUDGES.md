@@ -28,6 +28,10 @@ Jira settings → Apps → **Agent Foreman** opens on the **Judge passport** tab
 
 At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is stamped when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
 
+## Use it on your own repo
+
+Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md): copy two paths, then write one test per criterion (`node foreman/new-test.mjs "<criterion text>"`). For a private repo, or to use Re-run there, add your site's GitHub token in Agent Foreman settings → **GitHub access**. **Check access** tells you what Foreman can do with a given repo.
+
 ## Why Agent Foreman asks for these permissions
 
 - **View Jira issue data / Create and manage issues:** read the work item, create the Load demo items, and comment when a Done item goes stale.

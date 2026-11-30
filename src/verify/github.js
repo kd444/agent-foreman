@@ -101,7 +101,7 @@ export const checkPrMerged = async ({ url }, deps) => {
   const r = await ghFor(deps).get(`/repos/${owner}/${repo}/pulls/${num}`, {
     pick: (pr) => ({ merged: pr.merged, merged_at: pr.merged_at, state: pr.state }),
   });
-  if (r.status === 404) return { status: 'rejected', reason: 'PR not found (or the repo is private)' };
+  if (r.status === 404) return { status: 'rejected', reason: 'PR not found, or the repo is private and Foreman has no token for it' };
   if (r.status !== 200) return ghTrouble(r.status, 'PR');
   const pr = r.body;
   if (pr.merged === true) return { status: 'verified', reason: `PR #${num} merged ${pr.merged_at || ''}`.trim() };
@@ -154,7 +154,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   gh = ghFor(deps);
   const base = `/repos/${owner}/${repo}`;
   const runRes = await gh.get(`${base}/actions/runs/${runId}`, { pick: pickRun });
-  if (runRes.status === 404) return done('rejected', 'Workflow run not found (or the repo is private)');
+  if (runRes.status === 404) return done('rejected', 'Workflow run not found, or the repo is private and Foreman has no token for it');
   if (runRes.status !== 200) return { ...ghTrouble(runRes.status, 'workflow run'), details: { ...details, apiCalls: gh.calls() } };
   const run = runRes.body;
   Object.assign(details, { headSha: run.head_sha, branch: run.head_branch, event: run.event, runConclusion: run.conclusion, startedAt: run.run_started_at });
@@ -302,7 +302,7 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
   let useRef = ref;
   if (!useRef) {
     const r = await gh.get(base, { noCache: true, pick: (b) => ({ default_branch: b.default_branch }) });
-    if (r.status === 404) return { error: `Repository ${repo} not found (or private).` };
+    if (r.status === 404) return { error: `Repository ${repo} not found, or it is private and Foreman has no token for it. For a private repo, a Jira admin adds this site's GitHub token in Agent Foreman settings → GitHub access.` };
     if (r.status !== 200) return { error: ghTrouble(r.status, 'repository').reason };
     useRef = r.body.default_branch;
   }

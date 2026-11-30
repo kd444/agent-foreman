@@ -20,7 +20,7 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onl
   if (!REPO_RE.test(cleanRepo)) return { error: 'Repository must look like owner/repo.' };
   if (!REF_RE.test(cleanRef)) return { error: 'Git ref looks invalid.' };
   const token = deps.token || null;
-  if (!token) return { error: 'GitHub token is not configured (GITHUB_TOKEN).' };
+  if (!token) return { error: "No GitHub token: a Jira admin can add this site's own token in Agent Foreman settings → GitHub access." };
 
   const fetchFn = deps.fetch || fetch;
   const [owner, name] = cleanRepo.split('/');
@@ -66,13 +66,13 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onl
     };
   }
   if (res.status === 404) {
-    return { error: `Workflow ${WORKFLOW_PATH} not found on ${cleanRepo} (or the token cannot see it).` };
+    return { error: `Workflow ${WORKFLOW_PATH} not found on ${cleanRepo}, or the token cannot see it. Add the Foreman kit to the repo (docs: Add Foreman to your repo), or, for a private repo, add this site's GitHub token in Agent Foreman settings → GitHub access.` };
   }
   if (res.status === 422) {
     return { error: `The Foreman Verify workflow on ${cleanRef} can't be started from Jira (that branch predates the Re-run trigger). Attach a run URL with Add proof instead.` };
   }
   if (res.status === 401 || res.status === 403) {
-    return { error: 'GitHub refused the dispatch (check Actions write on the token).' };
+    return { error: "GitHub refused to start the run: the token needs Actions read and write on this repository. A Jira admin can add this site's own token in Agent Foreman settings → GitHub access." };
   }
   const text = await res.text().catch(() => '');
   return { error: `GitHub dispatch HTTP ${res.status}${text ? `: ${text.slice(0, 120)}` : ''}` };

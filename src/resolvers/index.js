@@ -4,6 +4,7 @@ import api, { route } from '@forge/api';
 import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
 import { trialMenu, TRIAL_REPO } from '../trials.js';
 import { recordEvent } from '../passport.js';
+import { githubToken } from '../githubToken.js';
 import { makeIssueGraph } from '../graph.js';
 import { currentApproval } from '../verify/github.js';
 import { criterionHash } from '../verify/hash.js';
@@ -53,7 +54,7 @@ resolver.define('getProofSnap', async ({ payload, context }) => {
     const hash12 = d.criterionHash12 || criterionHash(c.text).slice(0, 12);
     const snap = await getSnap(
       { runId: String(d.runId), repo: d.repo, hash12 },
-      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null },
+      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken() },
     );
     if (snap?.reel) await recordEvent(issueKey, 'reel-viewed');
     return snap;
@@ -116,7 +117,7 @@ resolver.define('getTrialReel', async ({ payload, context }) => {
     if (!c || !payload?.ghRunId) return { available: false, reason: 'No trial run.' };
     return await getSnap(
       { runId: String(payload.ghRunId), repo: TRIAL_REPO, hash12: criterionHash(c.text).slice(0, 12) },
-      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null },
+      { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken() },
     );
   } catch (e) {
     console.error('getTrialReel error', e);

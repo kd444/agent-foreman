@@ -204,6 +204,70 @@ const PassportTab = ({ data, site }) => {
   );
 };
 
+// GitHub access: Foreman reads Foreman Verify runs from GitHub and starts Re-runs there. Public repos
+// work without anything here. Private repos, and Re-run on your own repo, need this site's token.
+const GithubTab = () => {
+  const [state, setState] = useState(null);
+  const [token, setToken] = useState('');
+  const [repo, setRepo] = useState('');
+  const [msg, setMsg] = useState(null);
+  const [check, setCheck] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => invoke('getGithubAccess').then(setState);
+  useEffect(() => { load(); }, []);
+  const save = async (value) => {
+    setBusy(true); setMsg(null);
+    const r = await invoke('setGithubToken', { token: value });
+    setBusy(false); setToken('');
+    if (!r.ok) return setMsg({ ok: false, text: r.error });
+    setMsg({ ok: true, text: r.set ? "Saved. Foreman now uses this site's token." : "Removed. Foreman uses the app's own token (demo repos only)." });
+    return load();
+  };
+  const runCheck = async () => {
+    setBusy(true); setCheck(null);
+    const r = await invoke('checkRepoAccess', { repo });
+    setBusy(false);
+    setCheck(r.ok ? r : { error: r.error });
+  };
+  return (
+    <Stack space="space.200">
+      <Text>
+        Agent Foreman reads your Foreman Verify runs (status, logs, screenshots) from GitHub, and <Strong>Re-run</Strong> starts new runs there.
+        Public repositories work without anything here. For a <Strong>private</Strong> repository, or to use <Strong>Re-run</Strong> on your own repository,
+        add a fine-grained GitHub token for those repositories with <Strong>Actions: read and write</Strong>, <Strong>Contents: read</Strong> and <Strong>Metadata: read</Strong>.
+      </Text>
+      <Text>
+        Token for this site: {state ? <Lozenge appearance={state.siteTokenSet ? 'success' : 'default'}>{state.siteTokenSet ? 'SET' : 'NOT SET'}</Lozenge> : '...'}{' '}
+        {state && !state.siteTokenSet && <Em>(using the app&apos;s own token, which only reaches the demo repositories)</Em>}
+      </Text>
+      <Text><Em>It is stored as an encrypted Forge secret, only ever sent to api.github.com, and never shown again.</Em></Text>
+      <Box>
+        <Label labelFor="ghtoken">GitHub token</Label>
+        <Textfield id="ghtoken" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_..." />
+      </Box>
+      <ButtonGroup>
+        <Button appearance="primary" onClick={() => save(token)} isDisabled={busy || !token}>Save token</Button>
+        {state?.siteTokenSet && <Button appearance="warning" onClick={() => save('')} isDisabled={busy}>Remove token</Button>}
+      </ButtonGroup>
+      <Result msg={msg} />
+      <Heading size="small">Check a repository</Heading>
+      <Box>
+        <Label labelFor="ghrepo">Repository (owner/repo)</Label>
+        <Textfield id="ghrepo" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="your-org/your-app" />
+      </Box>
+      <Inline><Button onClick={runCheck} isDisabled={busy || !repo}>Check access</Button></Inline>
+      {check?.error && <Result msg={{ ok: false, text: check.error }} />}
+      {check && !check.error && (
+        <SectionMessage appearance={check.read && check.workflow && check.canStart ? 'success' : 'warning'}>
+          <Text>
+            {check.read ? `Readable${check.private ? ' (private)' : ''}.` : 'Not readable.'} {check.note}
+          </Text>
+        </SectionMessage>
+      )}
+    </Stack>
+  );
+};
+
 const SamplesTab = ({ data, site }) => {
   const [project, setProject] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -385,6 +449,7 @@ const App = () => {
           <Tab>Policy</Tab>
           <Tab>Templates</Tab>
           <Tab>Search</Tab>
+          <Tab>GitHub access</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.200"><PassportTab data={data} site={site} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><ProjectsTab data={data} onChanged={load} /></Box></TabPanel>
@@ -392,6 +457,7 @@ const App = () => {
         <TabPanel><Box paddingBlock="space.200"><PolicyTab data={data} save={save} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><TemplatesTab data={data} save={save} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><SearchTab site={site} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.200"><GithubTab /></Box></TabPanel>
       </Tabs>
     </Stack>
   );
