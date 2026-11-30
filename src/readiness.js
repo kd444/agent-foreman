@@ -174,3 +174,20 @@ export const nextCriterionId = (contract) => {
   const max = contract.criteria.reduce((m, c) => Math.max(m, Number(String(c.id).replace(/\D/g, '')) || 0), 0);
   return `C${max + 1}`;
 };
+
+// One overall state per work item, for JQL (`foremanState = HOLLOW`), gadgets and filters.
+// The most serious open problem wins; PROVEN only when every criterion is proven.
+const SEVERITY = ['hollow', 'rejected', 'stale', 'challenged', 'unverified', 'missing'];
+export const searchState = (contract) => {
+  if (!contract || !contract.criteria?.length) return null;
+  const r = readiness(contract);
+  const states = contract.criteria.map((c) => criterionState(c, contract.evidence?.[c.id]));
+  const worst = SEVERITY.find((s) => states.includes(s));
+  return {
+    state: worst ? worst.toUpperCase() : 'PROVEN',
+    proven: r.proven,
+    total: r.total,
+    criteria: contract.criteria.map((c, i) => `${c.id}:${states[i].toUpperCase()}`),
+    updated: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  };
+};

@@ -183,6 +183,46 @@ const SamplesTab = ({ data, site }) => {
   );
 };
 
+
+// JQL over Foreman verdicts (issue property "foreman", indexed by manifest.yml).
+const QUERIES = [
+  ['Done, but not proven', 'status = Done AND foremanState != PROVEN'],
+  ['Hollow proofs', 'foremanState = HOLLOW'],
+  ['Changed since proven', 'foremanState = STALE'],
+  ['Proven', 'foremanState = PROVEN'],
+];
+const SearchTab = ({ site }) => {
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setBusy(true);
+    try {
+      const r = await invoke('refreshSearch');
+      setMsg(r.error ? { ok: false, text: r.error } : { ok: true, text: `Search fields refreshed on ${r.updated} work item(s)${r.failed ? `, ${r.failed} failed` : ''}.` });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const base = site ? `${site}/issues/?jql=` : null;
+  return (
+    <Stack space="space.150">
+      <Text>Foreman writes each work item's verdict into Jira's search index, so you can filter, build dashboards and use the verdict in automation:</Text>
+      <List type="unordered">
+        {QUERIES.map(([label, jql]) => (
+          <ListItem key={jql}>
+            <Text>
+              <Strong>{label}</Strong>: {base ? <Link href={`${base}${encodeURIComponent(jql)}`} openNewTab>{jql}</Link> : jql}
+            </Text>
+          </ListItem>
+        ))}
+      </List>
+      <Text>Fields: foremanState (PROVEN, HOLLOW, REJECTED, STALE, CHALLENGED, UNVERIFIED, MISSING), foremanProven, foremanTotal, foremanCriteria (for example "C1:HOLLOW") and foremanUpdated. Save a query as a filter to put it on a dashboard.</Text>
+      <Inline><Button onClick={refresh} isDisabled={busy}>{busy ? 'Refreshing…' : 'Refresh search fields'}</Button></Inline>
+      <Result msg={msg} />
+    </Stack>
+  );
+};
+
 const PolicyTab = ({ data, save }) => {
   const [mode, setMode] = useState(data.settings.policy.mode);
   const [label, setLabel] = useState(data.settings.policy.agentLabel);
@@ -281,11 +321,13 @@ const App = () => {
           <Tab>Sample data</Tab>
           <Tab>Policy</Tab>
           <Tab>Templates</Tab>
+          <Tab>Search</Tab>
         </TabList>
         <TabPanel><Box paddingBlock="space.200"><ProjectsTab data={data} onChanged={load} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><SamplesTab data={data} site={site} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><PolicyTab data={data} save={save} /></Box></TabPanel>
         <TabPanel><Box paddingBlock="space.200"><TemplatesTab data={data} save={save} /></Box></TabPanel>
+        <TabPanel><Box paddingBlock="space.200"><SearchTab site={site} /></Box></TabPanel>
       </Tabs>
     </Stack>
   );

@@ -48,7 +48,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 - **In the ticket:** each criterion in the Done Contract panel shows its state, the **Evidence** link to the GitHub Actions run, and the reason for the verdict.
   - A REJECTED criterion also quotes the failing Playwright line and links **Open CI job (screenshot + video in artifacts)**.
   - **Proof Snap** shows the frames Foreman judged inside the ticket: the real page next to the page with the promised text erased.
-- **In the run:** open the job `verify C1 criterion:<hash12>`. The steps are: Run criterion test → Counter-take: sabotaged page → Counter-take: base build → Integrity check.
+- **In the run:** open the job `verify C5 criterion:<hash12>`. The steps are: Start dependencies (only when the app uses another repo) → Run criterion test → Counter-take: sabotaged page → Counter-take: mutated response (only for an API promise) → Counter-take: base build → Integrity check. The job is numbered after the test file (C5), not the Jira criterion (C1); the criterion hash in the job name ties them together.
 - **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
 
 | HOLLOW | REJECTED | PROVEN |
@@ -84,6 +84,14 @@ Open **[Foreman demo] Refund API returns the full amount**. The criterion promis
    - Foreman changed `refundedCents` from 2000 to 4001 in the answer, and the test still passed.
    - The panel's Proof Snap shows the real answer next to the changed one.
 2. **Approve test** (main), then **Add proof** `https://github.com/kd444/foreman-demo-app/actions/runs/46304386188`. This gives **PROVEN**: the reviewer's test failed once the amount changed.
+
+## Search Foreman verdicts with JQL
+
+Jira settings → Apps → Agent Foreman → **Search** lists ready-made queries. The headline one:
+
+`status = Done AND foremanState != PROVEN`
+
+It finds Done work whose proof no longer holds, for example the cross-repo demo item once its API repo has changed. Fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria` (e.g. `"C1:HOLLOW"`) and `foremanUpdated`.
 
 ## Other routes
 

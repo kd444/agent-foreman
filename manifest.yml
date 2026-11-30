@@ -19,6 +19,27 @@ modules:
       label: Done Contract
       dynamicProperties:
         function: contextStatusFn
+  # JQL over Foreman verdicts: foremanState = HOLLOW, status = Done AND foremanState != PROVEN, ...
+  jira:entityProperty:
+    - key: foreman-search-state
+      entityType: issue
+      propertyKey: foreman
+      values:
+        - path: state
+          type: string
+          searchAlias: foremanState
+        - path: proven
+          type: number
+          searchAlias: foremanProven
+        - path: total
+          type: number
+          searchAlias: foremanTotal
+        - path: criteria
+          type: string
+          searchAlias: foremanCriteria
+        - path: updated
+          type: date
+          searchAlias: foremanUpdated
   jira:adminPage:
     - key: foreman-admin
       resource: admin

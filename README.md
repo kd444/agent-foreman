@@ -86,15 +86,34 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | `src/workflows.js` | Attach / detach / inspect the Done gate on a project's workflows |
 | `src/frontend/index.jsx` | UI Kit Done Contract panel |
 | `src/frontend/context.jsx` | Compact Done Contract summary in the issue sidebar |
-| `src/frontend/admin.jsx` | Admin page (settings, Sample data → Load demo) |
+| `src/frontend/admin.jsx` | Admin page (settings, Sample data → Load demo, Search) |
+| `src/drift.js`, `src/driftSweep.js` | Done isn't forever: compare proven criteria with later commits of repos they depend on (hourly) |
+| `src/verify/snap.js` | Proof Snap frames from the run's CI artifact |
 | `test/` | Unit tests (`node --test`) |
+
+## Forge modules and permissions
+
+| Module | Used for |
+| --- | --- |
+| `jira:issuePanel` | Done Contract panel: criteria, verdicts, Proof Snap, Approve test, Re-run |
+| `jira:issueContext` | Live status in the issue sidebar (`BLOCKED · C1 HOLLOW`, `READY 1/1`) |
+| `jira:workflowValidator` | The Done gate (fail-closed) |
+| `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
+| `jira:adminPage` | Protect projects, Load demo, Search help |
+| `rovo:agent` + actions | Agent Foreman in Rovo |
+| `rovo:mcp` | `get-contract`, `check-done-ready`, `submit-evidence` over Atlassian MCP |
+| `scheduledTrigger` | Hourly dependency check (Done isn't forever) |
+
+Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `storage:app`.
+
+External calls: `api.github.com` and `*.blob.core.windows.net` (GitHub's artifact and log storage). These are the only ones.
 
 ## States
 
 - **PROVEN**: the approved test passed, and the sabotage counter-take made it fail on an assertion
 - **HOLLOW**: the test passed, and still passed with the criterion's quoted text erased from the page. Done is blocked.
 - **REJECTED** — the approved test failed; the reason is stored
-- **STALE** — the criterion changed after the proof was recorded
+- **STALE**: the proof no longer covers the current promise. Either the criterion changed, a different test was approved, or a repo the criterion depends on changed since the proof ran
 - **NO PROOF** — nothing attached yet
 - **UNVERIFIED** — proof attached but could not be checked
 - **CHALLENGED** — a human reviewer challenged the proof in Jira

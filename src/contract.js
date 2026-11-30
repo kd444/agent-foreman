@@ -1,6 +1,6 @@
-import { kvs } from '@forge/kvs';
-import { fetch } from '@forge/api';
-import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES } from './readiness.js';
+import { kvs, WhereConditions } from '@forge/kvs';
+import api, { fetch, route } from '@forge/api';
+import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './readiness.js';
 import { verifyEvidence } from './verify/index.js';
 import { fetchTestForApproval, currentApproval } from './verify/github.js';
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
@@ -16,7 +16,45 @@ export const loadContract = async (issueKey) => (await kvs.get(keyFor(issueKey))
 export const saveContract = async (contract) => {
   contract.updatedAt = new Date().toISOString();
   await kvs.set(keyFor(contract.issueKey), contract);
+  await publishSearchState(contract);
   return contract;
+};
+
+// Mirrors the verdict into the issue property "foreman", which manifest.yml indexes for JQL:
+// foremanState = HOLLOW, foremanProven, foremanTotal, foremanCriteria ~ "C1:STALE", foremanUpdated.
+// Best effort: a failed write never blocks saving the contract (the panel and gate read KVS).
+export const publishSearchState = async (contract) => {
+  const value = searchState(contract);
+  if (!value) return false;
+  try {
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${contract.issueKey}/properties/foreman`, {
+      method: 'PUT',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(value),
+    });
+    return res.status === 200 || res.status === 201;
+  } catch (e) {
+    console.warn('foreman search property not written', contract.issueKey, String(e?.message || e).slice(0, 120));
+    return false;
+  }
+};
+
+// Re-publishes the search property for every stored contract (admin "Refresh search fields").
+export const republishAllSearchStates = async () => {
+  let cursor;
+  let done = 0;
+  let failed = 0;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith('contract:')).limit(50);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    for (const r of page.results || []) {
+      if (await publishSearchState(r.value)) done += 1;
+      else failed += 1;
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { ok: true, updated: done, failed };
 };
 
 // Spike seeding (ops web trigger). Overwrites any existing contract.

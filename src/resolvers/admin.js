@@ -6,7 +6,7 @@ import api, { route } from '@forge/api';
 import { loadSettings, saveSettings, loadProjectSettings } from '../settings.js';
 import { gateStatus, attachGate, detachGate } from '../workflows.js';
 import { createSampleIssues, loadDemo } from '../samples.js';
-import { createContract, approveTest, addEvidence, sweepDependencies } from '../contract.js';
+import { createContract, approveTest, addEvidence, sweepDependencies, republishAllSearchStates } from '../contract.js';
 import { transitionToDone } from '../jira.js';
 
 const resolver = new Resolver();
@@ -68,6 +68,9 @@ resolver.define('loadDemo', adminOnly(async ({ payload, context }) =>
 
 // "Done isn't forever": check every item whose criteria depend on other repos, now.
 resolver.define('checkDoneItems', adminOnly(async ({ context }) => sweepDependencies(actorOf(context))));
+
+// Re-write the JQL search property ("foreman") for every stored contract.
+resolver.define('refreshSearch', adminOnly(async () => republishAllSearchStates()));
 
 resolver.define('saveSettings', adminOnly(async ({ payload, context }) => {
   const patch = {};

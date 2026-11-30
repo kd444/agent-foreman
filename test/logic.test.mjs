@@ -199,3 +199,23 @@ test('re-approving a different test makes a proven build-green verdict stale', a
   assert.equal(cs(c.criteria[0], c.evidence.C1), 'stale');
   assert.equal(rd(c).ready, false);
 });
+
+test('searchState: the most serious open problem wins; PROVEN only when all proven', async () => {
+  const { searchState, buildContract: bc } = await import('../src/readiness.js');
+  assert.equal(searchState(null), null);
+  const c = bc('X-1', [{ text: 'a', proofRule: 'pr-merged' }, { text: 'b', proofRule: 'pr-merged' }], actor);
+  let s = searchState(c);
+  assert.equal(s.state, 'MISSING');
+  assert.deepEqual(s.criteria, ['C1:MISSING', 'C2:MISSING']);
+  assert.match(s.updated, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  c.evidence.C1 = ev(1, 'verified');
+  c.evidence.C2 = { ...ev(1, 'rejected'), verification: { status: 'rejected', details: { hollow: { mode: 'sabotage' } } } };
+  s = searchState(c);
+  assert.equal(s.state, 'HOLLOW');
+  assert.equal(s.proven, 1);
+  assert.equal(s.total, 2);
+  c.evidence.C2 = ev(1, 'verified');
+  assert.equal(searchState(c).state, 'PROVEN');
+  c.evidence.C2 = { ...ev(1, 'verified'), drift: { repo: 'o/r', from: 'a', files: ['x'] } };
+  assert.equal(searchState(c).state, 'STALE');
+});
