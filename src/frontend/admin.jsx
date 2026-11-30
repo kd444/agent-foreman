@@ -124,7 +124,7 @@ const DemoLoader = ({ options, site, onLoaded }) => {
         and the password reset again after a healer agent edited the failing test until CI went green (approve branch agent/reset-healed to see Foreman refuse it).
       </Text>
       <Box>
-        <Label labelFor="dproject">Project (company-managed works best)</Label>
+        <Label labelFor="dproject">Project (team-managed or company-managed)</Label>
         <Select inputId="dproject" options={options} value={project} onChange={setProject} />
       </Box>
       <Inline><Button appearance="primary" onClick={go} isDisabled={busy}>{busy ? 'Loading...' : 'Load demo'}</Button></Inline>

@@ -112,7 +112,8 @@ export const passportModel = ({ demo, events }, site = '') => {
     {
       n: 5, id: 'mcp', title: 'Agents can ask, but not approve', ticket: r.hollow, url: browse(r.hollow),
       try: [
-        'Connect an MCP client to Foreman (Atlassian MCP):',
+        'Once, as a site admin: admin.atlassian.com → Apps → Sites → your site → Connected apps → Agent Foreman → View app details → Tools → turn on exposing tools to MCP-compatible apps (off by default).',
+        'Connect an MCP client to Foreman (Atlassian MCP), then authenticate (/mcp in Claude Code) and pick this site:',
         `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/${APP_ID}`,
         `Then ask: "Use the foreman tools: is ${r.hollow} ready for Done? If not, what should I do?"`,
       ],

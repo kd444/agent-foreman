@@ -28,6 +28,14 @@ Jira settings → Apps → **Agent Foreman** opens on the **Judge passport** tab
 
 At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is stamped when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
 
+## Why Agent Foreman asks for these permissions
+
+- **View Jira issue data / Create and manage issues:** read the work item, create the Load demo items, and comment when a Done item goes stale.
+- **View user profiles:** show who added proof or approved a test.
+- **Manage Jira global settings:** attach the Done gate (a workflow validator) to the project's transitions into Done. Nothing else in Jira's settings is touched.
+- **App Storage:** Done Contracts, verdicts and saved Proof Snap frames.
+- **Share data with 2 domains:** `api.github.com` (read CI runs, logs and test files) and GitHub's artifact storage host (download the run's screenshots and recordings). Nothing is sent to an AI service.
+
 ## Load demo
 
 Jira settings → Apps → **Agent Foreman** → **Judge passport** (or **Sample data**) → pick a project → **Load demo**. In one click it:
