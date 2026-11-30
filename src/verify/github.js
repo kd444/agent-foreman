@@ -158,7 +158,9 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (runRes.status !== 200) return { ...ghTrouble(runRes.status, 'workflow run'), details: { ...details, apiCalls: gh.calls() } };
   const run = runRes.body;
   Object.assign(details, { headSha: run.head_sha, branch: run.head_branch, event: run.event, runConclusion: run.conclusion, startedAt: run.run_started_at });
-  if (run.name !== WORKFLOW_NAME || !String(run.path || '').startsWith(WORKFLOW_PATH)) {
+  // The workflow file decides it. A run started from Jira is titled "Foreman Verify <run id>", and
+  // GitHub reports that title as the run's name, so the name only has to start with it.
+  if (!String(run.name || '').startsWith(WORKFLOW_NAME) || !String(run.path || '').startsWith(WORKFLOW_PATH)) {
     return done('rejected', `Run is "${run.name}" (${run.path}), not the ${WORKFLOW_NAME} workflow`);
   }
   if (run.status !== 'completed') return done('unverified', `Run is still ${run.status}`);

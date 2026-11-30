@@ -150,13 +150,15 @@ export const rerunCriterion = async (issueKey, criterionId, actor) => {
   const sameRepo = !details.repo || details.repo.toLowerCase() === String(approval.repo).toLowerCase();
   const ref = (sameRepo && details.branch) || approval.ref || 'main';
   const since = new Date().toISOString();
-  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId }, { token: githubToken() });
+  // A per-run id in the run's title, so two people re-running at once each follow their own run.
+  const runId = `${issueKey}-${criterionId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId, runId }, { token: githubToken() });
   if (dispatched.error) return dispatched;
   contract.history.push({
     at: since, actor, event: 'verify-dispatched', criterionId,
     repo: dispatched.repo, ref: dispatched.ref, actionsUrl: dispatched.actionsUrl,
   });
-  contract.pendingRuns = { ...(contract.pendingRuns || {}), [criterionId]: { repo: dispatched.repo, ref: dispatched.ref, since, actor } };
+  contract.pendingRuns = { ...(contract.pendingRuns || {}), [criterionId]: { repo: dispatched.repo, ref: dispatched.ref, since, actor, runId: dispatched.runId || null } };
   await saveContract(contract);
   return { ok: true, criterionId, ...dispatched, readiness: readiness(contract) };
 };
@@ -167,7 +169,7 @@ export const rerunStatus = async (issueKey, criterionId, actor) => {
   const contract = await loadContract(issueKey);
   const pending = contract?.pendingRuns?.[criterionId];
   if (!pending) return { phase: 'none' };
-  const found = await findDispatchedRun({ repo: pending.repo, ref: pending.ref, since: pending.since }, { fetch, token: githubToken() });
+  const found = await findDispatchedRun({ repo: pending.repo, ref: pending.ref, since: pending.since, runId: pending.runId || null }, { fetch, token: githubToken() });
   if (found.error) return { phase: 'waiting', note: found.error };
   if (!found.run) {
     const ageMs = Date.now() - Date.parse(pending.since);

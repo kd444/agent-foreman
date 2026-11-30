@@ -6,11 +6,14 @@ const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const REF_RE = /^[\w./-]+$/;
 
 /**
- * @param {{ repo: string, ref?: string, criterionId?: string }} args
+ * `runId` (optional) is sent as the workflow's foreman_run_id input and ends up in the run's title,
+ * so findDispatchedRun can pick out exactly this run. Branches whose workflow predates that input
+ * reject it (422); then the dispatch is retried without it and `runId` is dropped from the result.
+ * @param {{ repo: string, ref?: string, criterionId?: string, runId?: string }} args
  * @param {{ fetch?: typeof fetch, token?: string|null }} deps
  * @returns {Promise<{ ok: true, repo: string, ref: string, workflow: string, criterionId?: string, actionsUrl: string } | { error: string }>}
  */
-export const dispatchForemanVerify = async ({ repo, ref, criterionId }, deps = {}) => {
+export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId }, deps = {}) => {
   const cleanRepo = String(repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
   const cleanRef = String(ref || 'main').trim() || 'main';
   const id = criterionId ? String(criterionId).trim().toUpperCase() : null;
@@ -22,10 +25,9 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId }, deps = {
   const fetchFn = deps.fetch || fetch;
   const [owner, name] = cleanRepo.split('/');
   const url = `https://api.github.com/repos/${owner}/${name}/actions/workflows/${encodeURIComponent(WORKFLOW_PATH.split('/').pop())}/dispatches`;
-  // Full matrix run; criterionId is only for the panel message / history (workflow has no inputs yet).
-  const body = { ref: cleanRef };
-
-  const res = await fetchFn(url, {
+  // Full matrix run; criterionId is only for the panel message / history.
+  const cleanRunId = runId && /^[\w-]{1,64}$/.test(String(runId)) ? String(runId) : null;
+  const post = (body) => fetchFn(url, {
     method: 'POST',
     headers: {
       Accept: 'application/vnd.github+json',
@@ -36,6 +38,18 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId }, deps = {
     },
     body: JSON.stringify(body),
   });
+  // GitHub occasionally answers a dispatch with a 5xx; try once more. A duplicate run is harmless:
+  // runs are matched by their id, and both test the same commit.
+  const send = async (body) => {
+    const first = await post(body);
+    return first.status >= 500 ? post(body) : first;
+  };
+  let sentRunId = cleanRunId;
+  let res = await send(cleanRunId ? { ref: cleanRef, inputs: { foreman_run_id: cleanRunId } } : { ref: cleanRef });
+  if (res.status === 422 && cleanRunId) {
+    sentRunId = null;
+    res = await send({ ref: cleanRef });
+  }
 
   if (res.status === 204 || res.status === 200) {
     return {
@@ -44,6 +58,7 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId }, deps = {
       ref: cleanRef,
       workflow: WORKFLOW_PATH,
       criterionId: id || undefined,
+      runId: sentRunId || undefined,
       actionsUrl: `https://github.com/${cleanRepo}/actions/workflows/${WORKFLOW_PATH.split('/').pop()}`,
     };
   }
@@ -61,11 +76,12 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId }, deps = {
 };
 
 /**
- * Finds the Foreman Verify run that a dispatch started: the newest workflow_dispatch run on that
- * branch created at or after `since` (GitHub's dispatch call doesn't return a run id).
+ * Finds the Foreman Verify run that a dispatch started (GitHub's dispatch call doesn't return a run
+ * id). With `runId`, it is the run whose title carries that id. Without it (older branches), it is
+ * the newest workflow_dispatch run on that branch created at or after `since`.
  * Returns { run: { id, status, conclusion, html_url, head_sha } | null } or { error }.
  */
-export const findDispatchedRun = async ({ repo, ref, since }, deps = {}) => {
+export const findDispatchedRun = async ({ repo, ref, since, runId }, deps = {}) => {
   const fetchFn = deps.fetch || fetch;
   const token = deps.token || null;
   const workflow = encodeURIComponent(WORKFLOW_PATH.split('/').pop());
@@ -77,6 +93,7 @@ export const findDispatchedRun = async ({ repo, ref, since }, deps = {}) => {
   const sinceMs = Date.parse(since) - 15000; // allow small clock differences
   const runs = ((await res.json()).workflow_runs || [])
     .filter((r) => Date.parse(r.created_at) >= sinceMs)
+    .filter((r) => !runId || String(r.display_title || '').split(/\s+/).includes(runId))
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const r = runs[0];
   return { run: r ? { id: r.id, status: r.status, conclusion: r.conclusion, html_url: r.html_url, head_sha: r.head_sha } : null };

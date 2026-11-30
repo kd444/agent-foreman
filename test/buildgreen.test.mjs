@@ -351,3 +351,18 @@ test('both page and API counter-takes caught -> verified, reason names both', as
   assert.equal(v.status, 'verified');
   assert.match(v.reason, /removed from the page and with the API's promised value changed/);
 });
+
+test('a re-run started from Jira is titled "Foreman Verify <id>" and is judged normally', async () => {
+  const routes = greenRun(930001, { sabotage: 'success', base: 'success' });
+  routes[`${REPO}/actions/runs/930001`] = simRun(930001, MAIN, 'success', { name: 'Foreman Verify FMN-44-C1-mx2rwdbgh2oz' });
+  const { v } = await check('930001', routes);
+  assert.equal(v.status, 'verified');
+});
+
+test('another workflow that borrows the Foreman Verify name is still rejected', async () => {
+  const routes = greenRun(930002, { sabotage: 'success', base: 'success' });
+  routes[`${REPO}/actions/runs/930002`] = simRun(930002, MAIN, 'success', { name: 'Foreman Verify', path: '.github/workflows/fake.yml' });
+  const { v } = await check('930002', routes);
+  assert.equal(v.status, 'rejected');
+  assert.match(v.reason, /not the Foreman Verify workflow/);
+});
