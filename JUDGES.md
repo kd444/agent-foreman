@@ -14,7 +14,7 @@
 
 ## Install
 
-Install with the sharing link in [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md) (Distribution = Sharing with anyone · Jira). Accept the scopes for your site.
+Install with the sharing link in [docs/INSTALL.md](docs/INSTALL.md) (Distribution = Sharing with anyone · Jira). Accept the scopes for your site.
 
 ## Start here: the Guided tour (about 10 minutes)
 
@@ -26,7 +26,7 @@ Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. P
 4. An edited test can't become the judge (healer refusal).
 5. Agents can ask over MCP, but not approve.
 
-At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is stamped when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
+At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is checked off when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
 
 ## The project tab: is Done really done?
 
@@ -47,7 +47,7 @@ Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.co
 - **View Jira issue data / Create and manage issues:** read the work item, create the Load demo items, and comment when a Done item goes stale.
 - **View user profiles:** show who added proof or approved a test.
 - **Manage Jira global settings:** attach the Done gate (a workflow validator) to the project's transitions into Done. Nothing else in Jira's settings is touched.
-- **App Storage:** Done Contracts, verdicts and saved Proof Snap frames.
+- **App Storage:** Done Contracts, verdicts and saved proof frames.
 - **Share data with 2 domains:** `api.github.com` (read CI runs, logs and test files) and GitHub's artifact storage host (download the run's screenshots and recordings). Nothing is sent to an AI service.
 
 ## Load demo
@@ -68,10 +68,10 @@ Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 
 1. **HOLLOW.** The coding agent's API-only test passed, but Foreman reran it with "$80.00" removed from the page and it *still* passed. Move the item to Done → refused: `Blocked by Agent Foreman: C1 (hollow proof)`.
 2. **Approve test.** In the Done Contract panel click **Approve test** → **Approve this test** (defaults to `main`). This approves the reviewed test that checks the order total on screen; its git blob SHA is pinned, and the old HOLLOW verdict turns **STALE** (it was checked against a test that is no longer approved).
-3. **REJECTED.** **Add proof** → paste
+3. **REJECTED.** **Add proof by URL** → paste
    `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438`
    (the agent's buggy total) → REJECTED: "'$80.00' didn't appear within 2 seconds".
-4. **PROVEN.** **Add proof** → paste
+4. **PROVEN.** **Add proof by URL** → paste
    `https://github.com/kd444/foreman-demo-app/actions/runs/46197129899`
    (the agent's fix) → PROVEN: the test passed, and failed when the page was sabotaged and on the old code.
 5. **Done.** Move the item to Done → allowed.
@@ -82,7 +82,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 
 - **In the ticket:** each criterion in the Done Contract panel shows its state, the **Evidence** link to the GitHub Actions run, and the reason for the verdict.
   - A REJECTED criterion also quotes the failing Playwright line and links **Open CI job (screenshot + video in artifacts)**.
-  - **Proof Reel** plays inside the ticket: the approved test's own CI recordings, the real page next to the page with the promised text erased, looping, with each result. **Show still frames** switches to the stills (Proof Snap).
+  - **Proof Reel** plays inside the ticket: the approved test's own CI recordings, the real page next to the page with the promised text erased, looping, with each result. **Show still frames** switches to the stills.
 - **In the run:** open the job `verify C5 criterion:<hash12>`. The steps are: Start dependencies (only when the app uses another repo) → Run criterion test → Counter-take: sabotaged page → Counter-take: mutated response (only for an API promise) → Counter-take: base build → Integrity check. The job is numbered after the test file (C5), not the Jira criterion (C1); the criterion hash in the job name ties them together.
 - **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
 
@@ -94,7 +94,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 
 **Watch a live run:** press **Re-run C1** on a SAVE20 item.
 - Foreman starts a fresh Foreman Verify run on the proof's own commit and follows it.
-- After about 3 minutes, the panel updates by itself with the new run's verdict, evidence link and Proof Snap.
+- After about 3 minutes, the panel updates by itself with the new run's verdict, evidence link and Proof Reel.
 
 ## Try to fool Foreman (about 1 minute per try)
 
@@ -120,7 +120,7 @@ Open **[Foreman demo] SAVE20 total, with the discount API in its own repo**. It 
    - The panel names the commit and the files it touched.
    - Foreman adds a comment to the Done item.
    - The same check also runs every hour.
-2. **Re-run C1.** Foreman starts a fresh Foreman Verify run, which starts the API at its current commit. About 3 minutes later the panel shows **PROVEN** again, "Proven against kd444/foreman-demo-api@6fc1c42", with a new Proof Snap.
+2. **Re-run C1.** Foreman starts a fresh Foreman Verify run, which starts the API at its current commit. About 3 minutes later the panel shows **PROVEN** again, "Proven against kd444/foreman-demo-api@6fc1c42", with a new Proof Reel.
 
 What it caught on the way, as recorded runs:
 - The API's "v2" commit (`462ed31`) renamed `totalCents`, and the checkout test failed on it ([run 46302639858](https://github.com/kd444/foreman-demo-app/actions/runs/46302639858)).
@@ -133,7 +133,7 @@ Open **[Foreman demo] Refund API returns the full amount**. The criterion promis
 1. **HOLLOW.**
    - The agent's test only checked that the refund API answered 200.
    - Foreman changed `refundedCents` from 2000 to 4001 in the answer, and the test still passed.
-   - The panel's Proof Snap shows the real answer next to the changed one.
+   - The panel shows the real answer next to the changed one.
 2. **Approve test** (main), then **Add proof** `https://github.com/kd444/foreman-demo-app/actions/runs/46304386188`. This gives **PROVEN**: the reviewer's test failed once the amount changed.
 
 ## Healer watchdog: an edited test can't become the judge (about 1 minute)
@@ -180,4 +180,4 @@ It finds Done work whose proof no longer holds, for example the cross-repo demo 
 - REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/46196990438
 - PROVEN run: https://github.com/kd444/foreman-demo-app/actions/runs/46197129899
 - Password-reset REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/43764139646
-- Install link: [docs/FRESH_INSTALL.md](docs/FRESH_INSTALL.md)
+- Install link: [docs/INSTALL.md](docs/INSTALL.md)

@@ -71,11 +71,11 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | --- | --- | --- |
 | ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
 
-**Proof Reel** plays inside the ticket: Foreman Verify stacks Playwright's two recordings of the approved test (real page | quoted text erased) into a small looping WebP (`foreman/proof-reel.mjs` in the demo app). **Proof Snap** shows the still frames. Both come from the run's CI artifact (`src/verify/snap.js`) and are saved, so they outlive GitHub's 30-day retention. Demo runs that predate the reel get one built by the same script from their saved artifact (`scripts/build-snaps.mjs`).
+**Proof Reel** plays inside the ticket: Foreman Verify stacks Playwright's two recordings of the approved test (real page | quoted text erased) into a small looping WebP (`foreman/proof-reel.mjs` in the demo app). **Show still frames** shows the stills. Both come from the run's CI artifact (`src/verify/snap.js`) and are saved, so they outlive GitHub's 30-day retention. The demo runs' reels are rebuilt by the same script from their saved artifacts (`scripts/build-snaps.mjs`).
 
 | HOLLOW | PROVEN |
 | --- | --- |
-| ![Proof Snap, HOLLOW](docs/images/proof-snap-hollow.png) | ![Proof Snap, PROVEN](docs/images/proof-snap-proven.png) |
+| ![Proof frames, HOLLOW](docs/images/proof-snap-hollow.png) | ![Proof frames, PROVEN](docs/images/proof-snap-proven.png) |
 
 ![Playwright report from CI, with the failing assertion and the screenshot at $100.00](docs/images/ci-report-failure.png)
 
@@ -88,8 +88,8 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | `src/readiness.js` | Pure readiness logic: verdicts, gate message |
 | `src/gate.js`, `src/gateLogic.js` | The Done gate (`jira:workflowValidator`), fail-closed on read errors |
 | `src/verify/` | Evidence verification, including Foreman Verify run parsing and Hollow Proof counter-takes |
-| `src/verify/snap.js`, `src/snaps/` | Proof Snap: frames from the run's CI artifact, cropped and saved; bundled copies for the demo runs |
-| `src/actions.js` | Rovo / MCP actions: get-contract, check-done-ready, submit-evidence, move-to-done |
+| `src/verify/snap.js`, `src/snaps/` | Proof frames and Proof Reel: frames from the run's CI artifact, cropped and saved; bundled copies for the demo runs |
+| `src/actions.js` | Rovo / MCP actions: get-contract, check-done-ready, submit-evidence, request-rerun, rerun-status, challenge-criterion, edit-criterion (text only), move-to-done. Each checks the caller's Jira permissions first (`src/access.js`). |
 | `src/contextStatus.js` | Live lozenge for the issue sidebar item (e.g. `BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `src/samples.js` | Admin sample data; `loadDemo` attaches the gate and creates the SAVE20 and password-reset demo items |
 | `src/workflows.js` | Attach / detach / inspect the Done gate on a project's workflows |
@@ -97,20 +97,20 @@ Each verdict links a real GitHub Actions run, and each run keeps the Playwright 
 | `src/frontend/context.jsx` | Compact Done Contract summary in the issue sidebar |
 | `src/frontend/admin.jsx` | Admin page (settings, Sample data → Load demo, Search) |
 | `src/drift.js`, `src/driftSweep.js` | Done isn't forever: compare proven criteria with later commits of repos they depend on (hourly) |
-| `src/verify/snap.js` | Proof Snap frames from the run's CI artifact |
+| `src/verify/snap.js` | Proof frames and Proof Reel from the run's CI artifact |
 | `test/` | Unit tests (`node --test`) |
 
 ## Forge modules and permissions
 
 | Module | Used for |
 | --- | --- |
-| `jira:issuePanel` | Done Contract panel: criteria, verdicts, Proof Snap, Approve test, Re-run |
+| `jira:issuePanel` | Done Contract panel: criteria, verdicts, Proof Reel, Approve test, Re-run, Try to fool Foreman |
 | `jira:issueContext` | Live status in the issue sidebar (`BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `jira:workflowValidator` | The Done gate (fail-closed) |
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
 | `jira:projectPage` | The Agent Foreman project tab: every Done Contract worst first, verdict tiles, Done-but-not-proven, guided tour, Proof Reel per item |
 | `jira:adminPage` | Guided tour (Load demo + guided stops), Protect projects, Search help, GitHub access (per-site token) |
-| `rovo:agent` + actions | Agent Foreman in Rovo |
+| `rovo:agent` + actions | Agent Foreman in Rovo (the MCP tools plus challenge, reword and move-to-Done; none can approve a test) |
 | `rovo:mcp` | `get-contract`, `check-done-ready` (with fix advice), `request-rerun`, `rerun-status`, `submit-evidence` over Atlassian MCP |
 | `rovo:skill` | `foreman-prove-it`: the ask, fix, re-run, never-approve loop for the Rovo agent |
 | `scheduledTrigger` | Hourly dependency check (Done isn't forever) |

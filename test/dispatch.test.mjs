@@ -4,6 +4,7 @@ import { dispatchForemanVerify } from '../src/verify/dispatch.js';
 
 test('dispatchForemanVerify: validates repo and requires token', async () => {
   assert.equal((await dispatchForemanVerify({ repo: 'bad' }, { token: 'x' })).error.includes('owner/repo'), true);
+  assert.equal((await dispatchForemanVerify({ repo: 'acme/shop' }, {})).error.includes('GitHub access'), true);
 });
 
 test('dispatchForemanVerify: posts workflow_dispatch and returns actions URL', async () => {
@@ -13,6 +14,7 @@ test('dispatchForemanVerify: posts workflow_dispatch and returns actions URL', a
     return { status: 204, text: async () => '' };
   };
   const r = await dispatchForemanVerify(
+    { repo: 'acme/shop', ref: 'main', criterionId: 'c3' },
     { fetch: fakeFetch, token: 'tok' },
   );
   assert.equal(r.ok, true);
@@ -25,10 +27,12 @@ test('dispatchForemanVerify: posts workflow_dispatch and returns actions URL', a
 
 test('dispatchForemanVerify: maps 404 and 403', async () => {
   const r404 = await dispatchForemanVerify(
+    { repo: 'acme/shop' },
     { token: 't', fetch: async () => ({ status: 404, text: async () => '' }) },
   );
   assert.ok(r404.error.includes('not found'));
   const r403 = await dispatchForemanVerify(
+    { repo: 'acme/shop' },
     { token: 't', fetch: async () => ({ status: 403, text: async () => '' }) },
   );
   assert.ok(r403.error.includes('refused'));

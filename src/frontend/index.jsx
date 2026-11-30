@@ -88,9 +88,9 @@ const ChallengeForm = ({ row, onDone, onClose }) => {
   );
 };
 
-// Proof Snap: the frames behind a Foreman Verify verdict, from the run's own CI artifact.
+// Proof frames: the stills behind a Foreman Verify verdict, from the run's own CI artifact.
 const SNAP_STATES = ['proven', 'hollow', 'rejected'];
-// API version of Proof Snap: what the API really answered next to what Foreman changed it to.
+// API version of the proof frames: what the API really answered next to what Foreman changed it to.
 const ApiSnap = ({ row, m }) => {
   const field = m.jsonPath.replace(/^\$\./, '');
   const result = row.state === 'hollow' ? '\u2713 still passed \u2192 HOLLOW' : row.state === 'proven' ? '\u2717 failed \u2192 the test can fail' : null;
