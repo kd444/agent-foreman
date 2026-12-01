@@ -1,5 +1,5 @@
 // "Create sample issues" for the admin page: 3 work items with Done Contracts, created as the admin.
-import api, { route } from '@forge/api';
+import api, { route, getAppContext } from '@forge/api';
 import { createContract } from './contract.js';
 import { templateForIssueType } from './settingsModel.js';
 
@@ -73,6 +73,35 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 //     REJECTED on the buggy total and PROVEN on the fix, after which Done is allowed.
 const REPO = 'kd444/foreman-demo-app';
 const run = (id) => `https://github.com/${REPO}/actions/runs/${id}`;
+
+// Jira hides an app's issue panel on a work item until someone opens it from the app actions button,
+// and remembers that it was opened in two issue properties. Load demo sets them, so each demo item
+// opens with its Done Contract panel already showing. Best effort: the panel can still be opened by
+// hand if this fails.
+const PANEL_KEY = 'foreman-contract-panel';
+export const panelPropertyKey = (appAri, environmentAri, moduleKey = PANEL_KEY) => {
+  const appId = String(appAri || '').match(/[0-9a-f-]{36}/)?.[0];
+  const envId = String(environmentAri || '').match(/[0-9a-f-]{36}(?!.*[0-9a-f-]{36})/)?.[0];
+  return appId && envId && appId !== envId ? `ari:cloud:ecosystem::extension/${appId}/${envId}/static/${moduleKey}` : null;
+};
+export const openPanel = async (issueKey, now = Date.now()) => {
+  try {
+    const ctx = getAppContext();
+    const key = panelPropertyKey(String(ctx?.appAri?.toString?.() ?? ctx?.appAri ?? ''), String(ctx?.environmentAri?.toString?.() ?? ctx?.environmentAri ?? ''));
+    if (!key) return false;
+    const put = (prop, value) => api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/properties/${prop}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+    });
+    const id = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+    const a = await put(key, [{ added: now, id, collapsed: false }]);
+    await put('issue.content.panel.customised.flag', { createdOn: new Date(now).toISOString() });
+    return a.status < 300;
+  } catch (e) {
+    console.warn('could not open the panel on', issueKey, String(e?.message || e).slice(0, 120));
+    return false;
+  }
+};
+
 export const DEMO_CASES = [
   {
     summary: '[Foreman demo] Apply discount code SAVE20 at checkout',
@@ -164,6 +193,7 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
     }
     keys.push(r.body.key);
   }
+  await Promise.all(keys.map((k) => openPanel(k)));
   const prepare = async (demo, key) => {
     try {
       const c = await create(key, demo.criteria, actor, null);

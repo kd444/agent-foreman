@@ -52,3 +52,11 @@ test('a re-run follows the newest approval, not an older proof', async () => {
   assert.equal(rerunRef({ repo: 'kd444/foreman-demo-app', ref: 'agent/mcp-fix', at: '2026-12-01T11:00:00Z' }, ev), 'agent/mcp-fix');
   assert.equal(rerunRef({ repo: 'kd444/foreman-demo-app', ref: 'main' }, null), 'main');
 });
+
+test('the panel property key is built from the app and environment ids', async () => {
+  const { panelPropertyKey } = await import('../src/samples.js');
+  const app = 'ari:cloud:ecosystem::app/84dc554b-9ad6-4e19-a05c-89cf0a2be268';
+  const env = 'ari:cloud:ecosystem::environment/84dc554b-9ad6-4e19-a05c-89cf0a2be268/cf1316f6-d72c-4973-b3ea-204e56c788f9';
+  assert.equal(panelPropertyKey(app, env), 'ari:cloud:ecosystem::extension/84dc554b-9ad6-4e19-a05c-89cf0a2be268/cf1316f6-d72c-4973-b3ea-204e56c788f9/static/foreman-contract-panel');
+  assert.equal(panelPropertyKey('', env), null);
+});
