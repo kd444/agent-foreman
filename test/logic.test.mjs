@@ -241,6 +241,13 @@ test('advice: reason codes, fix hints and next tools; never an approve tool', as
   assert.match(failed.fixHint, /Fix the code \(not the test\)/);
   assert.deepEqual(failed.allowedNextTools, ['request-rerun', 'rerun-status']);
 
+  const rej = (reason) => adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, reason, details: { approvedTestHash: 'b' } } });
+  const notApproved = rej("Test file at the run's commit differs from the approved test");
+  assert.equal(notApproved.reasonCode, 'TEST_NOT_APPROVED');
+  assert.match(notApproved.fixHint, /A person approves this version/);
+  assert.ok(!notApproved.allowedNextTools.includes('request-rerun'), 'a re-run cannot fix a missing approval');
+  assert.equal(rej("Run's commit changes protected Foreman files vs main: playwright.config.ts").reasonCode, 'PROTECTED_FILES_CHANGED');
+
   const drift = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, drift: { repo: 'kd444/foreman-demo-api', files: ['server.js'] }, verification: { status: 'verified', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b' } } });
   assert.equal(drift.reasonCode, 'DEPENDENCY_CHANGED');
 

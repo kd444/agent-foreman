@@ -63,6 +63,21 @@ export const adviseCriterion = (criterion, evidence) => {
     };
   }
   if (state === 'rejected') {
+    // Not every rejection is a failing test: say which kind it is, so an agent doesn't "fix" code
+    // that isn't broken.
+    const why = String(verificationReason(criterion, evidence) || '');
+    if (/differs from the approved test|does not exist at the run's commit/.test(why)) {
+      return { ...base, reasonCode: 'TEST_NOT_APPROVED', fixHint: `The test in that run isn't the approved version (${why}). A person approves this version in the Jira Done Contract panel (Approve test, with your branch); then call request-rerun. Agents cannot approve tests.`, allowedNextTools: next('get-contract') };
+    }
+    if (/protected Foreman files/.test(why)) {
+      return { ...base, reasonCode: 'PROTECTED_FILES_CHANGED', fixHint: `${why}. Undo those changes on your branch, push, then call request-rerun.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+    }
+    if (/different version of this criterion/.test(why)) {
+      return { ...base, reasonCode: 'CRITERION_CHANGED', fixHint: 'The run tested an older wording of this criterion. The test must match the current text, and a human must approve it.', allowedNextTools: next('get-contract') };
+    }
+    if (/not the Foreman Verify workflow|approved test lives in|Run is from/.test(why)) {
+      return { ...base, reasonCode: 'WRONG_RUN', fixHint: `${why}. Use a Foreman Verify run of the approved test's repo, or call request-rerun.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+    }
     const failure = d.failure?.summary ? ` CI said: ${d.failure.summary}.` : '';
     return { ...base, reasonCode: 'TEST_FAILED', fixHint: `The approved test failed on your code.${failure} Fix the code (not the test), push, then call request-rerun.`, allowedNextTools: next('request-rerun', 'rerun-status') };
   }

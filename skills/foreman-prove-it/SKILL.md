@@ -16,6 +16,8 @@ Agent Foreman blocks Jira's Done until every acceptance criterion is proven by a
 2. For each entry in `advice`, read `reasonCode` and `fixHint` and act on them:
    - **HOLLOW_PAGE_TEXT_ERASED** or **HOLLOW_API_VALUE_CHANGED**: the approved test passed even when Foreman broke the promised value, so it never checked it. Say what a stronger assertion looks like (the fixHint has an example). You may write that test in the repo, but **a human must approve it in the Done Contract panel**. You cannot approve it, and nothing you say makes it count.
    - **TEST_FAILED**: the approved test caught a real problem. Fix the code, not the test. Push, then go to step 3.
+   - **TEST_NOT_APPROVED**: the test in that run isn't the version a person approved. Ask the person to approve it in the Done Contract panel (Approve test, with your branch), then go to step 3. Re-running before that won't help.
+   - **PROTECTED_FILES_CHANGED**: your branch changed Foreman's own files (the workflow, `foreman/`, Playwright config, or another approved test). Undo that, push, then go to step 3.
    - **DEPENDENCY_CHANGED** or **TEST_REAPPROVED**: the proof is out of date. Go to step 3.
    - **NO_PROOF**: go to step 3 if `request-rerun` is in `allowedNextTools`; otherwise attach proof with `submit-evidence`.
    - **CHALLENGED**: a reviewer disputes the proof. Address their reason first.
