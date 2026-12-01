@@ -41,6 +41,14 @@ test('the MCP tools can ask and submit, never approve or edit', () => {
   const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   const list = m.slice(m.indexOf('rovo:mcp'), m.indexOf('\n  action:'));
   const tools = [...list.matchAll(/^\s+- ([a-z-]+)\s*$/gm)].map((x) => x[1]);
-  assert.deepEqual(tools.sort(), ['check-done-ready', 'get-contract', 'request-rerun', 'rerun-status', 'submit-evidence']);
+  assert.deepEqual(tools.sort(), ['check-done-ready', 'find-unproven', 'get-contract', 'request-rerun', 'rerun-status', 'submit-evidence']);
   assert.ok(!/key: edit-criterion[\s\S]{0,600}proofRule:/.test(m), 'edit-criterion still takes a proof rule');
+});
+
+test('a re-run follows the newest approval, not an older proof', async () => {
+  const { rerunRef } = await import('../src/contract.js');
+  const ev = { at: '2026-12-01T10:00:00Z', verification: { details: { repo: 'kd444/foreman-demo-app', branch: 'agent/save20-hollow' } } };
+  assert.equal(rerunRef({ repo: 'kd444/foreman-demo-app', ref: 'main', at: '2026-12-01T09:00:00Z' }, ev), 'agent/save20-hollow');
+  assert.equal(rerunRef({ repo: 'kd444/foreman-demo-app', ref: 'agent/mcp-fix', at: '2026-12-01T11:00:00Z' }, ev), 'agent/mcp-fix');
+  assert.equal(rerunRef({ repo: 'kd444/foreman-demo-app', ref: 'main' }, null), 'main');
 });

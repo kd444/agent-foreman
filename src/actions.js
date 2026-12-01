@@ -1,3 +1,4 @@
+import api, { route } from '@forge/api';
 import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion, describeActor, rerunCriterion, rerunStatus } from './contract.js';
 import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
@@ -5,13 +6,14 @@ import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, act
 import { transitionToDone } from './jira.js';
 import { recordEvent } from './passport.js';
 import { guard } from './access.js';
+import { recordActivity, outcomeOf, loadActivity } from './activity.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
 const logCall = (name, payload, context) =>
   console.log(JSON.stringify({ action: name, payloadKeys: Object.keys(payload || {}), payloadContext: payload?.context, principal: context?.principal, moduleKey: context?.moduleKey }));
 
-export const getContract = async (payload, context) => {
+const getContractImpl = async (payload, context) => {
   logCall('get-contract', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
@@ -46,11 +48,13 @@ export const getContract = async (payload, context) => {
       };
     }),
     readiness: readiness(contract),
+    // Who asked Foreman what about this item, newest first (src/activity.js).
+    activity: await loadActivity(issueKey, 10),
   };
 };
 
 // Human reviewer only (wired to Rovo actions, not MCP tools).
-export const challengeCriterionAction = async (payload, context) => {
+const challengeCriterionActionImpl = async (payload, context) => {
   logCall('challenge-criterion', payload, context);
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
@@ -60,7 +64,7 @@ export const challengeCriterionAction = async (payload, context) => {
   return challengeCriterion(issueKey, criterionId, { reason: payload.reason }, describeActor(payload, context));
 };
 
-export const submitEvidence = async (payload, context) => {
+const submitEvidenceImpl = async (payload, context) => {
   logCall('submit-evidence', payload, context);
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
@@ -74,7 +78,7 @@ export const submitEvidence = async (payload, context) => {
   return addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor, { graph });
 };
 
-export const checkDoneReady = async (payload, context) => {
+const checkDoneReadyImpl = async (payload, context) => {
   logCall('check-done-ready', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
@@ -89,21 +93,25 @@ export const checkDoneReady = async (payload, context) => {
 
 // Starts a fresh Foreman Verify run for one criterion, on the commit its proof is about.
 // Agents can ask for a run; they can't approve tests or decide the verdict.
-export const requestRerun = async (payload, context) => {
+const requestRerunImpl = async (payload, context) => {
   logCall('request-rerun', payload, context);
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
   if (!issueKey || !criterionId) return { error: 'issueKey and criterionId are required' };
   const denied = await guard('write', issueKey);
   if (denied) return denied;
-  const r = await rerunCriterion(issueKey, criterionId, describeActor(payload, context));
+  // An agent may name the branch with its fix. That can't help a weak proof: Foreman still pins the
+  // approved test file and rejects a branch that changes its protected files.
+  const branch = String(payload?.branch || '').trim();
+  if (branch && !/^[A-Za-z0-9._/-]{1,100}$/.test(branch)) return { error: 'branch must be a plain git branch name.' };
+  const r = await rerunCriterion(issueKey, criterionId, describeActor(payload, context), branch ? { ref: branch } : {});
   if (r.error) return r;
   return { ok: true, issueKey, criterionId, ref: r.ref, actionsUrl: r.actionsUrl, next: 'Call rerun-status every 30 seconds or so; a run usually takes 2 to 3 minutes.' };
 };
 
 // Follows the run started by request-rerun (or Re-run in Jira). When it has finished, Foreman checks
 // it exactly like pasted proof and returns the new verdict.
-export const rerunStatusAction = async (payload, context) => {
+const rerunStatusActionImpl = async (payload, context) => {
   logCall('rerun-status', payload, context);
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
@@ -131,7 +139,7 @@ export const rerunStatusAction = async (payload, context) => {
   };
 };
 
-export const editCriterionAction = async (payload, context) => {
+const editCriterionActionImpl = async (payload, context) => {
   logCall('edit-criterion', payload, context);
   const issueKey = keyFrom(payload);
   const criterionId = (payload?.criterionId || '').trim().toUpperCase();
@@ -144,7 +152,7 @@ export const editCriterionAction = async (payload, context) => {
   return editCriterion(issueKey, criterionId, { text: payload.newText }, describeActor(payload, context));
 };
 
-export const moveToDone = async (payload, context) => {
+const moveToDoneImpl = async (payload, context) => {
   logCall('move-to-done', payload, context);
   const issueKey = keyFrom(payload);
   if (!issueKey) return { error: 'issueKey is required' };
@@ -153,3 +161,69 @@ export const moveToDone = async (payload, context) => {
   return transitionToDone(issueKey, 'user');
 };
 
+
+// Every agent action is logged on its work item: which tool, for which Jira user, through which route,
+// and what came of it. Calls refused before the permission check passed are not logged on the item.
+const NOT_LOGGED = /^(issueKey|You can't see|You need permission|Agent Foreman couldn't check your permissions)/;
+const logged = (tool, fn) => async (payload, context) => {
+  const result = await fn(payload, context);
+  const issueKey = keyFrom(payload);
+  if (issueKey && !(result?.error && NOT_LOGGED.test(result.error))) {
+    const actor = describeActor(payload, context);
+    await recordActivity(issueKey, { tool, via: actor.via, accountId: actor.accountId, outcome: outcomeOf(tool, result) });
+  }
+  return result;
+};
+
+export const getContract = logged('get-contract', getContractImpl);
+export const challengeCriterionAction = logged('challenge-criterion', challengeCriterionActionImpl);
+export const submitEvidence = logged('submit-evidence', submitEvidenceImpl);
+export const checkDoneReady = logged('check-done-ready', checkDoneReadyImpl);
+export const requestRerun = logged('request-rerun', requestRerunImpl);
+export const rerunStatusAction = logged('rerun-status', rerunStatusActionImpl);
+export const editCriterionAction = logged('edit-criterion', editCriterionActionImpl);
+export const moveToDone = logged('move-to-done', moveToDoneImpl);
+
+// ---- find-unproven: the project-wide view for agents ------------------------------------------
+// Searches as the calling user (Jira decides what they can see), using the foremanState property
+// Foreman keeps on every work item with a Done Contract. Items already Done come first.
+const STATE_RANK = { HOLLOW: 0, REJECTED: 1, CHALLENGED: 2, STALE: 3, UNVERIFIED: 4, MISSING: 5 };
+const NEXT = {
+  HOLLOW: 'Strengthen the test so it checks the promise; a person approves it; then request-rerun.',
+  REJECTED: 'Fix the code, push, then request-rerun.',
+  STALE: 'request-rerun to prove it again on today\'s code.',
+  CHALLENGED: 'A reviewer challenged it: read get-contract and answer the challenge in Jira.',
+  UNVERIFIED: 'request-rerun; if it repeats, read the reason in check-done-ready.',
+  MISSING: 'Run the approved test in CI, then submit-evidence or request-rerun.',
+};
+export const findUnproven = async (payload, context) => {
+  logCall('find-unproven', payload, context);
+  const projectKey = String(payload?.projectKey || '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return { error: 'projectKey must look like PROJ.' };
+  const jql = `project = "${projectKey}" AND foremanState != PROVEN ORDER BY updated DESC`;
+  const res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&properties=foreman&maxResults=50`, { headers: { Accept: 'application/json' } });
+  if (res.status !== 200) return { error: `Jira search failed (HTTP ${res.status}). Check the project key and that you can browse it.` };
+  const items = ((await res.json()).issues || []).map((i) => {
+    const p = i.properties?.foreman || {};
+    const state = String(p.state || 'MISSING').toUpperCase();
+    const done = i.fields?.status?.statusCategory?.key === 'done';
+    return {
+      issueKey: i.key,
+      summary: i.fields?.summary || '',
+      status: i.fields?.status?.name || '',
+      state,
+      criteria: p.criteria || [],
+      doneButNotProven: done,
+      next: NEXT[state] || NEXT.MISSING,
+    };
+  });
+  items.sort((a, b) => (b.doneButNotProven - a.doneButNotProven) || ((STATE_RANK[a.state] ?? 9) - (STATE_RANK[b.state] ?? 9)));
+  const flagged = items.filter((i) => i.doneButNotProven).length;
+  return {
+    projectKey,
+    summary: items.length
+      ? `${items.length} work item${items.length === 1 ? '' : 's'} in ${projectKey} not proven${flagged ? `, ${flagged} already Done` : ''}.`
+      : `Every work item with a Done Contract in ${projectKey} is proven.`,
+    items,
+  };
+};

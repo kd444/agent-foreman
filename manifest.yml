@@ -93,6 +93,7 @@ modules:
         - move-to-done
         - request-rerun
         - rerun-status
+        - find-unproven
       skills:
         - foreman-prove-it
   rovo:skill:
@@ -115,6 +116,7 @@ modules:
         - check-done-ready
         - request-rerun
         - rerun-status
+        - find-unproven
   action:
     - key: get-contract
       name: Get Done Contract
@@ -215,7 +217,7 @@ modules:
       name: Request a Foreman Verify re-run
       function: requestRerunFn
       actionVerb: CREATE
-      description: Starts a fresh Foreman Verify CI run for one criterion, on the commit its proof is about. Agents can request runs; only a human approves tests.
+      description: Starts a fresh Foreman Verify CI run for one criterion, on the branch its proof is about, or on the branch you name (for example the one with your fix). Agents can request runs; only a human approves tests.
       inputs:
         issueKey:
           title: Issue key
@@ -227,6 +229,11 @@ modules:
           type: string
           required: true
           description: Criterion id such as C1
+        branch:
+          title: Branch
+          type: string
+          required: false
+          description: Optional branch to run, for example the branch with your fix. Defaults to the proof's own branch.
     - key: rerun-status
       name: Re-run status
       function: rerunStatusFn
@@ -243,6 +250,17 @@ modules:
           type: string
           required: true
           description: Criterion id such as C1
+    - key: find-unproven
+      name: Find unproven work
+      function: findUnprovenFn
+      actionVerb: GET
+      description: Lists a project's work items whose Done Contract is not proven (HOLLOW, REJECTED, STALE, CHALLENGED, UNVERIFIED, no proof), items already Done first, each with its state and next step. Read-only; searches as the calling user.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key, for example FMN
     - key: move-to-done
       name: Move to Done
       function: moveToDoneFn
@@ -281,6 +299,8 @@ modules:
       handler: index.requestRerun
     - key: rerunStatusFn
       handler: index.rerunStatusAction
+    - key: findUnprovenFn
+      handler: index.findUnproven
     - key: adminResolver
       handler: index.adminHandler
     - key: projectResolver

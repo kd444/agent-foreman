@@ -136,7 +136,15 @@ export const challengeCriterion = async (issueKey, criterionId, { reason }, acto
 };
 
 // Trigger Foreman Verify on the approved test's repo/ref so a new CI run can prove this criterion.
-export const rerunCriterion = async (issueKey, criterionId, actor) => {
+/** The branch a re-run uses: the proof's own, unless a test was approved after that proof. */
+export const rerunRef = (approval, ev) => {
+  const details = ev?.verification?.details || {};
+  const sameRepo = !details.repo || details.repo.toLowerCase() === String(approval.repo).toLowerCase();
+  const evidenceIsOlder = Boolean(ev?.at && approval.at && ev.at < approval.at);
+  return (!evidenceIsOlder && sameRepo && details.branch) || approval.ref || 'main';
+};
+
+export const rerunCriterion = async (issueKey, criterionId, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const criterion = contract.criteria.find((c) => c.id === criterionId);
@@ -149,9 +157,9 @@ export const rerunCriterion = async (issueKey, criterionId, actor) => {
   // Re-run the code the current proof is about: the branch of the evidence run when there is one,
   // otherwise the branch the test was approved from. A fresh run on the same frozen commit gives a
   // brand-new verdict anyone can watch, with its own logs and Proof Snap frames.
-  const details = contract.evidence[criterionId]?.verification?.details || {};
-  const sameRepo = !details.repo || details.repo.toLowerCase() === String(approval.repo).toLowerCase();
-  const ref = (sameRepo && details.branch) || approval.ref || 'main';
+  // If a test was approved after that proof, the proof is about an older test: run the branch the
+  // new test was approved from instead.
+  const ref = opts.ref || rerunRef(approval, contract.evidence[criterionId]);
   const since = new Date().toISOString();
   // A per-run id in the run's title, so two people re-running at once each follow their own run.
   const runId = `${issueKey}-${criterionId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

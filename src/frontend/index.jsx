@@ -484,6 +484,37 @@ const blockerGlance = (rows = []) => {
 };
 
 
+// Activity: who asked Foreman what about this work item, through which route, and the answer.
+// Agents over MCP and the Rovo agent act as the Jira user who connected them; that user is shown.
+const ROUTE = {
+  mcp: { label: 'Agent · MCP', appearance: 'new' },
+  rovo: { label: 'Rovo agent', appearance: 'new' },
+  panel: { label: 'In Jira', appearance: 'default' },
+  gate: { label: 'Done gate', appearance: 'moved' },
+};
+const Activity = ({ items }) => {
+  const [all, setAll] = useState(false);
+  if (!items?.length) return null;
+  const shown = all ? items : items.slice(0, 4);
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Activity</Heading>
+      {shown.map((a, i) => {
+        const r = ROUTE[a.via] || ROUTE.mcp;
+        return (
+          <Inline key={`${a.at}-${i}`} space="space.100" alignBlock="center" shouldWrap>
+            <Lozenge appearance={r.appearance}>{r.label}</Lozenge>
+            {a.accountId ? <User accountId={a.accountId} /> : <Text>An automation</Text>}
+            <Text><Strong>{a.tool}</Strong>: {a.outcome}</Text>
+            <Text><Em>{ago(a.at)}</Em></Text>
+          </Inline>
+        );
+      })}
+      {items.length > 4 && <Inline><Button appearance="subtle" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${items.length}`}</Button></Inline>}
+    </Stack>
+  );
+};
+
 const App = () => {
   const [data, setData] = useState(null);
   const [panel, setPanel] = useState(null);
@@ -587,6 +618,7 @@ const App = () => {
         </SectionMessage>
       )}
       <Result msg={msg} />
+      <Activity items={data.activity} />
       <Inline space="space.100" shouldWrap>
         <Button appearance="subtle" onClick={load}>Refresh</Button>
         <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof by URL</Button>

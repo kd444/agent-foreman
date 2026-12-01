@@ -168,7 +168,8 @@ test('SIMULATED green run on the tampered branch (REAL diff touches the test) ->
     [`${REPO}/actions/runs/900006/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, 'success')] },
   });
   assert.equal(v.status, 'rejected');
-  assert.match(v.reason, /protected Foreman files vs main: tests\/foreman\/C3\.spec\.ts/);
+  // The approved test may differ from main only if it is the exact version a person approved.
+  assert.match(v.reason, /differs from the approved test/);
 });
 
 test('criterion text changed since the test was generated -> rejected (stale)', async () => {
@@ -367,18 +368,19 @@ test('another workflow that borrows the Foreman Verify name is still rejected', 
   assert.match(v.reason, /not the Foreman Verify workflow/);
 });
 
-// The tampered commit's compare touches tests/foreman/C3.spec.ts (fixture). As a trial of that
-// file, tamper check 1 lets it through to the next checks; as normal proof it is rejected.
+// The tampered commit's compare touches tests/foreman/C3.spec.ts (fixture), the approved test's path.
+// It reaches the blob check, which rejects it as normal proof; as a trial of that file it passes on.
 test('trial mode: the test under trial may differ from main; as normal proof the same commit is rejected', async () => {
   const routes = { ...realBase, ...greenRun(940002, { sabotage: 'success', base: 'skipped' }) };
   routes[`${REPO}/actions/runs/940002`] = simRun(940002, TAMPERED);
   const url = runUrl(940002);
   const asProof = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion() });
-  assert.match(asProof.reason, /protected Foreman files/);
+  assert.equal(asProof.status, 'rejected');
+  assert.match(asProof.reason, /differs from the approved test/);
   const asTrial = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion(), trialTestPath: 'tests/foreman/C3.spec.ts' });
   assert.doesNotMatch(asTrial.reason, /protected Foreman files/);
   const otherTrial = await verifyEvidence('build-green', { url }, { fetch: router(routes).fetch }, { criterion: criterion(), trialTestPath: 'tests/foreman/C9.spec.ts' });
-  assert.match(otherTrial.reason, /protected Foreman files/);
+  assert.equal(otherTrial.status, 'rejected');
 });
 
 test('a skipped test (test.fixme from a healer) is HOLLOW with its own reason', async () => {
@@ -388,4 +390,18 @@ test('a skipped test (test.fixme from a healer) is HOLLOW with its own reason', 
   assert.equal(v.status, 'rejected');
   assert.match(v.reason, /^HOLLOW: C1 test is skipped \(test\.skip or test\.fixme\), so it can never fail/);
   assert.equal(v.details.hollow.skipped, true);
+});
+
+// The approved test's own path is the only test file let through to the blob check; anything else
+// that controls the run still fails tamper check 1.
+test('a branch that also changes playwright.config.ts is rejected even when the test is the approved one', async () => {
+  const cmp = fx(`compare-${TAMPERED}.json`);
+  const withConfig = { ...cmp, files: [...(cmp.files || []), { filename: 'playwright.config.ts', status: 'modified' }] };
+  const { v } = await check('950001', {
+    [`${REPO}/actions/runs/950001`]: simRun(950001, TAMPERED),
+    [`${REPO}/actions/runs/950001/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, 'success')] },
+    [`${REPO}/compare/main...${TAMPERED}`]: withConfig,
+  });
+  assert.equal(v.status, 'rejected');
+  assert.match(v.reason, /protected Foreman files vs main: playwright\.config\.ts/);
 });

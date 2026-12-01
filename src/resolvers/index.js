@@ -1,5 +1,6 @@
 // Resolver for the Done Contract issue panel.
 import Resolver from '@forge/resolver';
+import { recordActivity, loadActivity } from '../activity.js';
 import api, { route } from '@forge/api';
 import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
 import { TRIAL_REPO } from '../trials.js';
@@ -41,6 +42,15 @@ const writer = (fn) => async ({ payload, context }) => {
   }
 };
 
+// People's actions in the panel go in the same activity log as agents' (src/activity.js).
+const p_ref = (r) => (r?.approvedTest?.ref ? ` (${String(r.approvedTest.ref).slice(0, 7)})` : '');
+const logged = (tool, ok, fn) => async (key, p, actor, context) => {
+  const r = await fn(key, p, actor, context);
+  const cid = String(p.criterionId || '').toUpperCase();
+  await recordActivity(key, { tool, via: 'panel', accountId: actor?.accountId, outcome: r?.error ? `refused: ${r.error}` : ok(r, cid) });
+  return r;
+};
+
 // Proof Snap: the frames behind a criterion's Foreman Verify verdict. Read-only; never changes a verdict.
 resolver.define('getProofSnap', async ({ payload, context }) => {
   try {
@@ -65,7 +75,7 @@ resolver.define('getProofSnap', async ({ payload, context }) => {
 resolver.define('getContract', async ({ context }) => {
   const issue = issueOf(context);
   const contract = issue.key ? await loadContract(issue.key) : null;
-  const out = { issueKey: issue.key, issueType: issue.type || null, contract, readiness: readiness(contract) };
+  const out = { issueKey: issue.key, issueType: issue.type || null, contract, readiness: readiness(contract), activity: issue.key ? await loadActivity(issue.key, 10) : [] };
   if (contract) {
     out.rows = rowsFor(contract);
   }
@@ -109,23 +119,23 @@ resolver.define('createContract', writer((key, p, actor) => createContract(key, 
 // Teamwork Graph (linked-* rules) only works as the user, which a resolver call is.
 const graphFor = (key, context) => ({ graph: makeIssueGraph(context?.cloudId, key) });
 
-resolver.define('submitEvidence', writer((key, p, actor, context) =>
-  addEvidence(key, String(p.criterionId || '').toUpperCase(), { url: p.url?.trim() || null, text: p.text?.trim() || null }, actor, graphFor(key, context))));
+resolver.define('submitEvidence', writer(logged('add proof', (r, c) => `${c} proof added`, (key, p, actor, context) =>
+  addEvidence(key, String(p.criterionId || '').toUpperCase(), { url: p.url?.trim() || null, text: p.text?.trim() || null }, actor, graphFor(key, context)))));
 resolver.define('editCriterion', writer((key, p, actor) =>
   editCriterion(key, String(p.criterionId || '').toUpperCase(), { text: p.text, proofRule: p.proofRule }, actor)));
 resolver.define('addCriterion', writer((key, p, actor) => addCriterion(key, { text: p.text, proofRule: p.proofRule }, actor)));
 resolver.define('reverify', writer((key, p, actor, context) =>
   reverifyEvidence(key, String(p.criterionId || '').toUpperCase(), actor, graphFor(key, context))));
-resolver.define('approveTest', writer((key, p, actor) =>
-  approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor)));
-resolver.define('rerunCriterion', writer((key, p, actor) =>
-  rerunCriterion(key, String(p.criterionId || '').toUpperCase(), actor)));
+resolver.define('approveTest', writer(logged('approve test', (r, c) => `${c} test approved${p_ref(r)}`, (key, p, actor) =>
+  approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor))));
+resolver.define('rerunCriterion', writer(logged('re-run', (r, c) => `${c} re-run started`, (key, p, actor) =>
+  rerunCriterion(key, String(p.criterionId || '').toUpperCase(), actor))));
 
 resolver.define('rerunStatus', writer((key, p, actor) =>
   rerunStatus(key, String(p.criterionId || '').toUpperCase(), actor)));
 
 resolver.define('checkDependencies', writer((key, p, actor) => checkDependencies(key, actor)));
-resolver.define('challengeCriterion', writer((key, p, actor) =>
-  challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor)));
+resolver.define('challengeCriterion', writer(logged('challenge', (r, c) => `${c} challenged`, (key, p, actor) =>
+  challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor))));
 
 export const handler = resolver.getDefinitions();

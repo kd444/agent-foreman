@@ -3,6 +3,7 @@ import { loadContract } from './contract.js';
 import { loadSettings } from './settings.js';
 import { decideGate } from './gateLogic.js';
 import { recordEvent } from './passport.js';
+import { recordActivity } from './activity.js';
 
 // The validator payload only carries the issue key/id (no assignee or labels), so in "agents-only"
 // mode we read those fields as the app. The assignee object includes accountType ("app" for app users).
@@ -29,6 +30,12 @@ export const validate = async (args, context) => {
     principal: context?.principal?.accountId || null,
     transition: args?.transition,
   }));
+  await recordActivity(issueKey, {
+    tool: 'move to Done',
+    via: 'gate',
+    accountId: context?.principal?.accountId || null,
+    outcome: out.result ? 'allowed' : `refused: ${String(out.errorMessage || '').replace(/ See Done Contract panel\.?$/, '')}`,
+  });
   if (!out.result) await recordEvent(issueKey, 'done-refused', { note: String(out.errorMessage || '').replace(/ See Done Contract panel\.?$/, '').slice(0, 120) || null });
   return out.result ? { result: true } : { result: false, errorMessage: out.errorMessage };
 };
