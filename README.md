@@ -6,7 +6,7 @@ A Forge app for Jira. AI agents can now pick up Jira work and mark it Done. Agen
 
 **Video:** on the Devpost page &nbsp;·&nbsp; **Try it without installing:** [the trial page](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; **Install and walk through it (10 min):** [JUDGES.md](JUDGES.md)
 
-![Foreman reruns the agent's test on a page where "$80.00" can never appear. It still passes, so the proof is HOLLOW.](docs/images/hollow.gif)
+![The checkout shows $80.00. Foreman erases it, and the agent's test still passes: the test never checked the total, so the proof is HOLLOW.](docs/images/hollow.webp)
 
 ## Why it matters
 
