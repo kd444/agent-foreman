@@ -152,7 +152,7 @@ const Stop = ({ stop }) => (
     <Stack space="space.100">
       <Inline space="space.100" alignBlock="center" shouldWrap>
         <Lozenge appearance={stop.stamp ? 'success' : 'default'} isBold={Boolean(stop.stamp)}>
-          {stop.stamp ? '✓ STAMPED' : stop.optional ? 'OPTIONAL' : 'NOT YET'}
+          {stop.stamp ? '✓ CHECKED' : stop.optional ? 'OPTIONAL' : 'NOT YET'}
         </Lozenge>
         <Heading size="xsmall">{stop.n}. {stop.title}</Heading>
         {stop.ticket && <Link href={stop.url} openNewTab>{stop.ticket}</Link>}

@@ -74,7 +74,7 @@ export const passportModel = ({ demo, events }, site = '') => {
       try: [`Open ${r.hollow} and drag it to Done (or use the status button).`],
       see: "Jira refuses: \"Blocked by Agent Foreman… C1 (hollow proof)\". The agent's test passed, but it still passed with '$80.00' erased from the page.",
       verify: [
-        { label: 'The counter-take in the CI log: search for FOREMAN-HOLLOW', url: gh(`${DEMO_REPO}/actions/runs/46196544196`) },
+        { label: 'The attack in the CI log: search for FOREMAN-HOLLOW', url: gh(`${DEMO_REPO}/actions/runs/46196544196`) },
         { label: "The agent's test: it only checks the API answer, never the total", url: gh(`${DEMO_REPO}/blob/0f49c672fee1661371a800a0505d018fb702ba47/tests/foreman/C5.spec.ts`) },
       ],
       stamp: stamp('done-refused'),
