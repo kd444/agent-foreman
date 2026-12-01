@@ -49,7 +49,9 @@ Foreman reruns it with "$80.00" erased from the page. It still passes, so it nev
 
 ## Agents over Atlassian MCP
 
-Agent Foreman exposes five tools through Atlassian's MCP server: `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun` and `rerun-status`. There is no tool to approve a test, change a proof rule or override the gate. A real `check-done-ready` answer on the hollow demo item:
+Agent Foreman exposes six tools through Atlassian's MCP server: `find-unproven`, `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun` and `rerun-status`. There is no tool to approve a test, change a proof rule or override the gate.
+
+**[Read a real session](docs/transcripts/mcp-agent-fmn57.md):** Claude Code, given only these tools, takes the SAVE20 ticket from HOLLOW to PROVEN. It finds the bug the weak test hid, fixes it, proposes a stronger test, and stops for a person to approve it. When the approval hadn't actually gone through, Foreman refused the unapproved test and the agent stopped again. A real `check-done-ready` answer on the hollow demo item:
 
 ```json
 {
@@ -70,6 +72,8 @@ Agent Foreman exposes five tools through Atlassian's MCP server: `check-done-rea
 | A person, on the board | Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)` |
 | The Rovo agent (`move-to-done`) | HTTP 400 with the same message |
 | A coding agent over MCP | `check-done-ready` says why and what to fix; it can re-run CI and submit proof, never approve |
+
+Every call lands on the work item's **Activity** log: the tool, the route (agent over MCP, Rovo, in Jira, the Done gate) and the Jira user the agent acts for, taken from the call itself, never from its inputs.
 
 The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill (also a `rovo:skill`) teaches agents the loop: ask, fix, re-run, never approve. How to connect a client: [JUDGES.md](JUDGES.md#agents-over-mcp-and-other-routes-to-done).
 
@@ -151,7 +155,7 @@ sequenceDiagram
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
 | `jira:adminPage` | Guided tour and Load demo, protected projects, search help, GitHub access |
 | `rovo:agent`, `rovo:skill`, `action` | The Rovo agent, its skill and actions |
-| `rovo:mcp` | The five agent tools over Atlassian MCP |
+| `rovo:mcp` | The six agent tools over Atlassian MCP |
 | `scheduledTrigger` | Hourly check of repos that proven criteria depend on |
 
 Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `storage:app`.
@@ -164,7 +168,7 @@ Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-conf
 | `src/readiness.js`, `src/contractRows.js` | Verdicts and readiness (pure) |
 | `src/gate.js`, `src/gateLogic.js`, `src/workflows.js` | The Done gate and attaching it to a project's workflows |
 | `src/verify/` | Reads Foreman Verify runs from GitHub: jobs, logs, blobs, attacks, recordings (`snap.js`), dispatch for Re-run |
-| `src/actions.js`, `src/access.js`, `src/advice.js` | Agent actions, their permission check, and the fix advice |
+| `src/actions.js`, `src/access.js`, `src/advice.js`, `src/activity.js` | Agent actions, their permission check, the fix advice, and the activity log |
 | `src/githubToken.js` | Which GitHub token a call uses |
 | `src/drift.js`, `src/driftSweep.js` | Done isn't forever: re-check when a dependency repo changes |
 | `src/trials.js` | Try to fool Foreman |
