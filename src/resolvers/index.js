@@ -43,7 +43,13 @@ const writer = (fn) => async ({ payload, context }) => {
 };
 
 // People's actions in the panel go in the same activity log as agents' (src/activity.js).
-const p_ref = (r) => (r?.approvedTest?.ref ? ` (${String(r.approvedTest.ref).slice(0, 7)})` : '');
+// "(agent/mcp-save20, file a0db179)": where the test was read from, and the blob it is pinned to.
+const p_ref = (r) => {
+  const t = r?.approvedTest;
+  if (!t) return '';
+  const ref = /^[0-9a-f]{40}$/.test(String(t.ref)) ? String(t.ref).slice(0, 7) : String(t.ref || 'default branch').slice(0, 60);
+  return ` (${ref}${t.blobSha ? `, file ${String(t.blobSha).slice(0, 7)}` : ''})`;
+};
 const logged = (tool, ok, fn) => async (key, p, actor, context) => {
   const r = await fn(key, p, actor, context);
   const cid = String(p.criterionId || '').toUpperCase();

@@ -21,6 +21,9 @@ const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success
 
 // A human pins the test (repo + path + git blob sha) that build-green runs must use. The card's
 // button row opens this form; the approved file and hashes live under "Show details".
+// Text fields are uncontrolled (defaultValue + onChange): with UI Kit's round trip per keystroke, a
+// controlled value can reset mid-typing and keep only the last character. A field whose text is set
+// from code gets a new key so it re-reads defaultValue.
 const ApproveTest = ({ row, onDone, onClose }) => {
   const [repo, setRepo] = useState(row.approvedTest?.repo || '');
   const [path, setPath] = useState(row.approvedTest?.path || `tests/foreman/${row.id}.spec.ts`);
@@ -47,9 +50,9 @@ const ApproveTest = ({ row, onDone, onClose }) => {
             <Code>{`node foreman/new-test.mjs ${JSON.stringify(row.text)}`}</Code>
           </Text>
         )}
-        <Textfield value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
-        <Textfield value={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
-        <Textfield value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
+        <Textfield defaultValue={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
+        <Textfield defaultValue={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
+        <Textfield defaultValue={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
         <Inline space="space.100">
           <Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button>
           <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Close</Button>
@@ -77,7 +80,7 @@ const ChallengeForm = ({ row, onDone, onClose }) => {
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
         <Text><Strong>Challenge this proof</Strong>. Done stays blocked until new verified proof arrives.</Text>
-        <Textfield value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this proof is not acceptable" />
+        <Textfield defaultValue={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this proof is not acceptable" />
         <Inline space="space.100">
           <Button appearance="danger" onClick={submit} isDisabled={busy || reason.trim().length < 5}>{busy ? 'Challenging...' : `Challenge ${row.id}`}</Button>
           <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Close</Button>
@@ -346,10 +349,10 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
 const CriteriaEditor = ({ rows, setRows }) => (
   <Stack space="space.100">
     {rows.map((r, i) => (
-      <Inline key={i} space="space.100" alignBlock="end">
+      <Inline key={r.key || i} space="space.100" alignBlock="end">
         <Box>
           <Label labelFor={`ct${i}`}>C{i + 1}</Label>
-          <Textfield id={`ct${i}`} value={r.text} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+          <Textfield id={`ct${i}`} defaultValue={r.text} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
         </Box>
         <Box>
           <Select
@@ -362,7 +365,7 @@ const CriteriaEditor = ({ rows, setRows }) => (
         <Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
       </Inline>
     ))}
-    <Inline><Button onClick={() => setRows([...rows, { text: '', proofRule: 'any' }])}>Add criterion</Button></Inline>
+    <Inline><Button onClick={() => setRows([...rows, { text: '', proofRule: 'any', key: `n${Date.now()}` }])}>Add criterion</Button></Inline>
   </Stack>
 );
 
@@ -371,13 +374,13 @@ const CreateContract = ({ data, reload }) => {
   const toOption = (t) => ({ label: `${t.name}${t.issueType ? ` (${t.issueType})` : ''}`, value: t.id });
   const initial = templates.find((t) => t.id === data.suggestedTemplateId) || templates[0];
   const [tpl, setTpl] = useState(initial ? toOption(initial) : null);
-  const [rows, setRows] = useState(initial ? initial.criteria.map((c) => ({ ...c })) : [{ text: '', proofRule: 'any' }]);
+  const [rows, setRows] = useState(initial ? initial.criteria.map((c, i) => ({ ...c, key: `${initial.id}-${i}` })) : [{ text: '', proofRule: 'any', key: 'n0' }]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const pick = (o) => {
     setTpl(o);
     const t = templates.find((x) => x.id === o.value);
-    if (t) setRows(t.criteria.map((c) => ({ ...c })));
+    if (t) setRows(t.criteria.map((c, i) => ({ ...c, key: `${t.id}-${i}-${Date.now()}` })));
   };
   const save = async () => {
     setBusy(true);
@@ -411,6 +414,7 @@ const ProofForm = ({ rows, onDone }) => {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [gen, setGen] = useState(0); // remounts the text fields to clear them
   const submit = async () => {
     if (!crit) return setMsg({ ok: false, text: 'Pick a criterion.' });
     setBusy(true);
@@ -421,14 +425,15 @@ const ProofForm = ({ rows, onDone }) => {
     setMsg({ ok: v.status !== 'rejected', text: `Saved. Check: ${v.status}${v.reason ? ` - ${v.reason}` : ''}` });
     setUrl('');
     setText('');
+    setGen((g) => g + 1);
     return onDone();
   };
   return (
     <Stack space="space.100">
       <Strong>Add proof</Strong>
       <Select inputId="pc" options={opts} value={crit} onChange={setCrit} placeholder="Criterion" />
-      <Textfield value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Proof URL (PR, CI run, doc)" />
-      <Textfield value={text} onChange={(e) => setText(e.target.value)} placeholder="Or a short written explanation" />
+      <Textfield key={`u${gen}`} defaultValue={url} onChange={(e) => setUrl(e.target.value)} placeholder="Proof URL (PR, CI run, doc)" />
+      <Textfield key={`t${gen}`} defaultValue={text} onChange={(e) => setText(e.target.value)} placeholder="Or a short written explanation" />
       <Result msg={msg} />
       <Inline><Button appearance="primary" onClick={submit} isDisabled={busy}>{busy ? 'Checking...' : 'Submit proof'}</Button></Inline>
     </Stack>
@@ -441,11 +446,13 @@ const EditForm = ({ rows, onDone }) => {
   const [text, setText] = useState('');
   const [rule, setRule] = useState(RULES[0]);
   const [msg, setMsg] = useState(null);
+  const [gen, setGen] = useState(0); // remounts the text field when its text is set from code
   const pick = (o) => {
     setCrit(o);
     const r = rows.find((x) => x.id === o.value);
     setText(r ? r.text : '');
     setRule(ruleOption(r ? r.proofRule : 'any'));
+    setGen((g) => g + 1);
   };
   const save = async () => {
     if (!crit) return setMsg({ ok: false, text: 'Pick a criterion or "New criterion".' });
@@ -456,6 +463,7 @@ const EditForm = ({ rows, onDone }) => {
     setMsg({ ok: true, text: r.unchanged ? 'No change.' : crit.value === '__new' ? `Added ${r.criterionId}.` : `Saved. Old proof for ${crit.value} is now stale.` });
     setCrit(null);
     setText('');
+    setGen((g) => g + 1);
     return onDone();
   };
   return (
@@ -463,7 +471,7 @@ const EditForm = ({ rows, onDone }) => {
       <Strong>Add or edit a criterion</Strong>
       <Text>Editing a criterion's text or rule makes its existing proof stale.</Text>
       <Select inputId="ec" options={opts} value={crit} onChange={pick} placeholder="Criterion" />
-      <Textfield value={text} onChange={(e) => setText(e.target.value)} placeholder="Criterion text" />
+      <Textfield key={`e${gen}`} defaultValue={text} onChange={(e) => setText(e.target.value)} placeholder="Criterion text" />
       <Select inputId="er" options={RULES} value={rule} onChange={setRule} />
       <Result msg={msg} />
       <Inline><Button onClick={save}>Save criterion</Button></Inline>

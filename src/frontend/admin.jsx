@@ -209,6 +209,7 @@ const PassportTab = ({ data, site }) => {
 const GithubTab = () => {
   const [state, setState] = useState(null);
   const [token, setToken] = useState('');
+  const [tokenGen, setTokenGen] = useState(0); // remounts the token field to clear it after saving
   const [repo, setRepo] = useState('');
   const [msg, setMsg] = useState(null);
   const [check, setCheck] = useState(null);
@@ -218,7 +219,7 @@ const GithubTab = () => {
   const save = async (value) => {
     setBusy(true); setMsg(null);
     const r = await invoke('setGithubToken', { token: value });
-    setBusy(false); setToken('');
+    setBusy(false); setToken(''); setTokenGen((g) => g + 1);
     if (!r.ok) return setMsg({ ok: false, text: r.error });
     setMsg({ ok: true, text: r.set ? "Saved. Foreman now uses this site's token." : "Removed. Foreman uses the app's own token (demo repos only)." });
     return load();
@@ -243,7 +244,7 @@ const GithubTab = () => {
       <Text><Em>It is stored as an encrypted Forge secret, only ever sent to api.github.com, and never shown again.</Em></Text>
       <Box>
         <Label labelFor="ghtoken">GitHub token</Label>
-        <Textfield id="ghtoken" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="github_pat_..." />
+        <Textfield key={`tok${tokenGen}`} id="ghtoken" type="password" defaultValue="" onChange={(e) => setToken(e.target.value)} placeholder="github_pat_..." />
       </Box>
       <ButtonGroup>
         <Button appearance="primary" onClick={() => save(token)} isDisabled={busy || !token}>Save token</Button>
@@ -253,7 +254,7 @@ const GithubTab = () => {
       <Heading size="small">Check a repository</Heading>
       <Box>
         <Label labelFor="ghrepo">Repository (owner/repo)</Label>
-        <Textfield id="ghrepo" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="your-org/your-app" />
+        <Textfield id="ghrepo" defaultValue={repo} onChange={(e) => setRepo(e.target.value)} placeholder="your-org/your-app" />
       </Box>
       <Inline><Button onClick={runCheck} isDisabled={busy || !repo}>Check access</Button></Inline>
       {check?.error && <Result msg={{ ok: false, text: check.error }} />}
@@ -370,11 +371,11 @@ const PolicyTab = ({ data, save }) => {
       </Text>
       <Box>
         <Label labelFor="label">Agent label</Label>
-        <Textfield id="label" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Textfield id="label" defaultValue={label} onChange={(e) => setLabel(e.target.value)} />
       </Box>
       <Box>
         <Label labelFor="ids">Extra agent account ids (comma separated, optional)</Label>
-        <Textfield id="ids" value={ids} onChange={(e) => setIds(e.target.value)} />
+        <Textfield id="ids" defaultValue={ids} onChange={(e) => setIds(e.target.value)} />
       </Box>
       <Inline>
         <Button appearance="primary" onClick={() => save({ policy: { mode, agentLabel: label, agentAccountIds: ids.split(',').map((s) => s.trim()).filter(Boolean) } })}>
@@ -398,15 +399,15 @@ const TemplatesTab = ({ data, save }) => {
             <Inline space="space.100">
               <Box>
                 <Label labelFor={`n${i}`}>Name</Label>
-                <Textfield id={`n${i}`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
+                <Textfield key={`n${r.id}`} id={`n${i}`} defaultValue={r.name} onChange={(e) => update(i, { name: e.target.value })} />
               </Box>
               <Box>
                 <Label labelFor={`t${i}`}>Issue type (exact name)</Label>
-                <Textfield id={`t${i}`} value={r.issueType} onChange={(e) => update(i, { issueType: e.target.value })} />
+                <Textfield key={`t${r.id}`} id={`t${i}`} defaultValue={r.issueType} onChange={(e) => update(i, { issueType: e.target.value })} />
               </Box>
             </Inline>
             <Label labelFor={`c${i}`}>Criteria</Label>
-            <TextArea id={`c${i}`} value={r.lines} onChange={(e) => update(i, { lines: e.target.value })} />
+            <TextArea key={`c${r.id}`} id={`c${i}`} defaultValue={r.lines} onChange={(e) => update(i, { lines: e.target.value })} />
             <Inline><Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Delete template</Button></Inline>
           </Stack>
         </Box>
