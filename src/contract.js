@@ -24,7 +24,7 @@ export const saveContract = async (contract) => {
 };
 
 // Mirrors the verdict into the issue property "foreman", which manifest.yml indexes for JQL:
-// foremanState = HOLLOW, foremanProven, foremanTotal, foremanCriteria ~ "C1:STALE", foremanUpdated.
+// foremanState = HOLLOW, foremanProven, foremanTotal, foremanCriteria = "C1:STALE", foremanUpdated.
 // Best effort: a failed write never blocks saving the contract (the panel and gate read KVS).
 export const publishSearchState = async (contract) => {
   const value = searchState(contract);
