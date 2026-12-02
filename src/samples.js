@@ -1,5 +1,5 @@
 // "Create sample issues" for the admin page: 3 work items with Done Contracts, created as the admin.
-import api, { route, getAppContext } from '@forge/api';
+import api, { route, assumeTrustedRoute, getAppContext } from '@forge/api';
 import { createContract } from './contract.js';
 import { templateForIssueType } from './settingsModel.js';
 
@@ -89,7 +89,11 @@ export const openPanel = async (issueKey, now = Date.now()) => {
     const ctx = getAppContext();
     const key = panelPropertyKey(String(ctx?.appAri?.toString?.() ?? ctx?.appAri ?? ''), String(ctx?.environmentAri?.toString?.() ?? ctx?.environmentAri ?? ''));
     if (!key) return false;
-    const put = (prop, value) => api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/properties/${prop}`, {
+    if (!/^[A-Z][A-Z0-9_]+-\d+$/.test(String(issueKey))) return false;
+    // The property name contains '/' (it names the app and module), which route`` refuses, so both
+    // parts are encoded here and the path is passed as trusted.
+    const path = (prop) => assumeTrustedRoute(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/properties/${encodeURIComponent(prop)}`);
+    const put = (prop, value) => api.asApp().requestJira(path(prop), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
     });
     const id = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
