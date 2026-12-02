@@ -12,7 +12,7 @@ A Forge app for Jira. AI agents can now pick up Jira work and mark it Done. Agen
 
 A green check only says a test passed. It doesn't say the test could ever fail. When agents write and fix their own tests, that gap is where "Done" stops meaning done.
 
-- **140 of 140** judged tests got the verdict a hidden real bug called for (78 page tests, 62 API tests), with **no false alarms on 122 honest tests**. See the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md).
+- **140 of 140** judged tests got the verdict a planted bug called for (78 page tests, 62 API tests, in a benchmark shop with bugs planted on purpose), with **no false alarms on 122 honest tests**. See the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md).
 - **Playwright's own test healer**, asked to fix a failing test, skipped it to turn CI green in **2 of 10 runs**. Foreman called both HOLLOW and refused to approve them.
 - **What it doesn't claim:** in the benchmark, Claude models mostly wrote honest tests. Hollow proofs come from the pressure moments: a stuck agent, an auto-healer, a test that checks the API instead of the screen. Foreman is the gate for those moments.
 - **Agents can ask, but not approve.** Over Atlassian MCP an agent learns why its work isn't Done and what to fix. No tool lets it approve the test that judges it.
