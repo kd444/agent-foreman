@@ -4,7 +4,7 @@ import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
 import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
 import { transitionToDone } from './jira.js';
-import { recordEvent } from './passport.js';
+import { recordEvent, loadPassport } from './passport.js';
 import { guard } from './access.js';
 import { recordActivity, outcomeOf, loadActivity } from './activity.js';
 
@@ -203,7 +203,11 @@ export const findUnproven = async (payload, context) => {
   const jql = `project = "${projectKey}" AND foremanState != PROVEN ORDER BY updated DESC`;
   const res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&properties=foreman&maxResults=50`, { headers: { Accept: 'application/json' } });
   if (res.status !== 200) return { error: `Jira search failed (HTTP ${res.status}). Check the project key and that you can browse it.` };
-  const items = ((await res.json()).issues || []).map((i) => {
+  // Like the project tab, only the newest demo set counts: each Load demo makes fresh copies.
+  const { demo } = await loadPassport().catch(() => ({ demo: null }));
+  const current = new Set(Object.values(demo?.roles || {}).filter(Boolean));
+  const oldDemo = (i) => demo && String(i.fields?.summary || '').startsWith('[Foreman demo]') && !current.has(i.key);
+  const items = ((await res.json()).issues || []).filter((i) => !oldDemo(i)).map((i) => {
     const p = i.properties?.foreman || {};
     const state = String(p.state || 'MISSING').toUpperCase();
     const done = i.fields?.status?.statusCategory?.key === 'done';
