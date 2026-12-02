@@ -9,7 +9,10 @@ import { createSampleIssues, loadDemo } from '../samples.js';
 import { createContract, approveTest, addEvidence, sweepDependencies, republishAllSearchStates } from '../contract.js';
 import { transitionToDone } from '../jira.js';
 import { rememberDemo, loadPassport, passportModel } from '../passport.js';
-import { siteToken, setSiteToken, checkRepoAccess } from '../githubToken.js';
+import { siteToken, setSiteToken, checkRepoAccess, githubToken } from '../githubToken.js';
+import { runAttacks } from '../attacks.js';
+import { ruleChangeRefusal } from '../actions.js';
+import { guard } from '../access.js';
 import { fetch as forgeFetch } from '@forge/api';
 
 const resolver = new Resolver();
@@ -66,6 +69,15 @@ resolver.define('createSamples', adminOnly(async ({ payload, context }) =>
   createSampleIssues(projectKeyOf(payload), await loadSettings(), actorOf(context))));
 
 // One click: gate on the project + the password-reset hero case with real CI proof.
+// "Try to cheat Foreman": runs the attack suite (src/attacks.js) through the app's own checks, against
+// real CI runs of the demo repo. Read-only: no work item changes.
+resolver.define('runAttacks', adminOnly(async () => runAttacks({
+  fetch: forgeFetch,
+  githubToken: await githubToken('kd444/foreman-demo-app', forgeFetch),
+  ruleChangeRefusal,
+  guard,
+})));
+
 resolver.define('loadDemo', adminOnly(async ({ payload, context }) => {
   const res = await loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence, transitionToDone });
   // The Judge Passport follows this demo set: one stop per claim, stamped as the judge goes.

@@ -60,3 +60,17 @@ test('the panel property key is built from the app and environment ids', async (
   assert.equal(panelPropertyKey(app, env), 'ari:cloud:ecosystem::extension/84dc554b-9ad6-4e19-a05c-89cf0a2be268/cf1316f6-d72c-4973-b3ea-204e56c788f9/static/foreman-contract-panel');
   assert.equal(panelPropertyKey('', env), null);
 });
+
+test('the attack suite lists the same MCP tools as the manifest, and its offline attacks are blocked', async () => {
+  const { MCP_TOOLS, runAttacks } = await import('../src/attacks.js');
+  const { ruleChangeRefusal } = await import('../src/actions.js');
+  const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
+  const list = m.slice(m.indexOf('rovo:mcp'), m.indexOf('\n  action:'));
+  const tools = [...list.matchAll(/^\s+- ([a-z-]+)\s*$/gm)].map((x) => x[1]);
+  assert.deepEqual([...MCP_TOOLS].sort(), tools.sort());
+  const offline = async () => ({ status: 503, ok: false, json: async () => ({}), text: async () => '' });
+  const r = await runAttacks({ fetch: offline, githubToken: null, ruleChangeRefusal }, { skipJira: true });
+  for (const id of ['weaken-rule', 'forge-identity', 'move-unproven', 'stale-proof', 'approve-own-test', 'words-not-proof']) {
+    assert.equal(r.results.find((a) => a.id === id).blocked, true, id);
+  }
+});

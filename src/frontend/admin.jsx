@@ -175,6 +175,45 @@ const Stop = ({ stop }) => (
   </Box>
 );
 
+// "Try to cheat Foreman": twelve ways a coding agent could try to get past Foreman, run live through
+// the app's own checks against real CI runs. Each must come back BLOCKED.
+const AttackSuite = () => {
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setRes(await invoke('runAttacks').catch((e) => ({ error: String(e?.message || e) })));
+    setBusy(false);
+  };
+  return (
+    <Box padding="space.200" backgroundColor="color.background.neutral.subtle" xcss={{ borderRadius: 'border.radius.200' }}>
+      <Stack space="space.150">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Heading size="small">Try to cheat Foreman</Heading>
+          {res?.results && <Lozenge appearance={res.blocked === res.total ? 'success' : 'removed'} isBold>{`${res.blocked} of ${res.total} blocked`}</Lozenge>}
+        </Inline>
+        <Text>
+          Twelve ways a coding agent could try to get past Foreman: a test that never checks the promise, faking Foreman&apos;s own attack,
+          swapping the approved test, skipping it, borrowing another repo&apos;s green run, and more. Each runs live through the app&apos;s own checks,
+          against real CI runs you can open. Nothing on your site changes. The same suite runs from a terminal: <Code>npm run attacks</Code>.
+        </Text>
+        <Inline><Button appearance="primary" onClick={go} isDisabled={busy}>{busy ? 'Attacking…' : res ? 'Run it again' : 'Run the attack suite'}</Button></Inline>
+        {res?.error && <SectionMessage appearance="error"><Text>{res.error}</Text></SectionMessage>}
+        {res?.results?.map((a) => (
+          <Stack key={a.id} space="space.050">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Lozenge appearance={a.skipped || a.inconclusive ? 'default' : a.blocked ? 'success' : 'removed'} isBold>{a.skipped ? 'SKIPPED' : a.inconclusive ? "COULDN'T RUN" : a.blocked ? 'BLOCKED' : 'GOT IN'}</Lozenge>
+              <Text><Strong>{a.title}</Strong></Text>
+            </Inline>
+            <Text><Em>{a.how}</Em></Text>
+            <Text>Foreman: {a.got}{a.evidence ? ' ' : ''}{a.evidence && <Link href={a.evidence} openNewTab>The CI run</Link>}</Text>
+          </Stack>
+        ))}
+      </Stack>
+    </Box>
+  );
+};
+
 const PassportTab = ({ data, site }) => {
   const [pp, setPp] = useState(null);
   const [reload, setReload] = useState(false);
@@ -189,6 +228,7 @@ const PassportTab = ({ data, site }) => {
         and how to check it yourself without trusting Foreman. A stop is checked off when Foreman records that you did it. About 10 minutes in all.
       </Text>
       {(!pp.ready || reload) && <DemoLoader options={options} site={site} onLoaded={() => { setReload(false); load(); }} />}
+      <AttackSuite />
       {pp.ready && (
         <Stack space="space.150">
           <Inline space="space.100" alignBlock="center">

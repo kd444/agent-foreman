@@ -139,6 +139,11 @@ const rerunStatusActionImpl = async (payload, context) => {
   };
 };
 
+/** Agents may never change a proof rule: a weaker rule would let them prove anything. */
+export const ruleChangeRefusal = (payload) => (payload?.proofRule
+  ? { error: 'Agents cannot change a proof rule. A person does that in the Done Contract panel in Jira.' }
+  : null);
+
 const editCriterionActionImpl = async (payload, context) => {
   logCall('edit-criterion', payload, context);
   const issueKey = keyFrom(payload);
@@ -146,7 +151,8 @@ const editCriterionActionImpl = async (payload, context) => {
   if (!issueKey || !criterionId || !payload?.newText) return { error: 'issueKey, criterionId and newText are required' };
   // Agents may reword a criterion (which makes its proof stale and needs a person to re-approve the
   // test), but never change its proof rule: a weaker rule would let an agent prove it with anything.
-  if (payload.proofRule) return { error: 'Agents cannot change a proof rule. A person does that in the Done Contract panel in Jira.' };
+  const ruleChange = ruleChangeRefusal(payload);
+  if (ruleChange) return ruleChange;
   const denied = await guard('write', issueKey);
   if (denied) return denied;
   return editCriterion(issueKey, criterionId, { text: payload.newText }, describeActor(payload, context));

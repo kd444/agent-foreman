@@ -48,6 +48,12 @@ Foreman reruns it with "$80.00" erased from the page. It still passes, so it nev
 | --- | --- | --- |
 | ![HOLLOW in the Done Contract panel](docs/images/jira-hollow.png) | ![REJECTED, quoting the failing Playwright line](docs/images/jira-rejected.png) | ![PROVEN, with the approved test pinned by blob](docs/images/jira-proven.png) |
 
+## Try to cheat Foreman
+
+Twelve ways a coding agent could try to get past Foreman, run live through the app's own checks against real CI runs: a test that never checks the promise, **rewriting Foreman's own attack so it always says "caught"** (that one really fooled CI, which went green), swapping the approved test, skipping it, borrowing another repo's green run, claiming it in words, weakening the proof rule, acting in a reviewer's name, moving to Done anyway, reusing an old proof, reaching a ticket its user can't see, and approving its own test. All twelve are blocked.
+
+Run it from Jira settings → Apps → Agent Foreman → **Guided tour** → **Run the attack suite** (about 5 seconds), or from a terminal with `npm run attacks`. The suite is [`src/attacks.js`](src/attacks.js); nothing on your site changes.
+
 ## Agents over Atlassian MCP
 
 Agent Foreman exposes six tools through Atlassian's MCP server: `find-unproven`, `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun` and `rerun-status`. There is no tool to approve a test, change a proof rule or override the gate.
@@ -173,6 +179,7 @@ Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-conf
 | `src/githubToken.js` | Which GitHub token a call uses |
 | `src/drift.js`, `src/driftSweep.js` | Done isn't forever: re-check when a dependency repo changes |
 | `src/trials.js` | Try to fool Foreman |
+| `src/attacks.js`, `scripts/attacks.mjs` | Try to cheat Foreman: the twelve-attack suite (admin page and `npm run attacks`) |
 | `src/passport.js`, `src/samples.js` | Guided tour and Load demo |
 | `src/policy.js`, `src/settings*.js` | Admin settings and contract templates |
 | `src/frontend/` | UI Kit: panel, sidebar item, project tab, admin page |
@@ -185,6 +192,7 @@ Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-conf
 npm ci
 npm test         # unit tests
 npm run lint
+npm run attacks  # the twelve attacks against real CI runs (GITHUB_TOKEN while the demo repo is private)
 forge deploy -e development
 forge install --site <site>.atlassian.net --product jira -e development
 ```

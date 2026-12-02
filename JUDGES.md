@@ -32,6 +32,10 @@ Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. P
 
 At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is checked off when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
 
+## Try to cheat Foreman (5 seconds)
+
+On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding agent could try to get past Foreman run live through the app's own checks, each linked to the real CI run it uses. Every one should come back **BLOCKED**. One of them, an agent that rewrites Foreman's attack script, really fooled CI, which went green ([run 46780489221](https://github.com/kd444/foreman-demo-app/actions/runs/46780489221)); Foreman still refuses it, because the commit changes its own files.
+
 ## The project tab: is Done really done?
 
 After Load demo, open the project: it has an **Agent Foreman** tab next to Board and Timeline.
