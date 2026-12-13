@@ -7,6 +7,13 @@ modules:
       render: native
       title: Done Contract
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+    # Hour-1 spike (Polygraph): Custom UI strip + server-side RS256 JWT probe. Development only.
+    - key: polygraph-strip-spike
+      resource: polygraph
+      resolver:
+        function: polygraphResolver
+      title: Polygraph (spike)
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   # Always-visible sidebar item with a live lozenge (e.g. "BLOCKED · C1 HOLLOW"), so people see the
   # verdict without first opening the issue panel from "View app actions".
   jira:issueContext:
@@ -307,6 +314,8 @@ modules:
       handler: index.projectHandler
     - key: driftSweepFn
       handler: index.driftSweep
+    - key: polygraphResolver
+      handler: index.polygraphHandler
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -316,6 +325,8 @@ resources:
     path: src/frontend/context.jsx
   - key: project
     path: src/frontend/project.jsx
+  - key: polygraph
+    path: static/polygraph/build
 permissions:
   scopes:
     - read:jira-work

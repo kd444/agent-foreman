@@ -1,0 +1,6 @@
+body { margin: 0; padding: 4px 2px; font: 12px system-ui, -apple-system, sans-serif; color: #2b2a26; background: transparent; }
+#title { font: 600 12px ui-monospace, Menlo, monospace; letter-spacing: .5px; margin-bottom: 6px; color: #44413a; }
+#root svg { display: block; border-radius: 4px; }
+#status { margin-top: 6px; font: 11px ui-monospace, Menlo, monospace; color: #5e5a4f; }
+#status.ok { color: #216e4e; }
+#status.bad { color: #c9372c; }
