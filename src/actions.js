@@ -10,6 +10,7 @@ import { recordActivity, outcomeOf, loadActivity } from './activity.js';
 import { rowsFor } from './contractRows.js';
 import { lineFor, attackReport } from './replay/view.js';
 import { loadReplay } from './replay/replayStore.js';
+import { checkableFields } from './promiseCheck.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
@@ -34,6 +35,8 @@ const getContractImpl = async (payload, context) => {
         text: c.text,
         version: c.version,
         proofRule: ruleOf(c),
+        // checkable: false + rewriteHint when Foreman has nothing in the text it can break.
+        ...checkableFields(c, ruleOf(c)),
         evidence: ev
           ? {
             url: ev.url,
@@ -93,7 +96,12 @@ const checkDoneReadyImpl = async (payload, context) => {
   const contract = await loadContract(issueKey);
   const r = readiness(contract);
   // advice: per unproven criterion, reasonCode + fixHint + allowedNextTools (never an approve tool).
-  return { issueKey, summary: summarize(issueKey, r), ...r, advice: adviseContract(contract) };
+  // Criteria whose promise Foreman can't break (no quoted text, no API promise, or an absence):
+  // they can never be proven as written, so say how to reword them.
+  const uncheckable = (contract?.criteria || []).map((c) => ({ id: c.id, ...checkableFields(c, ruleOf(c)) })).filter((c) => c.checkable === false);
+  const hintFor = (id) => uncheckable.find((u) => u.id === id);
+  const advice = adviseContract(contract).map((a) => (hintFor(a.id) ? { ...a, checkable: false, rewriteHint: hintFor(a.id).rewriteHint } : a));
+  return { issueKey, summary: summarize(issueKey, r), ...r, advice, ...(uncheckable.length ? { uncheckable } : {}) };
 };
 
 // Starts a fresh Foreman Verify run for one criterion, on the commit its proof is about.

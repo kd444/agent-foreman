@@ -251,7 +251,7 @@ modules:
       name: Get Done Contract
       function: getContractFn
       actionVerb: GET
-      description: Returns the Done Contract (criteria, evidence, freshness and whether Done is allowed) for one Jira work item.
+      description: Returns the Done Contract (criteria, evidence, freshness and whether Done is allowed) for one Jira work item. A criterion Foreman can't break as written has checkable false and a rewriteHint.
       inputs:
         issueKey:
           title: Issue key
@@ -262,7 +262,7 @@ modules:
       name: Check if Done is allowed
       function: checkDoneReadyFn
       actionVerb: GET
-      description: Says if a work item's Done Contract criteria are proven. advice gives each unproven criterion a reasonCode, a fixHint and allowedNextTools. ready means Foreman won't block Done; verified means all are proven.
+      description: Says if a work item's Done Contract criteria are proven. advice gives each unproven criterion a reasonCode, a fixHint and allowedNextTools. ready means Foreman won't block Done; verified means all are proven. uncheckable lists criteria Foreman can't break as written (checkable false), each with a rewriteHint.
       inputs:
         issueKey:
           title: Issue key

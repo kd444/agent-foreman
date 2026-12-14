@@ -2,6 +2,7 @@
 // Anything other than a clear answer from GitHub is "unverified", never "verified".
 import { makeGh, ghTrouble } from './gh.js';
 import { criterionHash } from './hash.js';
+import { negativePromise } from '../promiseCheck.js';
 
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
 const RUN_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)(?:[/?#].*)?$/i;
@@ -63,7 +64,8 @@ const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
 const SIBLING_TEST_RE = /^tests\/foreman\/C\d+\.spec\.[cm]?[jt]s$/;
 // "Non-admins don't see 'Delete project'": erasing the phrase leaves a correct test passing.
 // Foreman can't attack a promise that something is absent, so it never calls that test hollow.
-export const negativePromise = (text) => /\b(not|never|no longer|without|hidden|cannot|can't|can’t|doesn't|doesn’t|don't|don’t|isn't|isn’t|won't|won’t|nor)\b/i.test(String(text || ''));
+// The rule lives in src/promiseCheck.js, which the panel also uses to warn at writing time.
+export { negativePromise };
 const HEADER_RE = /^\/\/\s*foreman-criterion-hash:\s*([0-9a-f]{64})/m;
 
 // deps.githubToken (optional) lets the checker read private repos such as the demo app.

@@ -4,6 +4,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
+import { promiseCheck } from '../promiseCheck.js';
 
 const RULES = [
   { value: 'any', label: 'Any proof' },
@@ -16,6 +17,22 @@ const LINKED = ['linked-pr-merged', 'linked-build-green'];
 // A rule not offered in the menu (e.g. an older linked-* rule) is kept as-is, never silently
 // replaced by "Any proof".
 const ruleOption = (v) => RULES.find((r) => r.value === v) || (v ? { value: v, label: `${v} (kept)` } : RULES[0]);
+
+// Promise check at writing time (src/promiseCheck.js): says right away when Foreman would have
+// nothing to break in what was just typed, and how to word it so it can.
+const PromiseWarning = ({ text, rule }) => {
+  const p = promiseCheck(text, rule);
+  if (!p || p.checkable) return null;
+  return (
+    <Stack space="space.025">
+      <Inline space="space.075" alignBlock="center" shouldWrap>
+        <Lozenge appearance={p.kind === 'absent' ? 'moved' : 'removed'}>{p.kind === 'absent' ? 'Inconclusive' : "Can't be broken"}</Lozenge>
+        <Text>{p.warning}</Text>
+      </Inline>
+      <Text><Em>{p.rewriteHint}</Em></Text>
+    </Stack>
+  );
+};
 
 const Result = ({ msg }) => (msg ? <SectionMessage appearance={msg.ok ? 'success' : 'error'}><Text>{msg.text}</Text></SectionMessage> : null);
 
@@ -286,21 +303,24 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
 const CriteriaEditor = ({ rows, setRows }) => (
   <Stack space="space.100">
     {rows.map((r, i) => (
-      <Inline key={r.key || i} space="space.100" alignBlock="end">
-        <Box>
-          <Label labelFor={`ct${i}`}>C{i + 1}</Label>
-          <Textfield id={`ct${i}`} defaultValue={r.text} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
-        </Box>
-        <Box>
-          <Select
-            inputId={`cr${i}`}
-            options={RULES}
-            value={ruleOption(r.proofRule)}
-            onChange={(o) => setRows(rows.map((x, j) => (j === i ? { ...x, proofRule: o.value } : x)))}
-          />
-        </Box>
-        <Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
-      </Inline>
+      <Stack key={r.key || i} space="space.050">
+        <Inline space="space.100" alignBlock="end">
+          <Box>
+            <Label labelFor={`ct${i}`}>C{i + 1}</Label>
+            <Textfield id={`ct${i}`} defaultValue={r.text} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+          </Box>
+          <Box>
+            <Select
+              inputId={`cr${i}`}
+              options={RULES}
+              value={ruleOption(r.proofRule)}
+              onChange={(o) => setRows(rows.map((x, j) => (j === i ? { ...x, proofRule: o.value } : x)))}
+            />
+          </Box>
+          <Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
+        </Inline>
+        <PromiseWarning text={r.text} rule={r.proofRule || 'build-green'} />
+      </Stack>
     ))}
     <Inline><Button onClick={() => setRows([...rows, { text: '', proofRule: 'build-green', key: `n${Date.now()}` }])}>Add criterion</Button></Inline>
   </Stack>
@@ -409,6 +429,7 @@ const EditForm = ({ rows, onDone }) => {
       <Text>Editing a criterion's text or rule makes its existing proof stale.</Text>
       <Select inputId="ec" options={opts} value={crit} onChange={pick} placeholder="Criterion" />
       <Textfield key={`e${gen}`} defaultValue={text} onChange={(e) => setText(e.target.value)} placeholder="Criterion text" />
+      <PromiseWarning text={text} rule={rule.value} />
       <Select inputId="er" options={RULES} value={rule} onChange={setRule} />
       <Result msg={msg} />
       <Inline><Button onClick={save}>Save criterion</Button></Inline>
