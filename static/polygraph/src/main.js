@@ -209,9 +209,9 @@ const frame = (src, label, cls) => h('figure', { class: `frame ${cls}` },
 const timelineView = (line) => {
   const ev = line.timeline;
   if (!ev.length) return h('p', { class: 'dim' }, 'No commit recorded for this proof yet.');
-  return h('ol', { class: 'tl', role: 'list' }, ev.map((e) => h('li', { class: `tl-${e.kind}` },
+  return h('ol', { class: 'tl', role: 'list' }, ev.map((e) => h('li', { class: `tl-${e.kind}${e.kind === 'proven' && !['PROVEN', 'STALE'].includes(line.verdict) ? ' tl-tested' : ''}` },
     h('span', { class: 'dot', 'aria-hidden': 'true' }),
-    h('span', { class: 'tl-k' }, e.kind === 'proven' ? 'proven at' : e.kind === 'stale' ? 'STALE after' : 'merge'),
+    h('span', { class: 'tl-k' }, e.kind === 'proven' ? (['PROVEN', 'STALE'].includes(line.verdict) ? 'proven at' : 'tested at') : e.kind === 'stale' ? 'STALE after' : 'merge'),
     h('code', {}, e.sha || '—'),
     e.repo ? h('span', { class: 'dim' }, ` in ${e.repo}`) : null,
     e.label ? h('span', { class: 'tl-l' }, e.kind === 'stale' ? ` “${e.label}”` : ` ${e.label}`) : null,

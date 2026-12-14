@@ -282,3 +282,4 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
 .cmd { display: block; word-break: break-all; font-size: 10px; }
 .see { margin-left: 6px; background: none; border: 1px solid var(--rule-major); border-radius: 2px; padding: 0 5px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--wait); cursor: pointer; }
 .see:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.tl-tested .dot { background: var(--ink-3); }
