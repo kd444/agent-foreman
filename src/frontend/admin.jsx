@@ -71,7 +71,7 @@ const ProjectsTab = ({ data, onChanged }) => {
     <Stack space="space.200">
       <Text>
         Protecting a project attaches the Done gate to every transition into a Done-category status in its workflows.
-        Work items without a Done Contract are never blocked. A workflow shared with other projects is gated for them too.
+        It also hides Done until every criterion is PROVEN. In a protected project, a work item without a Done Contract can't reach Done (policy blockWithoutContract). A workflow shared with other projects is gated for them too, but only protected projects block items without a contract.
       </Text>
       <Text>Protected (per Foreman's records): {data.protectedKeys.length ? data.protectedKeys.join(', ') : 'none'}</Text>
       <Box>
