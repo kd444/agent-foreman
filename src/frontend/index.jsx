@@ -546,7 +546,7 @@ const App = () => {
           <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'criterion' : 'criteria'} proven</Text>
         </Inline>
         <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
-        <Text><Em>Foreman breaks your app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, Done is refused.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
+        <Text><Em>Foreman breaks the app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, the test is hollow and Done is refused.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
       </Stack>
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />

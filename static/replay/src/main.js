@@ -85,7 +85,7 @@ const header = (m) => {
 };
 
 const legend = () => h('p', { class: 'legend' },
-  'Foreman breaks your app where the promise lives. If the test still passes, it is ', h('b', {}, 'hollow'), ' and Done is refused. Select a criterion to replay it.');
+  "Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is ", h('b', {}, 'hollow'), ' and Done is refused. Select a criterion to replay it.');
 
 export const render = (m) => {
   const root = $('#root');

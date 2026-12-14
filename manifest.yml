@@ -52,7 +52,7 @@ modules:
   jira:customField:
     - key: foreman-proof
       name: Proof
-      description: "Agent Foreman's verdict on this work item. Foreman breaks your app where the ticket's promise lives. If the agent's test still passes, Done is refused."
+      description: "Agent Foreman's verdict on this work item. Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused."
       type: string
       readOnly: true
       value:
@@ -114,9 +114,9 @@ modules:
   rovo:agent:
     - key: foreman-agent
       name: Agent Foreman
-      description: "Foreman breaks your app where the ticket's promise lives. If the agent's test still passes, Done is refused. This agent reads Done Contracts, relays why work isn't Done, and re-runs proof."
+      description: "Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused. This agent reads Done Contracts, relays why work isn't Done, and re-runs proof."
       prompt: >
-        Foreman breaks your app where the ticket's promise lives. If the agent's test still passes, Done is refused.
+        Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.
         You help with Done Contracts on Jira work items.
 
         - To show a contract, call get-contract.

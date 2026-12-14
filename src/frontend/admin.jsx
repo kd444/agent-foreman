@@ -224,7 +224,7 @@ const PassportTab = ({ data, site }) => {
   return (
     <Stack space="space.200">
       <Text>
-        <Strong>Foreman breaks your app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, Done is refused.</Strong>
+        <Strong>Foreman breaks the app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, the test is hollow and Done is refused.</Strong>
       </Text>
       <Text>
         <Strong>Guided tour.</Strong> Five stops, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,

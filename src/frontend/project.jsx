@@ -169,7 +169,7 @@ const App = () => {
           {data.record?.length ? (
             <Stack space="space.100">
               <Heading size="small">Claims, by agent</Heading>
-              <Text>When an agent hands in proof, it swears in one sentence what break its test catches. Foreman breaks the app and rules on it. Agent names are self-reported.</Text>
+              <Text>When an agent hands in proof, it says in one sentence what break its test catches. Foreman breaks the app and checks the claim. Agent names are self-reported.</Text>
               <DynamicTable
                 caption="Agents that sent proof in this project"
                 head={{ cells: [
