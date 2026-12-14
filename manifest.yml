@@ -262,7 +262,7 @@ modules:
       name: Check if Done is allowed
       function: checkDoneReadyFn
       actionVerb: GET
-      description: Says if a work item's Done Contract criteria are proven. advice gives each unproven criterion a reasonCode, a fixHint and allowedNextTools. ready means Foreman won't block Done; verified means all are proven. uncheckable lists criteria Foreman can't break as written (checkable false), each with a rewriteHint.
+      description: Says if a work item's Done Contract criteria are proven. advice gives each unproven criterion a reasonCode, fixHint and allowedNextTools. ready means Done isn't blocked. uncheckable lists criteria Foreman can't break as written, each with a rewriteHint.
       inputs:
         issueKey:
           title: Issue key
