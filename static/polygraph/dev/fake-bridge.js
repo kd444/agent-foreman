@@ -75,7 +75,7 @@ if (params.get('w')) document.body.style.maxWidth = `${Number(params.get('w'))}p
 
 export const invoke = async (name, payload) => {
   await new Promise((r) => setTimeout(r, 120));
-  if (name === 'strip') return { issueKey: 'FIXTURE', hasContract: true, ...stripModel(ROWS, REPLAYS) };
+  if (name === 'strip') return { issueKey: 'FIXTURE', hasContract: true, ...stripModel(ROWS.map((r) => ({ ...r, testimony: TESTIMONY[r.id] || null })), REPLAYS) };
   if (name === 'replay') {
     const row = ROWS.find((r) => r.id === payload.criterionId);
     const line = lineFor({ ...row, testimony: TESTIMONY[row.id] || null }, REPLAYS[row.id] || null);

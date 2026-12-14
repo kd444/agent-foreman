@@ -391,3 +391,29 @@ test('record: per agent, proofs, hollow runs, testimony upheld and contradicted'
     { agent: 'Rovo agent', proofs: 1, hollow: 0, testified: 0, contradicted: 0, upheld: 0 },
   ]);
 });
+
+test('cross-examination: a claim that admits a gap is not read as claiming the break', () => {
+  const t = { text: "This test fails if the list is wrong, and it never checks the heading, so it cannot catch a missing heading." };
+  const x = crossExamine(t, { verdict: 'HOLLOW', attacks: [{ kind: 'erase', label: 'Erased the promised text from the page', result: 'missed' }] });
+  assert.equal(x.verdict, 'ADMITTED');
+  assert.equal(x.direct, false);
+  assert.match(x.text, /admitted a gap/);
+});
+
+// ---------- sworn spec (Confluence macro) ----------
+import { specModel, sentenceOf, quotedPhrase, keysFrom } from '../src/spec/model.js';
+
+test('sworn spec: sentences carry verdict, the erased phrase and the testimony', () => {
+  assert.equal(quotedPhrase("the order total reads '$80.00'"), '$80.00');
+  assert.equal(quotedPhrase('`POST /api/refund $.refundedCents == 2000`'), 'POST /api/refund $.refundedCents == 2000');
+  assert.deepEqual(keysFrom('fmn-70, FMN-71 FMN-70 x'), ['FMN-70', 'FMN-71']);
+  const hollow = { id: 'C2', text: "the order total reads '$80.00'", verdict: 'HOLLOW', reason: 'r', attacks: [{ kind: 'erase', label: 'Erased the promised text', result: 'missed' }],
+    testimony: { claim: 'fails if the total is missing', agent: 'Claude Code', verdict: 'CONTRADICTED', text: 'Foreman made that exact break happen' } };
+  const s = sentenceOf(hollow);
+  assert.equal(s.erasedUnnoticed, true);
+  assert.equal(s.phrase, '$80.00');
+  assert.equal(s.testimony.finding, 'Foreman made that exact break happen');
+  const m = specModel({ issueKey: 'FMN-70', lines: [hollow, { id: 'C1', text: 'x', verdict: 'PROVEN', attacks: [] }] });
+  assert.deepEqual(m.tally, { total: 2, proven: 1, hollow: 1, contradicted: 1, sworn: 1 });
+  assert.equal(m.headline, "1 of 2 promises has a test that can't fail.");
+});

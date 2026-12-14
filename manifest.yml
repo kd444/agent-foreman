@@ -435,6 +435,21 @@ modules:
     - key: foreman-dependency-sweep
       function: driftSweepFn
       interval: hour
+  # Sworn spec: a Confluence page reads a Jira item's promises as a living document, each sentence
+  # with Foreman's ruling, its attacks and the agent's testimony.
+  macro:
+    - key: foreman-sworn-spec
+      resource: spec
+      resolver:
+        function: specResolverFn
+      title: Foreman sworn spec
+      description: Shows a Jira work item's promises as a living spec, with the proof Foreman found for each.
+      layout: block
+      config:
+        resource: spec-config
+        render: native
+        title: Sworn spec
+
   function:
     - key: resolver
       handler: index.handler
@@ -476,6 +491,8 @@ modules:
       handler: index.driftSweep
     - key: polygraphResolver
       handler: index.polygraphHandler
+    - key: specResolverFn
+      handler: index.specHandler
 resources:
   - key: main
     path: src/frontend/index.jsx
@@ -487,6 +504,10 @@ resources:
     path: src/frontend/project.jsx
   - key: polygraph
     path: static/polygraph/build
+  - key: spec
+    path: static/spec/build
+  - key: spec-config
+    path: src/frontend/specConfig.jsx
   - key: gadget
     path: src/frontend/gadget.jsx
   - key: automation-check
@@ -510,6 +531,12 @@ permissions:
         # GitHub Actions job logs and artifacts redirect here (failure detail, Proof Snap frames).
         - address: '*.blob.core.windows.net'
 app:
+  # Jira is required; Confluence is optional and only adds the Sworn spec macro.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   # Rovo metadata: required for apps with a rovo:mcp module from 2027-01-05
   # (without it, deployments are blocked). tag <= 8 chars, description <= 100,
   # keywords <= 50 chars combined.

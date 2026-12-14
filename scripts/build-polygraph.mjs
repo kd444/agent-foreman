@@ -6,9 +6,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const src = join(root, 'static/polygraph/src');
+// --app spec builds the Sworn spec macro (static/spec) the same way.
+const appName = process.argv.includes('--app') ? process.argv[process.argv.indexOf('--app') + 1] : 'polygraph';
+const src = join(root, `static/${appName}/src`);
 const preview = process.argv.includes('--preview');
-const out = join(root, preview ? 'static/polygraph/preview' : 'static/polygraph/build');
+const out = join(root, `static/${appName}/${preview ? 'preview' : 'build'}`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -18,7 +20,7 @@ await build({
   entryPoints: [join(src, 'main.js')],
   bundle: true, format: 'iife', target: 'es2020', minify: !preview,
   outfile: join(out, 'main.js'),
-  ...(preview ? { alias: { '@forge/bridge': join(root, 'static/polygraph/dev/fake-bridge.js') } } : {}),
+  ...(preview ? { alias: { '@forge/bridge': join(root, `static/${appName}/dev/fake-bridge.js`) } } : {}),
   logLevel: 'warning',
 });
 console.log(`built ${out}`);

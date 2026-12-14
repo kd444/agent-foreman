@@ -8,3 +8,4 @@ export { projectHandler } from './resolvers/project.js';
 export { polygraphHandler } from './polygraph/resolver.js';
 export { proofCheck, sendBack } from './automation.js';
 export { proofFieldValue } from './proofField.js';
+export { specHandler } from './spec/resolver.js';

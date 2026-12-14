@@ -241,7 +241,7 @@ const lifeView = (life, people = {}) => {
 };
 
 // The agent's testimony and Foreman's cross-examination of it, above the evidence.
-const TESTIMONY = { CONTRADICTED: ['Contradicted', 'removed'], UPHELD: ['Upheld', 'success'], OPEN: ['Not yet tested', 'default'] };
+const TESTIMONY = { CONTRADICTED: ['Contradicted', 'removed'], ADMITTED: ['Gap admitted', 'moved'], UPHELD: ['Upheld', 'success'], OPEN: ['Not yet tested', 'default'] };
 const testimonyView = (t) => {
   if (!t) return null;
   const [word, ap] = TESTIMONY[t.verdict] || TESTIMONY.OPEN;

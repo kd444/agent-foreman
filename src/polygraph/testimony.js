@@ -9,6 +9,9 @@ const GONE = /\b(missing|gone|empty|blank|absent|disappear\w*|remov\w*|eras\w*|n
 const WRONG = /\b(wrong|incorrect|different|changed|off|mismatch\w*|bad|another|other|stale|not equal|any value)\b/i;
 const KIND_GONE = new Set(['erase', 'page', 'sabotage']);
 const KIND_WRONG = new Set(['lookalike', 'wrongline', 'crosswire', 'api', 'revert']);
+// "…it never checks the heading, so it cannot catch a missing heading": a sentence that disclaims a
+// break is not a claim to catch it.
+const DISCLAIMS = /\b(cannot|can't|can ?not|won't|will not|does not|doesn't|never|not)\s+(catch|check|detect|notice|cover|verify|assert)\w*/i;
 const names = (claim, a) => (GONE.test(claim) && KIND_GONE.has(a.kind)) || (WRONG.test(claim) && KIND_WRONG.has(a.kind));
 const words = (s) => new Set(String(s || '').toLowerCase().match(/[a-z0-9$]{4,}/g)?.filter((w) => !STOP.has(w)) || []);
 
@@ -26,6 +29,7 @@ const attackWords = (a) => words(`${a.label || ''} ${a.detail || ''} ${a.why || 
 /**
  * The cross-examination of one testimony against one proof line (view.js lineFor).
  * verdict: CONTRADICTED (an attack broke the promise and the test stayed green),
+ *          ADMITTED (the same, but the agent's own sentence said its test doesn't check that),
  *          UPHELD (every attack that ran made the test go red),
  *          OPEN (no attack has judged it yet).
  */
@@ -39,13 +43,15 @@ export const crossExamine = (testimony, line) => {
     const hits = (a) => names(testimony.text, a) || [...attackWords(a)].some((w) => said.has(w));
     // The attack that makes the very break the agent named, if one does: that is the strongest answer.
     const against = missed.find(hits) || missed[0];
-    const direct = hits(against);
+    const direct = hits(against) && !DISCLAIMS.test(testimony.text);
     const what = String(against.label || against.kind || 'an attack').replace(/^./, (c) => c.toLowerCase());
     return {
-      ...base, verdict: 'CONTRADICTED', direct, against: against.label || against.kind || 'an attack',
+      ...base, verdict: !direct && DISCLAIMS.test(testimony.text) ? 'ADMITTED' : 'CONTRADICTED', direct, against: against.label || against.kind || 'an attack',
       text: direct
         ? `Foreman made that exact break happen (${what}) and the test stayed green.`
-        : `Foreman broke the promise a way the claim didn't name (${what}) and the test stayed green.`,
+        : DISCLAIMS.test(testimony.text)
+          ? `The agent admitted a gap; Foreman confirmed it (${what}) and the test stayed green.`
+          : `Foreman broke the promise a way the claim didn't name (${what}) and the test stayed green.`,
     };
   }
   if (attacks.length && line?.verdict === 'PROVEN') {
