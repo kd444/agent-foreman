@@ -13,6 +13,8 @@ import { criterionHash } from '../verify/hash.js';
 import { githubToken } from '../githubToken.js';
 import { loadPassport, passportModel } from '../passport.js';
 import bundledSnaps from '../generated/demoSnaps.js';
+import { loadActivity } from '../activity.js';
+import { caughtCounts } from '../caught.js';
 
 const resolver = new Resolver();
 const projectOf = (context) => context?.extension?.project?.key || null;
@@ -76,11 +78,17 @@ const overviewFor = async (projectKey) => {
     });
     items.sort((a, b) => (b.doneNotProven - a.doneNotProven) || (STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state)) || a.issueKey.localeCompare(b.issueKey, undefined, { numeric: true }));
     const count = (s) => items.filter((i) => i.state === s).length;
+    // What it caught, counted only from stored verdicts and activity (src/caught.js).
+    const activity = {};
+    for (let i = 0; i < shown.length; i += 10) {
+      await Promise.all(shown.slice(i, i + 10).map(async (c) => { activity[c.issueKey] = await loadActivity(c.issueKey); }));
+    }
     return {
       projectKey,
       items,
       // Per agent: what it handed in, and how its testimony fared under attack.
       record: recordOf(shown.map((c) => ({ contract: c, rows: rowsFor(c) }))),
+      caught: caughtCounts(shown, activity),
       hiddenDemo: contracts.filter((c) => issues[c.issueKey] && oldDemo(c)).length,
       tiles: {
         proven: count('proven'), hollow: count('hollow'), rejected: count('rejected'),

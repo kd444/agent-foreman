@@ -6,6 +6,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, view } from '@forge/bridge';
 import { STATE, ago, headline, nextStep } from './verdict.js';
+import { caughtLine } from '../caught.js';
 
 // Two colours only: red for what blocks trust, green for proven, grey for the rest.
 // Tiles at zero are hidden, except the two a lead always wants to see.
@@ -120,6 +121,7 @@ const App = () => {
           Agent Foreman lets a work item reach Done only when each criterion has a test that passed and could have failed.
           Before it trusts a passing test, it attacks the proof: it erases the promised text from the page, or changes the promised value in the API, and the test must notice.
         </Text>
+        {data.caught && <Heading size="medium">{caughtLine(data.caught)}</Heading>}
       </Stack>
       {data.items.length === 0 ? (
         <EmptyState

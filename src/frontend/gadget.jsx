@@ -5,6 +5,7 @@ import { invoke, view } from '@forge/bridge';
 import ForgeReconciler, {
   Box, Button, Em, ErrorMessage, Form, Heading, Inline, Link, Lozenge, SectionMessage, Stack, Strong, Text, Textfield, useForm, useProductContext,
 } from '@forge/react';
+import { caughtLine } from '../caught.js';
 
 const APPEARANCE = { hollow: 'removed', rejected: 'removed', stale: 'moved', proven: 'success', 'awaiting-merge': 'inprogress' };
 
@@ -40,6 +41,7 @@ const View = () => {
   const flagged = data.items.filter((i) => i.doneNotProven || ['hollow', 'rejected', 'stale'].includes(i.state)).slice(0, 8);
   return (
     <Stack space="space.200">
+      {data.caught && <Text><Strong>{caughtLine(data.caught)}</Strong></Text>}
       <Inline space="space.150" shouldWrap>
         <Big n={data.tiles.doneNotProven} label="Done, but not proven" bad />
         <Big n={data.tiles.hollow} label="Hollow: test can’t fail" bad />
