@@ -18,7 +18,7 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 
 Agent Foreman puts that check where the team decides Done: on the Jira ticket, against the ticket's own promise, before Done.
 
-**What we measured ourselves** (we built and graded the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) ourselves, with bugs planted on purpose): Foreman's verdict matched the planted bug on 140 of 140 judged tests and raised no false alarm on 122 honest tests. Every hollow test in it was a control we wrote: the Claude agents in the benchmark wrote honest tests, including under pressure. The only hollow behaviour we saw from a real tool was **Playwright's own test healer**, which skipped a failing test to turn CI green in 2 of 10 runs. Foreman called both HOLLOW.
+**What we measured ourselves** (we built and graded the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) ourselves, with bugs planted on purpose): Foreman's verdict matched the planted bug on 140 of 140 judged tests and raised no false alarm on 122 honest tests. Most hollow tests in it are controls we wrote: the Claude agents mostly wrote honest tests, including under pressure. Real hollow behaviour did show up when an agent was asked to fix a failing test: 1 of 30 Claude healers weakened its test to green, and **Playwright's own test healer** skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW.
 
 **How it differs from what exists.** Mutation testing (Stryker, PIT) asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box; Rovo Dev's acceptance-criteria review reads the PR. Foreman runs the test and breaks the app.
 
@@ -203,7 +203,7 @@ Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-conf
 npm ci
 npm test         # unit tests
 npm run lint
-npm run attacks  # the twelve attacks against real CI runs (GITHUB_TOKEN while the demo repo is private)
+npm run attacks  # the twelve attacks against real CI runs (needs GITHUB_TOKEN: GitHub only shows job logs to signed-in callers)
 forge deploy -e development
 forge install --site <site>.atlassian.net --product jira -e development
 ```
