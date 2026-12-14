@@ -22,7 +22,9 @@ Agent Foreman puts that check where the team decides Done: on the Jira ticket, a
 
 **How it differs from what exists.** Mutation testing (Stryker, PIT) asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box; Rovo Dev's acceptance-criteria review reads the PR. Foreman runs the test and breaks the app.
 
-**What it can't do yet:** it supports Playwright on GitHub Actions (npm, one app origin). Promises that aren't visible text or a JSON value, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Bitbucket Pipelines and Cypress are roadmap.
+**On code we didn't write.** We forked [MDN's React todo app](https://github.com/mdn/todo-react) ([kd444/todo-react](https://github.com/kd444/todo-react), app unchanged, yarn as upstream uses) and added the kit and one criterion: *after adding a task named Buy milk, the list heading reads '4 tasks remaining'*. A test that only checks the new task appears: [HOLLOW](https://github.com/kd444/todo-react/actions/runs/49372709505). A test that asserts the heading: [PROVEN](https://github.com/kd444/todo-react/actions/runs/49372711734). Setup took about 20 minutes; the one change the kit needed was installing with yarn instead of npm.
+
+**What it can't do yet:** it supports Playwright on GitHub Actions (npm, yarn or pnpm; one app origin). Promises that aren't visible text or a JSON value, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Bitbucket Pipelines and Cypress are roadmap.
 
 **Agents can ask, but not approve.** Over Atlassian MCP an agent learns why its work isn't Done and what to fix. No tool lets it approve the test that judges it.
 
