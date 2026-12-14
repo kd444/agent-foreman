@@ -182,7 +182,12 @@ export const render = (m, replayTape = false) => {
 const rollTape = (sheet) => {
   if (REDUCED || !('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); sheet.classList.add('rolling'); }
+    // Start only once the browser is really painting this frame (two animation frames): a
+    // throttled frame never gets there and keeps the finished picture instead of a frozen first frame.
+    if (entries.some((e) => e.isIntersecting)) {
+      io.disconnect();
+      requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('rolling')));
+    }
   }, { threshold: 0.35 });
   io.observe(sheet);
 };
