@@ -26,7 +26,7 @@ export const adviseCriterion = (criterion, evidence) => {
   if (state === 'proven') return { ...base, reasonCode: 'PROVEN', fixHint: null, allowedNextTools: [] };
   if (state === 'challenged') {
     const ch = activeChallenge(criterion);
-    return { ...base, reasonCode: 'CHALLENGED', fixHint: `A reviewer challenged this proof: "${ch?.reason || 'no reason given'}". Address it, then submit new proof.`, allowedNextTools: next('submit-evidence', 'request-rerun') };
+    return { ...base, reasonCode: 'CHALLENGED', fixHint: `A reviewer challenged this proof: "${ch?.reason || 'no reason given'}". Address it, then submit new proof.${criterion.proofRule === 'build-green' ? ' It clears only once the reviewer approves a test again and that test is proven; re-running the same test does not clear it.' : ''}`, allowedNextTools: next('submit-evidence', 'request-rerun') };
   }
   if (state === 'missing') {
     return { ...base, reasonCode: 'NO_PROOF', fixHint: rerunnable ? 'Push your change, then call request-rerun to run the approved test in Foreman Verify, and rerun-status until it finishes.' : 'Attach proof with submit-evidence (for a build-green criterion, a human must approve a test first).', allowedNextTools: next('request-rerun', 'submit-evidence') };
@@ -80,6 +80,13 @@ export const adviseCriterion = (criterion, evidence) => {
     }
     const failure = d.failure?.summary ? ` CI said: ${d.failure.summary}.` : '';
     return { ...base, reasonCode: 'TEST_FAILED', fixHint: `The approved test failed on your code.${failure} Fix the code (not the test), push, then call request-rerun.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+  }
+  if (state === 'awaiting-merge') {
+    const branch = d.defaultBranch || 'the default branch';
+    return { ...base, reasonCode: 'AWAITING_MERGE', fixHint: `The test passed every attack on ${String(d.headSha || '').slice(0, 7) || 'your commit'}, which is not on ${branch}. Merge the change, then call request-rerun with branch ${branch}, so the proof is about the code that ships.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+  }
+  if (state === 'inconclusive') {
+    return { ...base, reasonCode: 'INCONCLUSIVE', fixHint: `Foreman couldn't confirm its attack broke the app (${verificationReason(criterion, evidence) || 'no detail'}), so the run proves nothing either way. Call request-rerun; if it stays inconclusive, the criterion needs a promise Foreman can visibly break.`, allowedNextTools: next('request-rerun', 'rerun-status') };
   }
   return { ...base, reasonCode: 'UNVERIFIED', fixHint: `Foreman couldn't check the proof: ${verificationReason(criterion, evidence) || 'no reason recorded'}.`, allowedNextTools: next('request-rerun', 'submit-evidence') };
 };

@@ -1,6 +1,6 @@
 // Checker registry: proofRule -> checker(evidence, deps, ctx).
 // evidence = { url, text }; deps = { fetch, cache, graph, gh }; ctx = { criterion }.
-// Each checker returns { status: 'verified' | 'rejected' | 'unverified', reason, details? }.
+// Each checker returns { status: 'verified' | 'awaiting-merge' | 'rejected' | 'unverified', reason, details? }.
 import { checkPrMerged, checkBuildGreen } from './github.js';
 import { checkDocLink, checkText } from './basic.js';
 import { checkLinkedPrMerged, checkLinkedBuildGreen } from './graph.js';
@@ -35,7 +35,7 @@ export const verifyEvidence = async (proofRule, evidence, deps = {}, ctx = {}) =
   if (!checker) return { ...base, status: 'unverified', reason: `No checker for rule ${rule}`, checkedAt: now() };
   try {
     const out = await withTimeout(Promise.resolve().then(() => checker(evidence || {}, deps, ctx)), deps.timeoutMs || CHECK_TIMEOUT_MS);
-    const status = ['verified', 'rejected', 'unverified'].includes(out?.status) ? out.status : 'unverified';
+    const status = ['verified', 'awaiting-merge', 'rejected', 'unverified'].includes(out?.status) ? out.status : 'unverified';
     const result = { ...base, status, reason: String(out?.reason || '').slice(0, 200), checkedAt: now() };
     if (out?.details) result.details = out.details;
     return result;

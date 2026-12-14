@@ -13,6 +13,8 @@ const STATE = {
   missing: { label: 'NO PROOF', appearance: 'removed' },
   stale: { label: 'STALE', appearance: 'moved' },
   unverified: { label: 'UNVERIFIED', appearance: 'moved' },
+  'awaiting-merge': { label: 'AWAITING-MERGE', appearance: 'inprogress' },
+  inconclusive: { label: 'INCONCLUSIVE', appearance: 'moved' },
 };
 
 const App = () => {

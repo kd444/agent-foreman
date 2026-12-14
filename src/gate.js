@@ -1,6 +1,6 @@
 import api, { route } from '@forge/api';
 import { loadContract } from './contract.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, loadProjectSettings } from './settings.js';
 import { decideGate } from './gateLogic.js';
 import { recordEvent } from './passport.js';
 import { recordActivity } from './activity.js';
@@ -18,7 +18,7 @@ const readIssueFields = async (issueKey) => {
 export const validate = async (args, context) => {
   const started = Date.now();
   const issueKey = args?.issue?.key;
-  const out = await decideGate(issueKey, { loadContract, loadSettings, readIssueFields });
+  const out = await decideGate(issueKey, { loadContract, loadSettings, readIssueFields, loadProjectSettings });
   console.log(JSON.stringify({
     gate: 'done-contract',
     issueKey,

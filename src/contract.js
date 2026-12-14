@@ -1,14 +1,16 @@
 import { kvs, WhereConditions } from '@forge/kvs';
 import api, { fetch, route } from '@forge/api';
-import { readiness, buildContract, nextCriterionId, ruleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './readiness.js';
+import { readiness, buildContract, nextCriterionId, ruleOf, newRuleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './readiness.js';
 import { verifyEvidence } from './verify/index.js';
 import { fetchTestForApproval, currentApproval, checkCandidateTest } from './verify/github.js';
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
-import { checkCriterionDrift, driftReason } from './drift.js';
+import { checkCriterionDrift, checkOwnRepoDrift, driftReason } from './drift.js';
 import { statusCategoryOf, addAppComment } from './jira.js';
 import { startTrial, trialStatus, TRIAL_REPO } from './trials.js';
 import { recordEvent } from './passport.js';
 import { githubToken } from './githubToken.js';
+import { approverConflict, challengeClear } from './trust.js';
+import { loadSettings } from './settings.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -102,12 +104,15 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
     criterionVersion: criterion.version,
     verification,
   };
-  // New verified proof clears an open reviewer challenge (keeps prior challenge in history).
-  if (criterion.challenge && !criterion.challenge.clearedAt && (verification.status === 'verified' || ruleOf(criterion) === 'any')) {
-    criterion.challenge = { ...criterion.challenge, clearedAt: now, clearedBy: actor };
-  }
+  // An open reviewer challenge is cleared only on the reviewer's terms (src/trust.js): for a
+  // build-green criterion, verified proof from a test the reviewer approved after challenging.
+  const cleared = challengeClear(criterion, verification, actor, now);
+  if (cleared) criterion.challenge = { ...criterion.challenge, ...cleared };
   contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version, verification: verification.status });
   await saveContract(contract);
+  // A proof on its own repo goes STALE when that repo's default branch moves on: the hourly sweep
+  // has to know about it.
+  if (verification.status === 'verified' && ruleOf(criterion) === 'build-green') await indexDependencies(contract.issueKey);
   return { ok: true, criterionId, criterionVersion: criterion.version, at: now, verification, readiness: readiness(contract) };
 };
 
@@ -139,6 +144,8 @@ export const challengeCriterion = async (issueKey, criterionId, { reason }, acto
 /** The branch a re-run uses: the proof's own, unless a test was approved after that proof. */
 export const rerunRef = (approval, ev) => {
   const details = ev?.verification?.details || {};
+  // Proven on a branch that isn't merged: the next run that can count is on the default branch.
+  if (ev?.verification?.status === 'awaiting-merge' && details.defaultBranch) return details.defaultBranch;
   const sameRepo = !details.repo || details.repo.toLowerCase() === String(approval.repo).toLowerCase();
   const evidenceIsOlder = Boolean(ev?.at && approval.at && ev.at < approval.at);
   return (!evidenceIsOlder && sameRepo && details.branch) || approval.ref || 'main';
@@ -232,6 +239,10 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   const cleanPath = String(path || `tests/foreman/${criterionId}.spec.ts`).trim();
   if (!REPO_RE.test(cleanRepo)) return { error: 'Repository must look like owner/repo.' };
   if (!PATH_RE.test(cleanPath)) return { error: 'Test path looks invalid.' };
+  if (!seed) {
+    const conflict = approverConflict(contract.evidence?.[criterionId], actor, (await loadSettings()).policy);
+    if (conflict) return { error: `Not approved: ${conflict}`, refused: true, reasonCode: 'SAME_PERSON' };
+  }
   const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (got.error) return { error: got.error };
   const now = new Date().toISOString();
@@ -284,7 +295,7 @@ export const addCriterion = async (issueKey, { text, proofRule }, actor) => {
   if (contract.criteria.length >= 20) return { error: 'At most 20 criteria.' };
   const now = new Date().toISOString();
   const id = nextCriterionId(contract);
-  contract.criteria.push({ id, text: String(text).trim(), proofRule: ruleOf({ proofRule }), version: 1, editedAt: now });
+  contract.criteria.push({ id, text: String(text).trim(), proofRule: newRuleOf({ proofRule }), version: 1, editedAt: now });
   contract.version += 1;
   contract.history.push({ at: now, actor, event: 'criterion-added', criterionId: id, contractVersion: contract.version });
   await saveContract(contract);
@@ -322,12 +333,15 @@ export const checkDependencies = async (issueKey, actor) => {
   const found = [];
   for (const c of contract.criteria) {
     const ev = contract.evidence[c.id];
-    if (!c.dependsOn?.length || !ev) continue;
+    const ownRepo = ruleOf(c) === 'build-green' ? ev?.verification?.details?.repo || null : null;
+    if ((!c.dependsOn?.length && !ownRepo) || !ev) continue;
     if (ev.drift) {
       found.push({ id: c.id, drift: ev.drift, already: true });
       continue;
     }
-    const d = await checkCriterionDrift(c, ev, { fetch, token: (await githubToken(c.dependsOn?.[0]?.repo || null, fetch)) });
+    // Its own repo first (a push to the default branch after the proof), then other repos it depends on.
+    let d = ownRepo ? await checkOwnRepoDrift(c, ev, { fetch, token: (await githubToken(ownRepo, fetch)) }) : null;
+    if (!d && c.dependsOn?.length) d = await checkCriterionDrift(c, ev, { fetch, token: (await githubToken(c.dependsOn?.[0]?.repo || null, fetch)) });
     if (d?.error) found.push({ id: c.id, error: d.error });
     else if (d) {
       ev.drift = d;

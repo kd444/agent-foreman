@@ -82,7 +82,8 @@ resolver.define('getOverview', async ({ context }) => {
       hiddenDemo: contracts.filter((c) => issues[c.issueKey] && oldDemo(c)).length,
       tiles: {
         proven: count('proven'), hollow: count('hollow'), rejected: count('rejected'),
-        stale: count('stale'), missing: count('missing') + count('unverified') + count('challenged'),
+        stale: count('stale'), missing: count('missing') + count('unverified') + count('challenged') + count('inconclusive'),
+        awaitingMerge: count('awaiting-merge'),
         doneNotProven: items.filter((i) => i.doneNotProven).length,
       },
     };

@@ -24,8 +24,10 @@ export const COUNTER_TAKES = [
 export const extractCounterTakes = (log) => {
   const out = [];
   for (const raw of String(log || '').split('\n')) {
-    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR|FOREMAN-COUNTER-TAKE-CAUGHT|FOREMAN-BASE-INCONCLUSIVE): (C\d+|criterion) (sabotage|api|base): (.*)$/);
-    const KIND = { 'FOREMAN-HOLLOW': 'hollow', 'FOREMAN-COUNTER-TAKE-ERROR': 'error', 'FOREMAN-COUNTER-TAKE-CAUGHT': 'caught', 'FOREMAN-BASE-INCONCLUSIVE': 'inconclusive' };
+    // Modes: the original sabotage/api/base, plus the attack engine's kinds (erase, lookalike,
+    // wrongline, crosswire). FOREMAN-INCONCLUSIVE: the attack's witness couldn't confirm the breakage.
+    const m = raw.match(/(FOREMAN-HOLLOW|FOREMAN-COUNTER-TAKE-ERROR|FOREMAN-COUNTER-TAKE-CAUGHT|FOREMAN-BASE-INCONCLUSIVE|FOREMAN-INCONCLUSIVE): (C\d+|criterion) ([a-z][\w-]*): (.*)$/);
+    const KIND = { 'FOREMAN-HOLLOW': 'hollow', 'FOREMAN-COUNTER-TAKE-ERROR': 'error', 'FOREMAN-COUNTER-TAKE-CAUGHT': 'caught', 'FOREMAN-BASE-INCONCLUSIVE': 'inconclusive', 'FOREMAN-INCONCLUSIVE': 'inconclusive' };
     if (m) out.push({ kind: KIND[m[1]], mode: m[3], message: m[4].trim().slice(0, 200) });
     // Commits of other repos the test ran against (foreman/start-deps.mjs).
     const d = raw.match(/FOREMAN-DEPENDS: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40})\s*$/);
@@ -214,6 +216,11 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (fileRes.body.sha !== approval.blobSha) return done('rejected', 'Test file at the run\'s commit differs from the approved test');
 
   details.behindBy = cmp.behind_by;
+  details.defaultBranch = defaultBranch;
+  // Bound to the code that ships: the run's commit must already be on the default branch
+  // (compare default...sha is "behind" or "identical"). A proof from a branch that was never
+  // merged, or was squashed or rebased into new commits, proves code that doesn't ship.
+  details.onDefaultBranch = cmp.status === 'behind' || cmp.status === 'identical';
   const freshness = cmp.behind_by > 0 ? ` (commit is ${cmp.behind_by} behind ${defaultBranch})` : '';
   const at = `${WORKFLOW_NAME} on ${run.head_sha.slice(0, 7)}${freshness}`;
   if (outcome === 'success') {
@@ -264,10 +271,21 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         if (skipped) return done('rejected', `HOLLOW: ${criterionId} test is skipped (test.skip or test.fixme), so it can never fail (${at})`);
         return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
-      return done('unverified', `${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
+      details.inconclusive = { mode: t.mode, step: t.step };
+      return done('unverified', `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
     }
     const odd = applied.find((t) => t.conclusion !== 'success');
-    if (odd) return done('unverified', `${criterionId} passed, but the attack "${odd.step}" ended "${odd.conclusion}"`);
+    if (odd) {
+      details.inconclusive = { mode: odd.mode, step: odd.step };
+      return done('unverified', `INCONCLUSIVE: ${criterionId} passed, but the attack "${odd.step}" ended "${odd.conclusion}"`);
+    }
+    // The attack engine's witness check: an attack whose breakage couldn't be seen proves nothing
+    // either way. Never HOLLOW, never PROVEN.
+    const unwitnessed = (await readLog()).find((l) => l.kind === 'inconclusive' && l.mode !== 'base');
+    if (unwitnessed) {
+      details.inconclusive = { mode: unwitnessed.mode, message: unwitnessed.message };
+      return done('unverified', `INCONCLUSIVE: ${criterionId} passed, but Foreman couldn't confirm its ${unwitnessed.mode} attack really broke the page (${unwitnessed.message})`);
+    }
     if (job.conclusion === 'success' || baseTake.conclusion === 'failure') {
       // Old workflows failed the base step when the test also passed on the old code; that is
       // not evidence of a hollow test (the feature may predate it), so it never blocks here.
@@ -277,7 +295,11 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         const said = log.find((l) => l.mode === 'base');
         baseNote = !said || said.kind === 'caught' ? ' and on the code from before the test was written' : '';
       }
-      return done('verified', `${criterionId} passed in ${at}, and failed ${applied.map((t) => t.label).join(' and ')}${baseNote}`);
+      const proof = `${criterionId} passed in ${at}, and failed ${applied.map((t) => t.label).join(' and ')}${baseNote}`;
+      if (!details.onDefaultBranch) {
+        return done('awaiting-merge', `AWAITING-MERGE: ${proof}, but ${run.head_sha.slice(0, 7)} is not on ${defaultBranch}. Merge it, then re-run ${criterionId} on ${defaultBranch}`);
+      }
+      return done('verified', proof);
     }
     return done('unverified', `Test and attacks passed but job concluded ${job.conclusion}`);
   }

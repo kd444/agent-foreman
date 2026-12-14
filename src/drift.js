@@ -50,3 +50,34 @@ export const checkCriterionDrift = async (criterion, evidence, { fetch, token, n
 export const driftReason = (criterionId, d) =>
   `${criterionId} was proven against ${d.repo}@${d.from.slice(0, 7)}, and ${d.repo} has changed since` +
   `${d.to ? ` (now ${d.to.slice(0, 7)}${d.message ? `: "${d.message}"` : ''})` : ''}, touching ${d.files.join(', ')}. Re-run ${criterionId} to prove it again.`;
+
+/**
+ * Same-repo staleness: a build-green proof is about one commit of its own repo. Once the default
+ * branch has moved past that commit (a push after the proof), the proof no longer covers the code
+ * that ships, whatever files changed. Returns a drift record ({ own: true }), null, or { error }.
+ * criterion.paths (optional globs) narrows which files count.
+ */
+export const checkOwnRepoDrift = async (criterion, evidence, { fetch, token, now = () => new Date().toISOString() }) => {
+  const d = evidence?.verification?.details || {};
+  if (evidence?.verification?.status !== 'verified' || criterion?.proofRule !== 'build-green') return null;
+  if (!d.repo || !/^[0-9a-f]{40}$/.test(String(d.headSha || ''))) return null;
+  const branch = d.defaultBranch || 'main';
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  const res = await fetch(`https://api.github.com/repos/${d.repo}/compare/${d.headSha}...${encodeURIComponent(branch)}`, { headers });
+  if (res.status !== 200) return { error: `compare ${d.repo}: HTTP ${res.status}` };
+  const cmp = await res.json();
+  if (!cmp.ahead_by) return null;
+  const changed = matchingFiles((cmp.files || []).map((f) => f.filename), criterion.paths);
+  if (!changed.length) return null;
+  const head = (cmp.commits || []).slice(-1)[0];
+  return {
+    own: true,
+    repo: d.repo,
+    from: d.headSha,
+    to: head?.sha || null,
+    files: changed.slice(0, 10),
+    message: head?.commit?.message ? head.commit.message.split('\n')[0].slice(0, 120) : null,
+    compareUrl: cmp.html_url || `https://github.com/${d.repo}/compare/${d.headSha}...${branch}`,
+    detectedAt: now(),
+  };
+};

@@ -7,7 +7,7 @@ import { readiness, buildContract, criterionState } from '../src/readiness.js';
 const A = 'abcf5d196a727a1e89f59af2356398bd06e9e5e1';
 const B = '462ed31aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const criterion = { id: 'C1', version: 1, dependsOn: [{ repo: 'kd444/foreman-demo-api', branch: 'main', paths: ['server.js', 'src/**'] }] };
-const evidence = (status = 'verified', depends = [{ repo: 'kd444/foreman-demo-api', sha: A }]) => ({ criterionVersion: 1, verification: { status, checker: 'build-green', checkerVersion: 3, details: { depends } } });
+const evidence = (status = 'verified', depends = [{ repo: 'kd444/foreman-demo-api', sha: A }]) => ({ criterionVersion: 1, verification: { status, checker: 'build-green', checkerVersion: 4, details: { depends } } });
 const compare = (body, status = 200) => {
   const calls = [];
   const fetch = async (url, opts) => {

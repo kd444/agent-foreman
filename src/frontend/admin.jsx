@@ -13,7 +13,7 @@ const criteriaToLines = (criteria) => criteria.map((c) => `${c.proofRule}: ${c.t
 const linesToCriteria = (lines) =>
   String(lines || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
     const m = l.match(/^(any|pr-merged|build-green|doc-link|text|linked-pr-merged|linked-build-green)\s*:\s*(.+)$/i);
-    return m ? { proofRule: m[1].toLowerCase(), text: m[2].trim() } : { proofRule: 'any', text: l };
+    return m ? { proofRule: m[1].toLowerCase(), text: m[2].trim() } : { proofRule: 'build-green', text: l };
   });
 
 const Result = ({ msg }) => {
