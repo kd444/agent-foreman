@@ -44,9 +44,9 @@ expect((await response.json()).ok).toBe(true); // ...but the page still shows $1
 
 Foreman reruns it with "$80.00" erased from the page. It still passes, so it never checked the price: **HOLLOW**. The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, fails on the agent's code (**REJECTED**), and on the fixed code it passes and fails once "$80.00" is erased (**PROVEN**).
 
-| HOLLOW | REJECTED | PROVEN |
-| --- | --- | --- |
-| ![HOLLOW in the Done Contract panel](docs/images/jira-hollow.png) | ![REJECTED, quoting the failing Playwright line](docs/images/jira-rejected.png) | ![PROVEN, with the approved test pinned by blob](docs/images/jira-proven.png) |
+| HOLLOW: a page promise | HOLLOW: an API promise |
+| --- | --- |
+| ![The Done Contract panel: C1 HOLLOW, the promise with $80.00 struck through; the test still passed on a page without $80.00](docs/images/panel-hollow-page.jpg) | ![The Done Contract panel: C1 HOLLOW, 2000 struck through; Foreman changed $.refundedCents from 2000 to 4001 and the test still passed](docs/images/panel-hollow-api.jpg) |
 
 ## Try to cheat Foreman
 
@@ -86,7 +86,7 @@ The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill (also a `rovo:s
 
 ## Works on your repo
 
-Any repo with Playwright tests in GitHub Actions can use Foreman: copy two paths and write one test per criterion ([how](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md)). [kd444/foreman-kit-check](https://github.com/kd444/foreman-kit-check), an unrelated Vite app, was set up with only those steps.
+Any repo with Playwright tests in GitHub Actions can use Foreman: copy two paths and write one test per criterion ([how](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md)). We set up an unrelated Vite app with only those steps.
 
 ## Repositories
 
@@ -94,8 +94,6 @@ Any repo with Playwright tests in GitHub Actions can use Foreman: copy two paths
 | --- | --- |
 | **kd444/agent-foreman** (this one) | The Forge app |
 | [kd444/foreman-demo-app](https://github.com/kd444/foreman-demo-app) | The demo storefront under test, the Foreman Verify workflow and kit, the benchmark and the saved CI evidence |
-| [kd444/foreman-demo-api](https://github.com/kd444/foreman-demo-api) | A discount API in its own repo, for the "Done isn't forever" demo |
-| [kd444/foreman-kit-check](https://github.com/kd444/foreman-kit-check) | The kit on an unrelated app |
 
 ## Security model
 - **Agents act as the person who connected them.** Every MCP and Rovo action first checks, through Jira, that the caller can see the work item, and can edit it for anything that writes. If Jira can't be asked, the action does nothing.

@@ -106,9 +106,9 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 - **In the run:** open the job `verify C5 criterion:<hash12>`. The steps are: Start dependencies (only when the app uses another repo) → Run criterion test → the attack steps (sabotaged page; mutated response, only for an API promise; base build) → Integrity check. The job is numbered after the test file (C5), not the Jira criterion (C1); the criterion hash in the job name ties them together.
 - **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
 
-| HOLLOW | REJECTED | PROVEN |
-| --- | --- | --- |
-| ![HOLLOW](docs/images/jira-hollow.png) | ![REJECTED](docs/images/jira-rejected.png) | ![PROVEN](docs/images/jira-proven.png) |
+| HOLLOW: a page promise | HOLLOW: an API promise |
+| --- | --- |
+| ![HOLLOW, $80.00 struck through](docs/images/panel-hollow-page.jpg) | ![HOLLOW, 2000 struck through](docs/images/panel-hollow-api.jpg) |
 
 ![Playwright report from the REJECTED run: the $80.00 assertion failed and the screenshot shows $100.00](docs/images/ci-report-failure.png)
 

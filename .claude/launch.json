@@ -1,6 +1,0 @@
-{
-  "version": "0.0.1",
-  "configurations": [
-    { "name": "strip-preview", "runtimeExecutable": "/usr/bin/python3", "runtimeArgs": ["-m", "http.server", "5178", "-d", "/Users/darshankarkera/Desktop/Foreman/foreman-spike/.claude/worktrees/build-proof-face-d59271/static/polygraph/preview"], "port": 5178 }
-  ]
-}

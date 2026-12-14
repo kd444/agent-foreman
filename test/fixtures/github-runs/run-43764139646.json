@@ -103,12 +103,12 @@
     "message": "Only show confirmation when reset request is created (201)\n\nCo-authored-by: Cursor <cursoragent@cursor.com>",
     "timestamp": "2026-11-15T21:31:16Z",
     "author": {
-      "name": "Darshan Karkera",
-      "email": "karkeradarshan98@gmail.com"
+      "name": "Demo Author",
+      "email": "author@example.com"
     },
     "committer": {
-      "name": "Darshan Karkera",
-      "email": "karkeradarshan98@gmail.com"
+      "name": "Demo Author",
+      "email": "author@example.com"
     }
   },
   "repository": {

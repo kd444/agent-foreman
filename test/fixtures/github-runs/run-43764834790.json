@@ -81,12 +81,12 @@
     "message": "check-run: distinguish infra failures from test failures\n\nCo-authored-by: Cursor <cursoragent@cursor.com>",
     "timestamp": "2026-11-15T21:38:50Z",
     "author": {
-      "name": "Darshan Karkera",
-      "email": "karkeradarshan98@gmail.com"
+      "name": "Demo Author",
+      "email": "author@example.com"
     },
     "committer": {
-      "name": "Darshan Karkera",
-      "email": "karkeradarshan98@gmail.com"
+      "name": "Demo Author",
+      "email": "author@example.com"
     }
   },
   "repository": {

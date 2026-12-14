@@ -445,11 +445,11 @@
   "head_commit": {
     "id": "47d6da0884dee87675e5f6e8bdf4a33b729cb744",
     "tree_id": "671ffaba9f9b5890fee3b0ae4371f5c6dc27cbf7",
-    "message": "fs,path: fix glob globstar section bounds\n\nThe last start index of each globstar-delimited body section was\ncomputed from the non-globstar prefix counts in reverse order. When\nsections have different lengths, the bound is too tight, so paths\nsuch as `a/b/c/d/e` failed to match `**/a/b/c/**/d/**`. This affected\n`path.matchesGlob()` and `exclude` patterns in `fs.glob()`.\n\nCompute the bound from the number of non-globstar parts in the\nsection and every section after it.\n\nSigned-off-by: Gürgün Dayıoğlu <hey@gurgun.day>\nPR-URL: https://github.com/nodejs/node/pull/66738\nReviewed-By: Aviv Keller <me@aviv.sh>\nReviewed-By: Efe Karasakal <hi@efe.dev>",
+    "message": "fs,path: fix glob globstar section bounds\n\nThe last start index of each globstar-delimited body section was\ncomputed from the non-globstar prefix counts in reverse order. When\nsections have different lengths, the bound is too tight, so paths\nsuch as `a/b/c/d/e` failed to match `**/a/b/c/**/d/**`. This affected\n`path.matchesGlob()` and `exclude` patterns in `fs.glob()`.\n\nCompute the bound from the number of non-globstar parts in the\nsection and every section after it.\n\nSigned-off-by: Gürgün Dayıoğlu <contributor1@example.com>\nPR-URL: https://github.com/nodejs/node/pull/66738\nReviewed-By: Aviv Keller <contributor3@example.com>\nReviewed-By: Efe Karasakal <contributor2@example.com>",
     "timestamp": "2026-11-15T19:15:27Z",
     "author": {
       "name": "Gürgün Dayıoğlu",
-      "email": "hey@gurgun.day"
+      "email": "contributor1@example.com"
     },
     "committer": {
       "name": "GitHub",
