@@ -47,6 +47,7 @@ test('verdictOf maps the verifier result', () => {
   assert.equal(verdictOf({ status: 'rejected' }), 'REJECTED');
   assert.equal(verdictOf({ status: 'verified' }), 'PROVEN');
   assert.equal(verdictOf({ status: 'unverified' }), 'UNVERIFIED');
+  assert.equal(verdictOf({ status: 'awaiting-merge' }), 'AWAITING-MERGE', 'a fix on a branch waits for main; it is not "couldn\'t judge"');
 });
 
 test('trialStatus: running shows the phase; finished judges the test under trial, never the approved one', async () => {
@@ -72,4 +73,9 @@ test('trialStatus: running shows the phase; finished judges the test under trial
   assert.equal(judged.ctx.trialTestPath, 'tests/foreman/C5.spec.ts');
   const again = await trialStatus({ issueKey: 'FMN-42', criterion: SAVE20 }, { ...deps, findRun: async () => { throw new Error('should not be called'); } });
   assert.equal(again.trial.verdict, 'HOLLOW');
+});
+
+test('the honest fix on a branch is promised AWAITING-MERGE, never PROVEN', () => {
+  const opt = trialMenu({ proofRule: 'build-green', text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'" }).find((o) => o.key === 'honest-fix');
+  assert.equal(opt.expect, 'AWAITING-MERGE');
 });

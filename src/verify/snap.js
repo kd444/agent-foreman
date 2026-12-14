@@ -208,7 +208,7 @@ export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, 
   }
   if (got.error) {
     const reason = got.error === 'expired'
-      ? 'GitHub deleted this run\'s artifact (it keeps them 30 days) before Foreman saved the frames.'
+      ? 'GitHub deleted this run\'s artifact (it keeps them 30 days) before Foreman saved its screenshots.'
       : `Frames not available: ${got.error}.`;
     return { available: false, reason };
   }

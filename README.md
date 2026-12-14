@@ -162,7 +162,7 @@ sequenceDiagram
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
 | `jira:adminPage` | Guided tour and Load demo, protected projects, search help, GitHub access |
 | `rovo:agent`, `rovo:skill`, `action` | The Rovo agent, its skill and actions |
-| `rovo:mcp` | The six agent tools over Atlassian MCP |
+| `rovo:mcp` | The seven agent tools over Atlassian MCP |
 | `scheduledTrigger` | Hourly check of repos that proven criteria depend on |
 
 Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `storage:app`.

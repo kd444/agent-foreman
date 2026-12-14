@@ -50,3 +50,15 @@ test('recordEvent never throws', async () => {
   await recordEvent(null, 'done-refused', {}, memory());
   assert.equal(eventKey('FMN-1', 'x'), 'passport:event:FMN-1:x');
 });
+
+test('stop 3 is stamped when Done is refused for an unmerged proof on the third demo item', async () => {
+  const store = memory();
+  await rememberDemo('FMN', KEYS, store);
+  await recordEvent('FMN-42', 'merge-refused', { note: 'C1' }, store);
+  let pp = passportModel(await loadPassport(store), '');
+  assert.equal(pp.stops[2].stamp, null, 'a merge refusal on another item does not count');
+  await recordEvent('FMN-44', 'merge-refused', { note: 'C1' }, store);
+  pp = passportModel(await loadPassport(store), '');
+  assert.equal(pp.stops[2].stamp.issueKey, 'FMN-44');
+  assert.match(pp.stops[2].see, /AWAITING-MERGE/);
+});

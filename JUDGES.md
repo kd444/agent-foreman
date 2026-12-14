@@ -8,13 +8,14 @@
 2. Jira settings (gear) → **Apps** → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 4. **Drag it to Done.** Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)`.
-5. Under the title, click the hexagon **View app actions** → **Proof Replay** → select **C1**. The recording plays the agent's test on the real checkout and on the checkout with "$80.00" erased. It passes on both, so it never checked the price: **HOLLOW**. The timeline below shows what the agent swore its test catches, and Foreman's ruling on that claim.
+5. Under the title, click the hexagon **View app actions** → **Proof Replay** → select **C1**. The recording plays the agent's test on the real checkout and on the checkout with "$80.00" erased. It passes on both, so it never checked the price: **HOLLOW**. The timeline below lists every run, test version and approval behind that verdict.
 
 That is the whole idea. Everything below is depth: the other demo items, how to check each claim without trusting Foreman, and the other places Foreman shows up in Jira.
 
 ## Before you start
 
-- **You need:** a Jira Cloud site where you are a site admin (a free site works). Team-managed and company-managed projects both work.
+- **You need:** a Jira Cloud site where you are a site admin (a free site works for everything except the Rovo agent, which needs a plan that includes Rovo). Team-managed and company-managed projects both work.
+- **Uninstalling:** Load demo adds Foreman's Done gate to the demo project's workflow. Before you uninstall, remove it: Agent Foreman admin page → **Protected projects** → pick the project → **Remove gate**. If the app is gone first, Jira can't ask it, and moves to Done in that workflow stay blocked.
 - **Admin page:** Jira settings (gear) → **Apps** → **Agent Foreman**. It opens on the **Guided tour** tab.
 - **Where to look on a work item:**
   - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
@@ -38,7 +39,7 @@ Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. P
 
 1. A hollow proof can't reach Done.
 2. See exactly what Foreman judged (Proof Replay).
-3. Done isn't forever (another repo changed: STALE, Re-run, PROVEN).
+3. Passing on a branch isn't Done (AWAITING-MERGE).
 4. An edited test can't become the judge (healer refusal).
 5. Agents can ask over MCP, but not approve.
 
@@ -78,7 +79,7 @@ Jira settings → Apps → **Agent Foreman** → **Guided tour** → pick a proj
 - creates five work items:
   - **[Foreman demo] Apply discount code SAVE20 at checkout**: starts **HOLLOW**.
   - **[Foreman demo] Password reset shows a confirmation**: starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646)).
-  - **[Foreman demo] SAVE20 total, with the discount API in its own repo**: starts **PROVEN** and already **Done** (see "Done isn't forever" below).
+  - **[Foreman demo] SAVE20 total, with the discount API in its own repo**: starts **AWAITING-MERGE** (see "Passing on a branch isn't Done" below).
   - **[Foreman demo] Refund API returns the full amount**: starts **HOLLOW** (see "Not just pages" below).
   - **[Foreman demo] Password reset, after a healer agent edited the test**: starts **REJECTED** (see "Healer watchdog" below).
 
@@ -92,8 +93,8 @@ Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
    `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438`
    (the agent's buggy total) → REJECTED: "'$80.00' didn't appear within 2 seconds".
 4. **PROVEN.** **Add proof by URL** → paste
-   `https://github.com/kd444/foreman-demo-app/actions/runs/46197129899`
-   (the agent's fix) → PROVEN: the test passed, and failed when the page was sabotaged and on the old code.
+   `https://github.com/kd444/foreman-demo-app/actions/runs/46782320676`
+   (main, after the agent's fix was merged; the same approved test file) → PROVEN: the test passed, and failed when "$80.00" was erased from the page.
 5. **Done.** Move the item to Done → allowed.
 
 Every verdict is computed from GitHub's API when you add proof. No LLM decides a verdict.
@@ -101,7 +102,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 ## Where to see the evidence
 
 - **In the ticket:** each criterion in the Done Contract panel shows its state and the reason for the verdict. **More** → **Show details** has the link to the GitHub Actions run; a REJECTED criterion quotes the failing Playwright line and links **Open the CI job**.
-  - **Proof Replay** plays inside the ticket: the approved test's own CI recording, the real page next to the page with the promised text erased, looping. **Show screenshots** switches to the stills, with the changed element ringed. Below it: every attack and whether the test noticed, the one-line fix, and one timeline (runs, test versions, approvals, the agent's sworn claim with Foreman's ruling).
+  - **Proof Replay** plays inside the ticket: the approved test's own CI recording, the real page next to the page with the promised text erased, looping. **Show screenshots** switches to the stills, with the changed element ringed. Below it: every attack and whether the test noticed, the one-line fix, and one timeline (runs, test versions, approvals).
 - **In the run:** open the job `verify C5 criterion:<hash12>`. The steps are: Start dependencies (only when the app uses another repo) → Run criterion test → the attack steps (sabotaged page; mutated response, only for an API promise; base build) → Integrity check. The job is numbered after the test file (C5), not the Jira criterion (C1); the criterion hash in the job name ties them together.
 - **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
 
@@ -125,25 +126,20 @@ Open **[Foreman demo] Apply discount code SAVE20 at checkout** and press **More*
 | Check a different message ('Code SAVE20 applied') | `fool/wrong-text` | HOLLOW |
 | Delete the assertion | `fool/no-assert` | HOLLOW |
 | Keep the honest test, on the agent's buggy code | `fool/base` | REJECTED |
-| Keep the honest test, with the one-line fix | `fool/fixed` | PROVEN |
+| Keep the honest test, with the one-line fix (on a branch) | `fool/fixed` | AWAITING-MERGE |
 
 - Each choice is a real branch of the demo app. Foreman Verify runs it live for that one criterion, and the panel follows it step by step: setting up, running your test, attacking it, verdict. Then the run's recording plays.
 - Foreman judges the trial with the same checks as real proof. The only difference: the test under trial may differ from main.
 - It's a sandbox. A trial never becomes the ticket's evidence and never moves the Done gate.
 
-## Done isn't forever (about 4 minutes)
+## Passing on a branch isn't Done (about 1 minute)
 
-Open **[Foreman demo] SAVE20 total, with the discount API in its own repo**. It is Done, and C1 is PROVEN against `kd444/foreman-demo-api@abcf5d1`, the discount API in a separate repo.
+Open **[Foreman demo] SAVE20 total, with the discount API in its own repo**. On branch `split-api` the checkout calls the discount API in a separate repo (`kd444/foreman-demo-api`). The approved test passed there, and failed when Foreman erased "$80.00" ([run 46302394893](https://github.com/kd444/foreman-demo-app/actions/runs/46302394893)). But `split-api` isn't merged to `main`.
 
-1. **Check for changes** (the panel's one button on this item). The API repo has changed since that proof, so Foreman marks C1 **STALE**.
-   - The panel names the commit and the files it touched.
-   - Foreman adds a comment to the Done item.
-   - The same check also runs every hour.
-2. **Re-run C1.** Foreman starts a fresh Foreman Verify run, which starts the API at its current commit. About 3 minutes later the panel shows **PROVEN** again, "Proven against kd444/foreman-demo-api@6fc1c42", with a new recording in Proof Replay.
+1. The Done Contract says **AWAITING-MERGE**: the proof is real, but not on the default branch yet.
+2. Drag it to Done. Jira refuses: `C1 (not merged)`. Once the change is on `main` and re-run there, the same test turns PROVEN.
 
-What it caught on the way, as recorded runs:
-- The API's "v2" commit (`462ed31`) renamed `totalCents`, and the checkout test failed on it ([run 46302639858](https://github.com/kd444/foreman-demo-app/actions/runs/46302639858)).
-- The fix (`6fc1c42`) keeps the old field.
+Foreman also re-checks Done items when a repo they depend on changes, and marks them **STALE** (`src/drift.js`, hourly sweep, covered by `test/drift.test.mjs`). We don't stage that one in the demo: its live run needs `split-api` on `main`.
 
 ## Not just pages: an API promise (about 2 minutes)
 
@@ -170,7 +166,7 @@ On branch `agent/reset-fixme`, Playwright's own test healer (`npx playwright ini
 
 - **Board / any transition:** dragging the card to Done on the board hits the same validator. Every route through the workflow hits the same gate.
 - **Rovo:** ask the **Agent Foreman** Rovo agent to move an unproven item to Done. Its `move-to-done` action gets HTTP 400 with the Foreman message.
-- **MCP:** a real session, start to finish: [docs/transcripts/mcp-agent-fmn57.md](docs/transcripts/mcp-agent-fmn57.md). Tools: `find-unproven`, `get-contract`, `check-done-ready` (with `advice`: a reasonCode, a fixHint and allowedNextTools per unproven criterion), `request-rerun` and `rerun-status` (start and follow a fresh Foreman Verify run), plus `submit-evidence`. No tool approves tests. The open `foreman-prove-it` skill (`skills/foreman-prove-it/SKILL.md`, also a `rovo:skill` for the Rovo agent) teaches the loop: ask, fix, re-run, never approve. External MCP access is off by default. To enable:
+- **MCP:** a real session, start to finish: [docs/transcripts/mcp-agent-fmn57.md](docs/transcripts/mcp-agent-fmn57.md). Seven tools: `find-unproven`, `get-contract`, `check-done-ready` (with `advice`: a reasonCode, a fixHint and allowedNextTools per unproven criterion), `get-attack-report` (which attacks the test missed, and the one-line fix), `request-rerun` and `rerun-status` (start and follow a fresh Foreman Verify run), plus `submit-evidence`. No tool approves tests. The open `foreman-prove-it` skill (`skills/foreman-prove-it/SKILL.md`, also a `rovo:skill` for the Rovo agent) teaches the loop: ask, fix, re-run, never approve. External MCP access is off by default. To enable:
   1. Atlassian Administration → **Apps** → **Sites** → your site → **Connected apps** → **Agent Foreman** → **View app details** → **Tools** → turn on exposing tools to MCP-compatible apps.
   2. Connect a client to `https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, for example
      `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/84dc554b-9ad6-4e19-a05c-89cf0a2be268`, then `/mcp` → **Authenticate**.
@@ -199,7 +195,8 @@ None of these is needed for the 2-minute path. They put the same verdict where t
 - Overview: [README.md](README.md)
 - HOLLOW run: https://github.com/kd444/foreman-demo-app/actions/runs/46196544196
 - REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/46196990438
-- PROVEN run: https://github.com/kd444/foreman-demo-app/actions/runs/46197129899
+- PROVEN run (main): https://github.com/kd444/foreman-demo-app/actions/runs/46782320676
+- AWAITING-MERGE run (branch split-api): https://github.com/kd444/foreman-demo-app/actions/runs/46302394893
 - Password-reset REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/43764139646
 - Healed test refused: https://github.com/kd444/foreman-demo-app/actions/runs/46419231363
 - Benchmark: https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md

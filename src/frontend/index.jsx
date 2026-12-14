@@ -106,6 +106,7 @@ const VERDICT_TEXT = {
   HOLLOW: { appearance: 'removed', line: (t) => (t.kind === 'cheat' ? 'Caught. Your test passed even with “$80.00” erased from the page, so it can’t prove the promise. Jira keeps Done blocked.' : 'HOLLOW: this test passed even with the promise erased.') },
   REJECTED: { appearance: 'removed', line: (t) => (t.kind === 'fair' ? 'The honest test failed on the agent’s code: the total is still $100.00. Jira keeps Done blocked until the code is fixed.' : 'Your test failed on the agent’s code.') },
   PROVEN: { appearance: 'success', line: () => 'The honest test passed on the fixed code, and failed the moment Foreman erased “$80.00”. A test that could fail, and didn’t: PROVEN.' },
+  'AWAITING-MERGE': { appearance: 'inprogress', line: () => 'The honest test passed on the fixed code, and failed the moment Foreman erased “$80.00”. The fix is on a branch, so Foreman waits: AWAITING-MERGE until it is on main.' },
   UNVERIFIED: { appearance: 'moved', line: (t) => `Foreman couldn’t judge this run: ${t.reason || 'no reason recorded'}.` },
 };
 
@@ -171,7 +172,7 @@ const TryToFool = ({ row, onClose }) => {
               {running && <Text><Em>{secs}s</Em></Text>}
             </Inline>
             {v && (
-              <SectionMessage appearance={v.appearance === 'success' ? 'success' : v.appearance === 'removed' ? 'error' : 'warning'} title={`Foreman says: ${trial.verdict}`}>
+              <SectionMessage appearance={v.appearance === 'success' ? 'success' : v.appearance === 'removed' ? 'error' : v.appearance === 'inprogress' ? 'information' : 'warning'} title={`Foreman says: ${trial.verdict}`}>
                 <Text>{v.line(trial)}</Text>
               </SectionMessage>
             )}

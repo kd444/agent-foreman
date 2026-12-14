@@ -7,7 +7,6 @@
 import { kvs } from '@forge/kvs';
 
 const DEMO_REPO = 'kd444/foreman-demo-app';
-const API_REPO = 'kd444/foreman-demo-api';
 const APP_ID = '84dc554b-9ad6-4e19-a05c-89cf0a2be268';
 const gh = (p) => `https://github.com/${p}`;
 
@@ -37,7 +36,7 @@ export const rememberDemo = async (projectKey, keys, store = kvs) => {
 export const STAMPS = [
   ['hollow', 'done-refused'],
   ['hollow', 'reel-viewed'],
-  ['stale', 'rerun-proven'],
+  ['stale', 'merge-refused'],
   ['healer', 'approval-refused'],
   [null, 'agent-asked'],
   ['hollow', 'trial-judged'],
@@ -90,14 +89,14 @@ export const passportModel = ({ demo, events }, site = '') => {
       stamp: stamp('reel-viewed'),
     },
     {
-      n: 3, id: 'stale', title: "Done isn't forever", ticket: r.stale, url: browse(r.stale),
-      try: [`Open ${r.stale} (already Done) and press Check for changes.`, 'It turns STALE: the discount API in another repo changed after the proof ran.', 'Press Re-run C1 and wait about a minute.'],
-      see: 'PROVEN again, "Proven against kd444/foreman-demo-api@6fc1c42": a fresh CI run against today\'s API.',
+      n: 3, id: 'stale', title: "Passing on a branch isn't Done", ticket: r.stale, url: browse(r.stale),
+      try: [`Open ${r.stale} and drag it to Done.`, "Its test passed, and failed when Foreman broke the page, but that run was on branch split-api, which isn't merged to main."],
+      see: 'Jira refuses: "C1 (not merged)". The Done Contract says AWAITING-MERGE: Foreman waits until the proof is on main.',
       verify: [
-        { label: "What changed in the API repo since the proof (GitHub's own compare)", url: gh(`${API_REPO}/compare/abcf5d1...main`) },
-        { label: 'In the new run\'s log, the FOREMAN-DEPENDS line names the API commit it ran against', url: gh(`${DEMO_REPO}/actions/workflows/foreman-verify.yml?query=branch%3Asplit-api`) },
+        { label: 'The run: branch split-api, test passed, attacks failed it', url: gh(`${DEMO_REPO}/actions/runs/46302394893`) },
+        { label: "What split-api has that main doesn't (GitHub's own compare)", url: gh(`${DEMO_REPO}/compare/main...split-api`) },
       ],
-      stamp: stamp('rerun-proven'),
+      stamp: stamp('merge-refused'),
     },
     {
       n: 4, id: 'healer', title: "An edited test can't become the judge", ticket: r.healer, url: browse(r.healer),
@@ -119,7 +118,7 @@ export const passportModel = ({ demo, events }, site = '') => {
       ],
       see: 'The agent gets a reason code (HOLLOW_PAGE_TEXT_ERASED), a fix hint and the tools it may call next. There is no tool to approve a test.',
       verify: [
-        { label: 'List the tools yourself: /mcp in Claude Code. You should see five: check-done-ready, get-contract, submit-evidence, request-rerun, rerun-status' },
+        { label: 'List the tools yourself: /mcp in Claude Code. You should see seven: find-unproven, get-contract, check-done-ready, get-attack-report, submit-evidence, request-rerun, rerun-status. None approves a test.' },
         { label: 'The manifest that declares them (rovo:mcp)', url: gh('kd444/agent-foreman/blob/main/manifest.yml') },
       ],
       stamp: stamp('agent-asked'),

@@ -8,6 +8,7 @@ import { checkBuildGreen, fetchTestForApproval, checkCandidateTest } from '../sr
 import { storedPathOf } from '../src/verify/stored.js';
 import { DEMO_CASES } from '../src/samples.js';
 import { runAttacks } from '../src/attacks.js';
+import { ruleChangeRefusal } from '../src/actions.js';
 
 const token = process.env.GITHUB_TOKEN;
 if (!token) throw new Error('Set GITHUB_TOKEN (for example $(gh auth token)).');
@@ -43,7 +44,7 @@ const approvals = [
   ['C7', '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4'], ['C7', 'main'],
 ];
 const RUNS = ['46196544196', '46196990438', '46197129899', '43764139646', '43763424789', '46302394893',
-  '46304364013', '46304386188', '46302639858', '46419231363', '46780489221'];
+  '46304364013', '46304386188', '46302639858', '46419231363', '46780489221', '46782320676'];
 
 const criteria = [];
 for (const [k, ref] of approvals) {
@@ -57,7 +58,7 @@ for (const run of RUNS) {
     if (c.approvedTest.ref === 'main' || v.status !== 'rejected') console.log(run, c.approvedTest.path, c.approvedTest.ref.slice(0, 12), '->', v.status, v.details?.hollow ? 'HOLLOW' : '', String(v.reason).slice(0, 80));
   }
 }
-const atk = await runAttacks({ fetch: rec, githubToken: token, ruleChangeRefusal: () => null, guard: null }, { skipJira: true });
+const atk = await runAttacks({ fetch: rec, githubToken: token, ruleChangeRefusal, guard: null }, { skipJira: true });
 console.log(`attack suite: ${atk.blocked}/${atk.total} blocked, ${atk.inconclusive} inconclusive`);
 
 const recordedAt = new Date().toISOString().slice(0, 10);

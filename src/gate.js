@@ -38,5 +38,6 @@ export const validate = async (args, context) => {
     outcome: out.result ? 'allowed' : `refused: ${String(out.errorMessage || '').replace(/ See Done Contract panel\.?$/, '')}`,
   });
   if (!out.result) await recordEvent(issueKey, 'done-refused', { note: String(out.errorMessage || '').replace(/ See Done Contract panel\.?$/, '').slice(0, 120) || null });
+  if (!out.result && (out.readiness?.awaitingMerge || []).length) await recordEvent(issueKey, 'merge-refused', { note: out.readiness.awaitingMerge.map((c) => c.id).join(', ') });
   return out.result ? { result: true } : { result: false, errorMessage: out.errorMessage };
 };

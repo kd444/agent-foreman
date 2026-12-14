@@ -128,9 +128,9 @@ export const DEMO_CASES = [
     evidence: run('43764139646'),
   },
   {
-    // Done isn't forever: the checkout on branch split-api calls the discount API in another repo.
-    // This run proved C1 against kd444/foreman-demo-api@abcf5d1; that repo has changed since, so
-    // "Check for changes" flags the Done item STALE and Re-run proves it again on the new API.
+    // Passing on a branch isn't Done: the checkout on branch split-api calls the discount API in
+    // another repo. The test passed and every attack failed it, but split-api isn't merged to main,
+    // so the verdict is AWAITING-MERGE and the gate refuses Done (tour stop 3).
     summary: '[Foreman demo] SAVE20 total, with the discount API in its own repo',
     criteria: [
       {
