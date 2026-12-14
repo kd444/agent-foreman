@@ -15,6 +15,11 @@ const MAX_FRAME_BYTES = 200 * 1024; // per frame, before base64
 const REEL_PATH = 'foreman-report/proof-reel.webp';
 const MAX_REEL_BYTES = 170 * 1024;
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
+// Workstream A's replay.json (schema foreman.replay/1): kept, slimmed, so a judge can open the
+// verdict's evidence after GitHub deletes the artifact. Forge KVS caps one value at 240 KiB.
+const REPLAY_PATH = 'foreman-report/replay.json';
+const MAX_REPLAY_BYTES = 120 * 1024;
+const MAX_ATTACK_FRAMES = 4;
 const PAD = 14;
 
 /**
@@ -77,11 +82,55 @@ export const cropToContent = (buf) => {
 
 const dataUri = (buf) => (buf ? `data:image/png;base64,${Buffer.from(buf).toString('base64')}` : null);
 
-/** Turns an artifact zip into cropped data-URI frames. */
+const cut = (v, n) => (typeof v === 'string' ? v.slice(0, n) : v ?? null);
+const slimRun = (r) => (r ? {
+  outcome: r.outcome ?? null, error: cut(r.error, 200), assertion: Boolean(r.assertion), durationMs: r.durationMs ?? null,
+  artifacts: r.artifacts ? { screenshot: cut(r.artifacts.screenshot, 300), video: cut(r.artifacts.video, 300), trace: cut(r.artifacts.trace, 300) } : null,
+} : null);
+
+/**
+ * replay.json without the bulky debugging parts (witness observations, logs, long diffs), so it
+ * fits one storage value. Unknown fields are dropped; returns null for anything that isn't a replay.
+ */
+export const slimReplay = (raw) => {
+  if (!raw || typeof raw !== 'object' || !/^foreman\.replay\/\d+$/.test(String(raw.schema || ''))) return null;
+  return {
+    schema: raw.schema, kind: cut(raw.kind, 40), generatedAt: cut(raw.generatedAt, 40),
+    verdict: cut(raw.verdict, 20), reason: cut(raw.reason, 300), deciding: cut(raw.deciding, 120),
+    transition: cut(raw.transition, 20),
+    criterion: raw.criterion ? { id: cut(raw.criterion.id, 10), hash: cut(raw.criterion.hash, 64), text: cut(raw.criterion.text, 400), phrases: (raw.criterion.phrases || []).slice(0, 10).map((p) => cut(p, 120)) } : null,
+    commit: raw.commit ? { sha: cut(raw.commit.sha, 40), repo: cut(raw.commit.repo, 140), ref: cut(raw.commit.ref, 140) } : null,
+    test: raw.test ? { file: cut(raw.test.file, 300), sha256: cut(raw.test.sha256, 64), title: cut(raw.test.title, 200) } : null,
+    source: raw.source ? { repo: cut(raw.source.repo, 140), commit: cut(raw.source.commit, 40), testCommand: cut(raw.source.testCommand, 300) } : null,
+    artifact: raw.artifact ? { name: cut(raw.artifact.name, 120) } : null,
+    counts: raw.counts || null,
+    real: slimRun(raw.real),
+    attacks: (raw.attacks || []).slice(0, 20).map((a) => ({
+      id: cut(a.id, 120), kind: cut(a.kind, 20), label: cut(a.label, 60), target: cut(a.target, 120),
+      change: a.change ? { from: cut(a.change.from, 120), to: cut(a.change.to, 120), detail: cut(a.change.detail, 600) } : null,
+      result: cut(a.result, 20), why: cut(a.why, 200),
+      witness: a.witness ? { confirmed: Boolean(a.witness.confirmed), kind: cut(a.witness.kind, 20), detail: cut(a.witness.detail, 300) } : null,
+      run: slimRun(a.run),
+      pair: a.pair ? { real: cut(a.pair.real, 300), attacked: cut(a.pair.attacked, 300) } : null,
+    })),
+  };
+};
+
+const parseReplay = (buf) => {
+  try {
+    const slim = slimReplay(JSON.parse(Buffer.from(buf).toString('utf8')));
+    return slim && JSON.stringify(slim).length <= MAX_REPLAY_BYTES ? slim : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Turns an artifact zip into cropped data-URI frames, plus the slimmed replay and attack frames. */
 export const framesFromZip = (zip, testId = null) => {
   const files = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip), {
     filter: (f) => (f.name.startsWith('test-results/') && f.name.endsWith('.png') && f.originalSize <= 4 * 1024 * 1024)
-      || (f.name === REEL_PATH && f.originalSize <= MAX_REEL_BYTES),
+      || (f.name === REEL_PATH && f.originalSize <= MAX_REEL_BYTES)
+      || (f.name === REPLAY_PATH && f.originalSize <= 4 * 1024 * 1024),
   });
   const { real, sabotaged } = pickFrames(files, testId);
   const frame = (name) => {
@@ -90,7 +139,15 @@ export const framesFromZip = (zip, testId = null) => {
     return cropped.length <= MAX_FRAME_BYTES ? dataUri(cropped) : null;
   };
   const reel = files[REEL_PATH] ? `data:image/webp;base64,${Buffer.from(files[REEL_PATH]).toString('base64')}` : null;
-  return { real: frame(real), sabotaged: frame(sabotaged), reel, names: { real, sabotaged } };
+  const replay = files[REPLAY_PATH] ? parseReplay(files[REPLAY_PATH]) : null;
+  // The attacked screenshot of each attack (the real one is shared): the decider first.
+  const attacks = (replay?.attacks || [])
+    .filter((a) => a.pair?.attacked && files[a.pair.attacked])
+    .sort((a, b) => (b.id === replay.deciding) - (a.id === replay.deciding))
+    .slice(0, MAX_ATTACK_FRAMES)
+    .map((a) => ({ id: a.id, frame: frame(a.pair.attacked) }))
+    .filter((a) => a.frame);
+  return { real: frame(real), sabotaged: frame(sabotaged), reel, replay, attacks, names: { real, sabotaged } };
 };
 
 /**
@@ -120,6 +177,9 @@ export const fetchArtifactFrames = async ({ fetch, token, repo, runId, hash12 })
 
 export const snapKey = (runId, hash12) => `snap:${runId}:${hash12}`;
 const reelKey = (runId, hash12) => `${snapKey(runId, hash12)}:reel`;
+export const replayKey = (runId, hash12) => `${snapKey(runId, hash12)}:replay`;
+// Attack ids carry characters KVS keys don't allow ("lookalike:-$80.00"), so frames go by index.
+export const attackFrameKey = (runId, hash12, i) => `${snapKey(runId, hash12)}:attack:${i}`;
 
 /**
  * Frames for one verified run of one criterion version: the copies bundled with the app for the
@@ -132,7 +192,14 @@ export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, 
   const saved = bundled[`${runId}:${hash12}`];
   if (saved) return { available: true, ...saved, source: 'saved copy of the CI artifact' };
   const cached = await storage.get(key);
-  if (cached) return { available: true, ...cached, reel: cached.hasReel ? await storage.get(reelKey(runId, hash12)) : null };
+  if (cached) {
+    return {
+      available: true, ...cached,
+      reel: cached.hasReel ? await storage.get(reelKey(runId, hash12)) : null,
+      replay: cached.hasReplay ? await storage.get(replayKey(runId, hash12)) : null,
+      attacks: await Promise.all((cached.attackIds || []).map(async (id, i) => ({ id, frame: await storage.get(attackFrameKey(runId, hash12, i)) }))),
+    };
+  }
   let got;
   try {
     got = await fetchArtifactFrames({ fetch, token, repo, runId, hash12 });
@@ -146,10 +213,18 @@ export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, 
     return { available: false, reason };
   }
   if (!got.real) return { available: false, reason: 'The artifact has no screenshot of the test run.' };
-  const value = { real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact', hasReel: Boolean(got.reel) };
+  const attacks = got.attacks || [];
+  const value = {
+    real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact',
+    hasReel: Boolean(got.reel), hasReplay: Boolean(got.replay), attackIds: attacks.map((a) => a.id),
+  };
+  // Each part under its own key: one storage value is capped at 240 KiB. The main record is
+  // written last, so a half-finished save is simply retried.
   if (JSON.stringify(value).length < 230 * 1024) {
     if (got.reel) await storage.set(reelKey(runId, hash12), got.reel);
+    if (got.replay) await storage.set(replayKey(runId, hash12), got.replay);
+    for (let i = 0; i < attacks.length; i += 1) await storage.set(attackFrameKey(runId, hash12, i), attacks[i].frame);
     await storage.set(key, value);
   }
-  return { available: true, ...value, reel: got.reel || null };
+  return { available: true, ...value, reel: got.reel || null, replay: got.replay || null, attacks };
 };

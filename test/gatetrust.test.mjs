@@ -332,3 +332,55 @@ test('B4: githubToken falls back to the personal token when the App fails', asyn
   assert.match(logs[0], /using the personal token/);
   assert.equal(await appTokenFor('kd444/foreman-demo-app', failing, { env: { GITHUB_TOKEN: 'ghp_pat' } }), 'ghp_pat');
 });
+
+// ---- Evidence that outlives CI ------------------------------------------------------------
+
+test('evidence: replay.json is slimmed to what the strip and replay need, and refused if not a replay', async () => {
+  const { slimReplay } = await import('../src/verify/snap.js');
+  assert.equal(slimReplay({ verdict: 'PROVEN' }), null);
+  const raw = {
+    schema: 'foreman.replay/1', kind: 'criterion', verdict: 'HOLLOW', reason: 'r', deciding: 'lookalike:-$80.00', extra: 'dropped',
+    commit: { sha: MAIN, repo: 'kd444/foreman-demo-app', ref: 'main' },
+    real: { outcome: 'passed', durationMs: 5, artifacts: { trace: 'test-results/a/trace.zip' }, log: 'x'.repeat(5000) },
+    attacks: [{ id: 'lookalike:-$80.00', kind: 'lookalike', result: 'survived', change: { from: '$80.00', to: '-$80.00', detail: 'd'.repeat(5000) }, witness: { confirmed: true, kind: 'dom', detail: 'ok', observations: ['big'] }, pair: { real: 'r.png', attacked: 'a.png' } }],
+  };
+  const s = slimReplay(raw);
+  assert.equal(s.verdict, 'HOLLOW');
+  assert.equal(s.extra, undefined);
+  assert.equal(s.real.log, undefined);
+  assert.equal(s.real.artifacts.trace, 'test-results/a/trace.zip');
+  assert.equal(s.attacks[0].change.detail.length, 600);
+  assert.equal(s.attacks[0].witness.observations, undefined);
+});
+
+test('evidence: an artifact is copied into storage with its replay and attack frames, then served from storage', async () => {
+  const { zipSync } = await import('fflate');
+  const { PNG } = await import('pngjs');
+  const { getSnap, replayKey, attackFrameKey } = await import('../src/verify/snap.js');
+  const png = (() => { const p = new PNG({ width: 60, height: 60 }); p.data.fill(255); for (let i = 0; i < 60 * 30 * 4; i += 4) p.data[i] = 0; return PNG.sync.write(p); })();
+  const replay = { schema: 'foreman.replay/1', verdict: 'HOLLOW', deciding: 'x:1', attacks: [{ id: 'x:1', kind: 'lookalike', result: 'survived', pair: { real: 'test-results/C5-real/test-finished-1.png', attacked: 'test-results/C5-x/test-finished-1.png' } }] };
+  const zip = zipSync({
+    'test-results/C5-real/test-finished-1.png': png,
+    'test-results/C5-x/test-finished-1.png': png,
+    'foreman-report/replay.json': Buffer.from(JSON.stringify(replay)),
+  });
+  const hash12 = 'abcdefabcdef';
+  const fetch = async (url) => {
+    if (url.includes('/artifacts?')) return { status: 200, json: async () => ({ artifacts: [{ name: `foreman-C5-${hash12}`, size_in_bytes: zip.length, archive_download_url: 'https://dl' }] }) };
+    if (url === 'https://dl') return { status: 200, arrayBuffer: async () => zip.buffer };
+    return { status: 404 };
+  };
+  const store = new Map();
+  const storage = { get: async (k) => store.get(k) ?? null, set: async (k, v) => store.set(k, v) };
+  const first = await getSnap({ runId: '1', repo: 'kd444/foreman-demo-app', hash12 }, { storage, fetch, now: () => 'T' });
+  assert.equal(first.available, true);
+  assert.equal(first.replay.verdict, 'HOLLOW');
+  assert.equal(first.attacks.length, 1);
+  assert.ok(store.get(replayKey('1', hash12)));
+  assert.ok(store.get(attackFrameKey('1', hash12, 0)).startsWith('data:image/png;base64,'));
+  // GitHub has deleted the artifact: storage still answers.
+  const later = await getSnap({ runId: '1', repo: 'kd444/foreman-demo-app', hash12 }, { storage, fetch: async () => ({ status: 410 }) });
+  assert.equal(later.available, true);
+  assert.equal(later.replay.deciding, 'x:1');
+  assert.equal(later.attacks[0].id, 'x:1');
+});

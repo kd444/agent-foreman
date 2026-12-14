@@ -11,6 +11,9 @@ import { recordEvent } from './passport.js';
 import { githubToken } from './githubToken.js';
 import { approverConflict, challengeClear } from './trust.js';
 import { loadSettings } from './settings.js';
+import { getSnap } from './verify/snap.js';
+import { criterionHash } from './verify/hash.js';
+import bundledSnaps from './generated/demoSnaps.js';
 
 export { readiness, isFresh } from './readiness.js';
 
@@ -112,7 +115,9 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   await saveContract(contract);
   // A proof on its own repo goes STALE when that repo's default branch moves on: the hourly sweep
   // has to know about it.
-  if (verification.status === 'verified' && ruleOf(criterion) === 'build-green') await indexDependencies(contract.issueKey);
+  // The same sweep copies the run's evidence (screenshots, replay.json) out of GitHub before its
+  // 30-day artifact expiry, so every build-green verdict with a run is indexed, not just proven ones.
+  if (ruleOf(criterion) === 'build-green' && verification.details?.runId) await indexDependencies(contract.issueKey);
   return { ok: true, criterionId, criterionVersion: criterion.version, at: now, verification, readiness: readiness(contract) };
 };
 
@@ -362,10 +367,57 @@ export const checkDependencies = async (issueKey, actor) => {
   return { ok: true, issueKey, found, readiness: readiness(contract) };
 };
 
+// ---- Evidence that outlives CI -----------------------------------------------------------------
+// GitHub deletes Actions artifacts after 30 days, but judging and audits come later. For every
+// build-green verdict with a run, copy the frames, the attack screenshots and replay.json into Forge
+// storage (src/verify/snap.js) and mark the evidence `persisted`. Bounded per call: each copy is a
+// zip download, and a scheduled function has limited time.
+export const persistEvidence = async (issueKey, { budget = 3 } = {}) => {
+  const contract = await loadContract(issueKey);
+  if (!contract) return { saved: 0, left: budget };
+  let left = budget;
+  let saved = 0;
+  let changed = false;
+  for (const c of contract.criteria) {
+    const ev = contract.evidence[c.id];
+    const d = ev?.verification?.details;
+    if (left <= 0 || ruleOf(c) !== 'build-green' || !d?.runId || !d.repo || ev.persisted?.runId === String(d.runId)) continue;
+    left -= 1;
+    const hash12 = d.criterionHash12 || criterionHash(c.text).slice(0, 12);
+    const snap = await getSnap({ runId: String(d.runId), repo: d.repo, hash12 }, { storage: kvs, bundled: bundledSnaps, fetch, token: await githubToken(d.repo, fetch) });
+    if (!snap.available) {
+      // Only a deleted artifact is final; anything else (rate limit, GitHub down) is retried next hour.
+      if (/deleted/.test(snap.reason || '')) {
+        changed = true;
+        ev.persisted = { runId: String(d.runId), at: new Date().toISOString(), ok: false, reason: String(snap.reason).slice(0, 200) };
+      }
+    } else {
+      saved += 1;
+      changed = true;
+      ev.persisted = {
+        runId: String(d.runId), at: new Date().toISOString(), ok: true, artifact: snap.artifact || null,
+        frames: Boolean(snap.real), replay: Boolean(snap.replay), attackFrames: (snap.attacks || []).length,
+        // Links that still work after the artifact is gone: the run and job pages (GitHub keeps logs 90 days by default).
+        runUrl: ev.url || null, jobUrl: d.jobUrl || null,
+      };
+    }
+  }
+  if (changed) await saveContract(contract);
+  return { saved, left };
+};
+
 // Hourly (and from the admin page): check every indexed work item.
 export const sweepDependencies = async (actor = { accountId: null, via: 'dependency-sweep' }) => {
   const results = [];
+  let budget = 3;
   for (const key of await dependencyIndex()) {
+    if (budget > 0) {
+      try {
+        budget = (await persistEvidence(key, { budget })).left;
+      } catch (e) {
+        console.warn('evidence not persisted', key, String(e?.message || e).slice(0, 120));
+      }
+    }
     try {
       const r = await checkDependencies(key, actor);
       results.push({ key, changed: (r.found || []).filter((f) => f.drift && !f.already).map((f) => f.id), error: r.error || null });
