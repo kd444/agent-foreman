@@ -52,3 +52,4 @@ Thumbs.db
 /.forge/
 .env
 !.env.example
+static/polygraph/preview/

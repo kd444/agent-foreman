@@ -1,0 +1,142 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
+import { rowsFor } from '../src/contractRows.js';
+
+const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
+const SHA2 = 'deadbeefcafe0718293a4b5c6d7e8f9012345678';
+
+const ev = (verification, extra = {}) => ({ criterionVersion: 1, at: '2026-12-10T10:00:00Z', verification, ...extra });
+const contract = (criteria, evidence) => ({ version: 1, criteria: criteria.map((c) => ({ version: 1, proofRule: 'build-green', ...c })), evidence });
+
+test('verdict names are exactly the gate vocabulary', () => {
+  assert.deepEqual(VERDICTS, ['PROVEN', 'HOLLOW', 'STALE', 'AWAITING-MERGE', 'INCONCLUSIVE']);
+  for (const v of ORDER) assert.ok(PEN[v], `pen for ${v}`);
+});
+
+test('verdictOf maps every Done Contract state', () => {
+  assert.equal(verdictOf({ state: 'proven' }), 'PROVEN');
+  assert.equal(verdictOf({ state: 'hollow' }), 'HOLLOW');
+  assert.equal(verdictOf({ state: 'stale' }), 'STALE');
+  assert.equal(verdictOf({ state: 'unverified' }), 'INCONCLUSIVE');
+  assert.equal(verdictOf({ state: 'rejected' }), 'FAILING');
+  assert.equal(verdictOf({ state: 'challenged' }), 'CHALLENGED');
+  assert.equal(verdictOf({ state: 'missing' }), 'NO PROOF');
+  assert.equal(verdictOf({ state: 'awaiting-merge' }), 'AWAITING-MERGE');
+  assert.equal(verdictOf({ state: 'awaiting_merge' }), 'AWAITING-MERGE');
+  assert.equal(verdictOf({ state: 'inconclusive' }), 'INCONCLUSIVE');
+  assert.equal(verdictOf({}), 'NO PROOF');
+});
+
+test('an explicit verdict from the gate wins over the derived state', () => {
+  assert.equal(verdictOf({ state: 'proven', verdict: 'AWAITING-MERGE' }), 'AWAITING-MERGE');
+  assert.equal(verdictOf({ state: 'proven', verdict: 'awaiting merge' }), 'AWAITING-MERGE');
+  assert.equal(verdictOf({ state: 'hollow', verdict: 'nonsense' }), 'HOLLOW');
+});
+
+test('a hollow verdict whose attacks were never witnessed is INCONCLUSIVE, not HOLLOW', () => {
+  const replay = normalizeReplay({ attacks: [{ kind: 'lookalike', result: 'inconclusive', witness: { confirmed: false, detail: 'DOM unchanged' } }] });
+  assert.equal(replay.attacks[0].result, 'unwitnessed');
+  assert.equal(verdictOf({ state: 'hollow' }, replay), 'INCONCLUSIVE');
+  const witnessed = normalizeReplay({ attacks: [{ kind: 'lookalike', result: 'survived', witness: { confirmed: true } }] });
+  assert.equal(verdictOf({ state: 'hollow' }, witnessed), 'HOLLOW');
+});
+
+test('normalizeReplay reads replay.json v1 (notes/build-A-results.md) and rejects junk', () => {
+  assert.equal(normalizeReplay(null), null);
+  assert.equal(normalizeReplay('x'), null);
+  const r = normalizeReplay({
+    schema: 'foreman.replay/1', kind: 'criterion', verdict: 'HOLLOW', reason: 'The test still passed', deciding: 'lookalike:-$80.00',
+    commit: { sha: SHA, repo: 'o/r', ref: 'main' },
+    artifact: { name: 'foreman-C5-6a562da1156d' },
+    real: { outcome: 'passed', artifacts: { screenshot: 'test-results/attack-0-real/test-finished-1.png', trace: 'test-results/attack-0-real/trace.zip' } },
+    attacks: [
+      { id: 'erase:$80.00', kind: 'erase', label: 'Promise erased', result: 'caught', witness: { confirmed: true, kind: 'dom', detail: 'gone' } },
+      { id: 'lookalike:-$80.00', kind: 'lookalike', label: 'Look-alike value', change: { from: '$80.00', to: '-$80.00' }, result: 'survived', why: 'the test still passed',
+        witness: { confirmed: true, kind: 'dom', detail: '"-$80.00" visible' }, pair: { real: 'a.png', attacked: 'b.png' }, run: { outcome: 'passed', artifacts: { trace: 't.zip' } } },
+      { id: 'wrongline:x', kind: 'wrongline', result: 'inconclusive', witness: { confirmed: false } },
+      { id: 'crosswire:x', kind: 'crosswire', result: 'skipped' },
+      { kind: 'future-kind', some: 'unknown field' },
+    ],
+    counts: { caught: 1, survived: 1, inconclusive: 1, skipped: 1 },
+  });
+  assert.equal(r.verdict, 'HOLLOW');
+  assert.equal(r.commit.sha, 'a1b2c3d');
+  assert.equal(r.commit.branch, 'main');
+  assert.equal(r.artifact, 'foreman-C5-6a562da1156d');
+  assert.equal(r.trace, 'test-results/attack-0-real/trace.zip');
+  assert.deepEqual(r.attacks.map((a) => a.result), ['caught', 'missed', 'unwitnessed', 'skipped', 'skipped']);
+  assert.equal(r.attacks[1].detail, '$80.00 → -$80.00');
+  assert.equal(r.attacks[1].witness.ok, true);
+  assert.equal(r.attacks[2].witness.ok, false);
+  assert.deepEqual(r.attacks[1].frames, { real: 'a.png', attacked: 'b.png' });
+  assert.equal(r.attacks[1].trace, 't.zip');
+  assert.equal(r.attacks[4].id, 'A5');
+  // The deciding attack names the reason on the strip.
+  const line = lineFor({ id: 'C5', text: 'x', state: 'hollow' }, {
+    deciding: 'lookalike:-$80.00', attacks: [{ id: 'erase:a', kind: 'erase', result: 'caught' }, { id: 'lookalike:-$80.00', kind: 'lookalike', change: { from: '$80.00', to: '-$80.00' }, result: 'survived' }],
+  });
+  assert.match(line.reason, /look-alike value \(\$80\.00 → -\$80\.00\)/);
+});
+
+test('attacksFromDetails reads the stored counter-takes', () => {
+  const a = attacksFromDetails({
+    counterTakes: [{ mode: 'page', conclusion: 'failure' }, { mode: 'api', conclusion: 'success' }, { mode: 'base', conclusion: 'failure' }],
+    hollow: { mode: 'page' },
+    apiMutation: { jsonPath: '$.total', from: 80, to: 81 },
+  });
+  assert.deepEqual(a.map((x) => [x.kind, x.result]), [['page', 'missed'], ['api', 'caught'], ['base', 'caught']]);
+  assert.equal(a[1].detail, '$.total: 80 → 81');
+  assert.equal(a[2].supporting, true);
+  assert.deepEqual(attacksFromDetails(undefined), []);
+});
+
+test('timeline: proven at a commit, then stale after a later one', () => {
+  const t = timelineOf({
+    evidence: {
+      verification: { details: { headSha: SHA, startedAt: '2026-12-10T10:00:00Z', branch: 'main' } },
+      drift: { repo: 'o/api', from: SHA, to: SHA2, message: 'Change discount rounding', detectedAt: '2026-12-11T09:00:00Z', compareUrl: 'https://github.com/o/api/compare/x...y' },
+    },
+  }, null);
+  assert.deepEqual(t.map((e) => [e.kind, e.sha]), [['proven', 'a1b2c3d'], ['stale', 'deadbee']]);
+  assert.equal(t[1].label, 'Change discount rounding');
+  assert.equal(timelineOf({}, null).length, 0);
+});
+
+test('stripModel on real Done Contract rows: criterion order, worst verdict, Done only when all proven', () => {
+  const c = contract(
+    [{ id: 'C2', text: "Shows 'Total: $80.00'" }, { id: 'C1', text: 'Applies SAVE20' }, { id: 'C10', text: 'Ten' }],
+    {
+      C1: ev({ status: 'verified', checkerVersion: 3, details: { runId: 1, repo: 'o/r', headSha: SHA, counterTakes: [{ mode: 'page', conclusion: 'success' }] } }),
+      C2: ev({ status: 'rejected', reason: 'HOLLOW: C2 test still passed', checkerVersion: 3, details: { runId: 2, repo: 'o/r', headSha: SHA, hollow: { mode: 'page' }, counterTakes: [{ mode: 'page', conclusion: 'failure' }] } }),
+    },
+  );
+  const m = stripModel(rowsFor(c));
+  assert.deepEqual(m.lines.map((l) => l.id), ['C1', 'C2', 'C10']);
+  assert.deepEqual(m.lines.map((l) => l.verdict), ['PROVEN', 'HOLLOW', 'NO PROOF']);
+  assert.equal(m.worst, 'HOLLOW');
+  assert.equal(m.proven, 1);
+  assert.equal(m.doneAllowed, false);
+  assert.deepEqual(m.counts, { HOLLOW: 1, 'NO PROOF': 1, PROVEN: 1 });
+  const hollow = m.lines[1];
+  assert.equal(hollow.pen, 'spike');
+  assert.equal(hollow.commit, 'a1b2c3d');
+  assert.equal(hollow.runUrl, 'https://github.com/o/r/actions/runs/2');
+  assert.match(hollow.reason, /still passed after Foreman erased the promised text/i);
+});
+
+test('a replay.json for a criterion overrides stored attacks and commit', () => {
+  const rows = rowsFor(contract([{ id: 'C1', text: 'x' }], { C1: ev({ status: 'verified', checkerVersion: 3, details: { headSha: SHA } }) }));
+  const m = stripModel(rows, { C1: { commit: { sha: SHA2 }, attacks: [{ kind: 'wrongline', result: 'caught' }], traceUrl: 'https://t' } });
+  assert.equal(m.lines[0].commit, 'deadbee');
+  assert.equal(m.lines[0].attacks[0].kind, 'wrongline');
+  assert.equal(m.lines[0].traceUrl, 'https://t');
+  assert.equal(m.doneAllowed, true);
+});
+
+test('empty contract: nothing allowed, no crash', () => {
+  const m = stripModel([]);
+  assert.equal(m.total, 0);
+  assert.equal(m.doneAllowed, false);
+  assert.equal(m.worst, null);
+});
