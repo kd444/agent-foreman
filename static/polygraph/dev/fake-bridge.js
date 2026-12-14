@@ -29,7 +29,7 @@ if (params.get('theme') === 'dark') document.documentElement.setAttribute('data-
 
 export const invoke = async (name, payload) => {
   await new Promise((r) => setTimeout(r, 120));
-  if (name === 'strip') return { issueKey: 'FMN-52', hasContract: true, ...stripModel(ROWS, REPLAYS) };
+  if (name === 'strip') return { issueKey: 'FIXTURE', hasContract: true, ...stripModel(ROWS, REPLAYS) };
   if (name === 'replay') {
     const row = ROWS.find((r) => r.id === payload.criterionId);
     return { available: true, line: lineFor(row, REPLAYS[row.id] || null), frames: row.evidence ? { real: snap.real, attacked: snap.sabotaged } : null, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
