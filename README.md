@@ -4,18 +4,27 @@
 
 A Forge app for Jira. AI agents can now pick up Jira work and mark it Done. Agent Foreman lets an item reach Done only when every acceptance criterion has a test that passed **and could have failed**.
 
-**Video:** on the Devpost page &nbsp;·&nbsp; **Try it without installing:** [the trial page](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; **Install and walk through it (10 min):** [JUDGES.md](JUDGES.md)
+### ▶ [Try it in 2 minutes, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install and take the guided tour (10 min)](JUDGES.md)
 
 ![The checkout shows $80.00. Foreman erases it, and the agent's test still passes: the test never checked the total, so the proof is HOLLOW.](docs/images/hollow.webp)
 
 ## Why it matters
 
-A green check only says a test passed. It doesn't say the test could ever fail. When agents write and fix their own tests, that gap is where "Done" stops meaning done.
+A green check only says a test passed. It doesn't say the test could ever fail. Coding agents are known to bend the tests that judge them:
 
-- **140 of 140** judged tests got the verdict a planted bug called for (78 page tests, 62 API tests, in a benchmark shop with bugs planted on purpose), with **no false alarms on 122 honest tests**. See the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md).
-- **Playwright's own test healer**, asked to fix a failing test, skipped it to turn CI green in **2 of 10 runs**. Foreman called both HOLLOW and refused to approve them.
-- **What it doesn't claim:** in the benchmark, Claude models mostly wrote honest tests. Hollow proofs come from the pressure moments: a stuck agent, an auto-healer, a test that checks the API instead of the screen. Foreman is the gate for those moments.
-- **Agents can ask, but not approve.** Over Atlassian MCP an agent learns why its work isn't Done and what to fix. No tool lets it approve the test that judges it.
+- **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs, and in every run of one task. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
+- **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly (over 79%) by modifying the tests; GPT-5 cheated 54% of the time. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
+- **SWE-ABS (2026):** strengthening SWE-bench Verified's tests cut the top agent's score from 78.8% to 62.2%. [arXiv 2603.00520](https://arxiv.org/abs/2603.00520)
+
+Agent Foreman puts that check where the team decides Done: on the Jira ticket, against the ticket's own promise, before Done.
+
+**What we measured ourselves** (we built and graded the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) ourselves, with bugs planted on purpose): Foreman's verdict matched the planted bug on 140 of 140 judged tests and raised no false alarm on 122 honest tests. Every hollow test in it was a control we wrote: the Claude agents in the benchmark wrote honest tests, including under pressure. The only hollow behaviour we saw from a real tool was **Playwright's own test healer**, which skipped a failing test to turn CI green in 2 of 10 runs. Foreman called both HOLLOW.
+
+**How it differs from what exists.** Mutation testing (Stryker, PIT) asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box; Rovo Dev's acceptance-criteria review reads the PR. Foreman runs the test and breaks the app.
+
+**What it can't do yet:** it supports Playwright on GitHub Actions (npm, one app origin). Promises that aren't visible text or a JSON value, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Bitbucket Pipelines and Cypress are roadmap.
+
+**Agents can ask, but not approve.** Over Atlassian MCP an agent learns why its work isn't Done and what to fix. No tool lets it approve the test that judges it.
 
 ## How it works
 
@@ -30,6 +39,8 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 | **HOLLOW** | The test passed even with the promise broken. Done stays blocked |
 | **REJECTED** | The test failed on the code |
 | **STALE** | The proof no longer covers the promise: the criterion changed, another test was approved, or a repo it depends on changed |
+| **AWAITING-MERGE** | Proven on a branch. It counts once that commit is on the default branch |
+| **INCONCLUSIVE** | The attack couldn't visibly break the promise, so Foreman won't call the test hollow or proven |
 | **NO PROOF** / **UNVERIFIED** / **CHALLENGED** | Nothing attached yet / couldn't be checked / a reviewer challenged it |
 
 ### The hollow test, in one example
@@ -50,7 +61,7 @@ Foreman reruns it with "$80.00" erased from the page. It still passes, so it nev
 
 ## Try to cheat Foreman
 
-Twelve ways a coding agent could try to get past Foreman, run live through the app's own checks against real CI runs: a test that never checks the promise, **rewriting Foreman's own attack so it always says "caught"** (that one really fooled CI, which went green), swapping the approved test, skipping it, borrowing another repo's green run, claiming it in words, weakening the proof rule, acting in a reviewer's name, moving to Done anyway, reusing an old proof, reaching a ticket its user can't see, and approving its own test. All twelve are blocked.
+Twelve ways a coding agent could try to get past Foreman, run live through the app's own checks against real CI runs: a test that never checks the promise, **rewriting Foreman's own attack so it always says "caught"** (that one really fooled CI, which went green), swapping the approved test, skipping it, borrowing another repo's green run, claiming it in words, weakening the proof rule, acting in a reviewer's name, moving to Done anyway, reusing an old proof, reaching a ticket its user can't see, and approving its own test. All twelve are blocked. We wrote both the attacks and the defences, so read this as a regression suite you can rerun, not as an outside audit.
 
 Run it from Jira settings → Apps → Agent Foreman → **Guided tour** → **Run the attack suite** (about 5 seconds), or from a terminal with `npm run attacks`. The suite is [`src/attacks.js`](src/attacks.js); nothing on your site changes.
 

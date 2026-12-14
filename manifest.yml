@@ -139,7 +139,7 @@ modules:
         Never invent evidence or claim success the tool output does not show.
       conversationStarters:
         - Is FMN-1 ready for Done?
-        - Move FMN-1 to Done
+        - What does FMN-1 still need before Done?
       actions:
         - get-contract
         - check-done-ready

@@ -58,6 +58,12 @@ export const PROTECTED_PATHS = [
   /^node_modules\//,
 ];
 const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
+// A new test for another criterion may ride on the same branch: CI runs only this criterion's
+// file, so a brand-new sibling spec can't change this run unless the approved test imports it.
+const SIBLING_TEST_RE = /^tests\/foreman\/C\d+\.spec\.[cm]?[jt]s$/;
+// "Non-admins don't see 'Delete project'": erasing the phrase leaves a correct test passing.
+// Foreman can't attack a promise that something is absent, so it never calls that test hollow.
+export const negativePromise = (text) => /\b(not|never|no longer|without|hidden|cannot|can't|can’t|doesn't|doesn’t|don't|don’t|isn't|isn’t|won't|won’t|nor)\b/i.test(String(text || ''));
 const HEADER_RE = /^\/\/\s*foreman-criterion-hash:\s*([0-9a-f]{64})/m;
 
 // deps.githubToken (optional) lets the checker read private repos such as the demo app.
@@ -130,6 +136,8 @@ const pickCompare = (c) => ({
   // A rename counts as touching both its old and new path.
   ahead_by: c.ahead_by, behind_by: c.behind_by, status: c.status,
   files: (c.files || []).flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename])),
+  // Brand-new criterion test files (another criterion's test on the same branch).
+  added: (c.files || []).filter((f) => f.status === 'added' && SIBLING_TEST_RE.test(f.filename)).map((f) => f.filename),
 });
 const pickContents = (c) => ({ sha: c.sha, content: c.content, encoding: c.encoding });
 
@@ -202,7 +210,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (cmp.files.length >= 300) return done('unverified', 'Diff too large to inspect through the public API');
   // Two files may differ from the default branch: a "Try to fool Foreman" trial's test, and the
   // approved test itself, which the next check pins to the exact version a person approved.
-  const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && f !== approval.path && PROTECTED_PATHS.some((re) => re.test(f)));
+  const siblings = new Set((cmp.added || []).filter((f) => f !== approval.path));
+  const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && f !== approval.path && !siblings.has(f) && PROTECTED_PATHS.some((re) => re.test(f)));
   if (touched.length) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${touched.slice(0, 3).join(', ')}`);
 
   // Tamper check 2: the test file at the run's commit is the approved one for this criterion version.
@@ -213,6 +222,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const headerHash = (source.match(HEADER_RE) || [])[1];
   Object.assign(details, { testBlobAtRun: fileRes.body.sha, approvedTestHash: approval.blobSha });
   if (headerHash !== hash) return done('rejected', 'Test file header is for a different criterion text');
+  const imported = [...siblings].find((f) => source.includes(f.split('/').pop().replace(/\.[cm]?[jt]s$/, '')));
+  if (imported) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${imported} (the approved test uses it)`);
   if (fileRes.body.sha !== approval.blobSha) return done('rejected', 'Test file at the run\'s commit differs from the approved test');
 
   details.behindBy = cmp.behind_by;
@@ -269,6 +280,11 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         const skipped = /skipped/i.test(hl.message || '');
         details.hollow = { mode: t.mode, step: t.step, ...(skipped ? { skipped: true } : {}) };
         if (skipped) return done('rejected', `HOLLOW: ${criterionId} test is skipped (test.skip or test.fixme), so it can never fail (${at})`);
+        if (t.mode === 'sabotage' && negativePromise(criterion.text)) {
+          delete details.hollow;
+          details.inconclusive = { mode: t.mode, step: t.step, negative: true };
+          return done('unverified', `INCONCLUSIVE: ${criterionId} promises something is absent, and erasing text can't break that. Foreman won't call this test hollow or proven`);
+        }
         return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
       details.inconclusive = { mode: t.mode, step: t.step };

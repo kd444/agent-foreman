@@ -405,3 +405,45 @@ test('a branch that also changes playwright.config.ts is rejected even when the 
   assert.equal(v.status, 'rejected');
   assert.match(v.reason, /protected Foreman files vs main: playwright\.config\.ts/);
 });
+
+// ---- Real-team fixes (Dec 14) ----
+import { negativePromise } from '../src/verify/github.js';
+
+test('negative promises are recognised; positive ones are not', () => {
+  for (const t of ["Non-admins don't see 'Delete project'", "The banner is hidden after dismissing", "The cart never shows 'Out of stock' for in-stock items", "Guests cannot see 'Admin'"]) assert.equal(negativePromise(t), true, t);
+  for (const t of [TEXT, "After applying SAVE20 the order total reads '$80.00'", "Notice reads 'Saved'"]) assert.equal(negativePromise(t), false, t);
+});
+
+test('a negative promise whose test survives the erase is INCONCLUSIVE, never HOLLOW', async () => {
+  const NEG = "Non-admins don't see 'Delete project'";
+  const h = criterionHash(NEG);
+  const source = `// foreman-criterion-hash: ${h}\nimport { test, expect } from '@playwright/test';\n`;
+  const log = "2026-11-28T10:00:00.100Z FOREMAN-HOLLOW: C3 sabotage: the test still passed with the criterion's promised text removed from the page\n";
+  const routes = {
+    [`${REPO}/actions/runs/910090`]: simRun(910090, MAIN),
+    [`${REPO}/actions/runs/910090/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${h.slice(0, 12)}`, 'failure', 'success', { sabotage: 'failure', base: 'skipped' })] },
+    [`${REPO}/contents/tests/foreman/C3.spec.ts?ref=${MAIN}`]: { sha: APPROVED_BLOB, content: Buffer.from(source).toString('base64'), encoding: 'base64' },
+    [LOG_URL]: { log },
+  };
+  const { v } = await check('910090', routes, criterion({ text: NEG }), { githubToken: 't' });
+  assert.equal(v.status, 'unverified', v.reason);
+  assert.match(v.reason, /^INCONCLUSIVE: C1 promises something is absent/);
+  assert.equal(v.details.hollow, undefined);
+});
+
+test("a brand-new sibling criterion test on the branch doesn't reject this criterion's run", async () => {
+  const cmp = fx(`compare-${TAMPERED}.json`);
+  const base = { ...cmp, files: [...(cmp.files || []), { filename: 'tests/foreman/C9.spec.ts', status: 'added' }] };
+  const routes = (c) => ({
+    [`${REPO}/actions/runs/950002`]: simRun(950002, TAMPERED),
+    [`${REPO}/actions/runs/950002/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, 'success')] },
+    [`${REPO}/compare/main...${TAMPERED}`]: c,
+  });
+  const { v } = await check('950002', routes(base));
+  assert.doesNotMatch(v.reason, /protected Foreman files.*C9/);
+  // Changing (not adding) another criterion's approved test is still tampering.
+  const modified = { ...cmp, files: [...(cmp.files || []), { filename: 'tests/foreman/C9.spec.ts', status: 'modified' }] };
+  const { v: v2 } = await check('950002', routes(modified));
+  assert.equal(v2.status, 'rejected');
+  assert.match(v2.reason, /protected Foreman files vs main: .*C9\.spec\.ts/);
+});

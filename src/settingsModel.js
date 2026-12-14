@@ -10,7 +10,8 @@ export const DEFAULT_TEMPLATES = [
     criteria: [
       { text: 'Acceptance criteria met and demoed to the reporter', proofRule: 'text' },
       { text: 'Code merged through a reviewed pull request', proofRule: 'pr-merged' },
-      { text: 'CI build is green on the merged change', proofRule: 'build-green' },
+      // The one line Foreman can attack: it quotes what the user sees. Edit it to the ticket's promise.
+      { text: "After the change, the page reads 'Saved' (edit: quote the exact text your users should see)", proofRule: 'build-green' },
       { text: 'User-facing docs or release notes updated', proofRule: 'doc-link' },
     ],
   },
@@ -21,7 +22,7 @@ export const DEFAULT_TEMPLATES = [
     criteria: [
       { text: 'Root cause explained in plain words', proofRule: 'text' },
       { text: 'Fix merged through a reviewed pull request', proofRule: 'pr-merged' },
-      { text: 'Regression test passes in CI', proofRule: 'build-green' },
+      { text: "The bug's symptom is gone: the page reads 'Order total $80.00' (edit: quote the exact text or `JSON value` that was wrong)", proofRule: 'build-green' },
     ],
   },
 ];
