@@ -2,6 +2,7 @@
 import api, { route, assumeTrustedRoute, getAppContext } from '@forge/api';
 import { createContract } from './contract.js';
 import { templateForIssueType } from './settingsModel.js';
+import { DEMO_APP_REPO, DEMO_API_REPO } from './demoRepos.js';
 
 const pickType = (types, wanted) =>
   types.find((t) => t.name.toLowerCase() === wanted.toLowerCase()) || types.find((t) => !t.subtask && t.name !== 'Epic') || types[0];
@@ -71,7 +72,7 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 //     passed with '$80.00' removed from the page -> HOLLOW. The judge then re-approves the reviewed
 //     test (Approve test, defaults to main) and pastes the next two runs (JUDGES.md) to see
 //     REJECTED on the buggy total and PROVEN on the fix, after which Done is allowed.
-const REPO = 'kd444/foreman-demo-app';
+const REPO = DEMO_APP_REPO;
 const run = (id) => `https://github.com/${REPO}/actions/runs/${id}`;
 
 // Jira hides an app's issue panel on a work item until someone opens it from the app actions button,
@@ -139,7 +140,7 @@ export const DEMO_CASES = [
       {
         text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'",
         proofRule: 'build-green',
-        dependsOn: [{ repo: 'kd444/foreman-demo-api', branch: 'main', paths: ['server.js', 'src/**'] }],
+        dependsOn: [{ repo: DEMO_API_REPO, branch: 'main', paths: ['server.js', 'src/**'] }],
       },
     ],
     test: { path: 'tests/foreman/C5.spec.ts', ref: 'main' },

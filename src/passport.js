@@ -5,8 +5,9 @@
 // Events are tiny KVS records, written where the thing already happens (the Done gate, the panel,
 // the MCP/Rovo actions). Recording never throws and never changes a verdict.
 import { kvs } from '@forge/kvs';
+import { DEMO_APP_REPO, PRODUCT_REPO } from './demoRepos.js';
 
-const DEMO_REPO = 'kd444/foreman-demo-app';
+const DEMO_REPO = DEMO_APP_REPO;
 const APP_ID = '84dc554b-9ad6-4e19-a05c-89cf0a2be268';
 const gh = (p) => `https://github.com/${p}`;
 
@@ -119,7 +120,7 @@ export const passportModel = ({ demo, events }, site = '') => {
       see: 'The agent gets a reason code (HOLLOW_PAGE_TEXT_ERASED), a fix hint and the tools it may call next. There is no tool to approve a test.',
       verify: [
         { label: 'List the tools yourself: /mcp in Claude Code. You should see seven: find-unproven, get-contract, check-done-ready, get-attack-report, submit-evidence, request-rerun, rerun-status. None approves a test.' },
-        { label: 'The manifest that declares them (rovo:mcp)', url: gh('kd444/agent-foreman/blob/main/manifest.yml') },
+        { label: 'The manifest that declares them (rovo:mcp)', url: gh(`${PRODUCT_REPO}/blob/main/manifest.yml`) },
       ],
       stamp: stamp('agent-asked'),
     },

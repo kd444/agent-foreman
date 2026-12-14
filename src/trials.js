@@ -4,8 +4,9 @@
 // the same verifier as real proof. A trial is kept apart from the ticket: it never becomes evidence
 // and never moves the Done gate.
 import { criterionHash } from './verify/hash.js';
+import { DEMO_APP_REPO } from './demoRepos.js';
 
-export const TRIAL_REPO = 'kd444/foreman-demo-app';
+export const TRIAL_REPO = DEMO_APP_REPO;
 
 // Keyed by the criterion's text hash (first 12 hex): the trial branches' test header carries it.
 export const TRIALS = {

@@ -14,6 +14,7 @@ import { runAttacks } from '../attacks.js';
 import { ruleChangeRefusal } from '../actions.js';
 import { guard } from '../access.js';
 import { fetch as forgeFetch } from '@forge/api';
+import { DEMO_APP_REPO } from '../demoRepos.js';
 
 const resolver = new Resolver();
 
@@ -73,7 +74,7 @@ resolver.define('createSamples', adminOnly(async ({ payload, context }) =>
 // real CI runs of the demo repo. Read-only: no work item changes.
 resolver.define('runAttacks', adminOnly(async () => runAttacks({
   fetch: storedRunsFetch().fetch,
-  githubToken: await githubToken('kd444/foreman-demo-app', forgeFetch),
+  githubToken: await githubToken(DEMO_APP_REPO, forgeFetch),
   ruleChangeRefusal,
   guard,
 })));

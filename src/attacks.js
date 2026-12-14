@@ -8,8 +8,9 @@ import { decideGate } from './gateLogic.js';
 import { criterionState } from './verdicts.js';
 import { describeActor } from './contract.js';
 import { normalizeSettings } from './settingsModel.js';
+import { DEMO_APP_REPO } from './demoRepos.js';
 
-const REPO = 'kd444/foreman-demo-app';
+const REPO = DEMO_APP_REPO;
 const run = (id) => `https://github.com/${REPO}/actions/runs/${id}`;
 
 // The agent-facing MCP tools, as declared in manifest.yml (test/security.test.mjs keeps them equal).

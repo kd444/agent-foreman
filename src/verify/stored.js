@@ -5,8 +5,9 @@
 // answer instead, and the verdict then says so. The same checks run on the same bytes: nothing about
 // the verdict is precomputed.
 import { gunzipSync } from 'node:zlib';
+import { DEMO_APP_REPO, DEMO_API_REPO } from '../demoRepos.js';
 
-export const STORED_REPOS = ['kd444/foreman-demo-app', 'kd444/foreman-demo-api'];
+export const STORED_REPOS = [DEMO_APP_REPO, DEMO_API_REPO];
 const API = 'https://api.github.com';
 
 // The GitHub path a stored answer is keyed by, or null for anything that isn't a demo-repo GET.
