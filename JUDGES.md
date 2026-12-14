@@ -10,6 +10,7 @@
   - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
   - **Full panel:** click the hexagon **View app actions** button under the issue title → **Done Contract**. Jira remembers it after the first time.
 - **Red runs are expected.** On the HOLLOW run, the agent's test passed but the "Counter-take: sabotaged page" job failed, so GitHub shows the whole run red. That red job is the point: the test passed in a situation where it should have failed.
+- **Works even if GitHub doesn't answer.** Foreman always reads the demo runs from GitHub first. If GitHub can't be reached (an outage, a rate limit, an expired token), it runs the same checks on a stored copy of GitHub's real answers for the demo runs, which ships with the app, and the verdict is marked **Stored run · recorded 2026-12-14**. Only the demo repos have a stored copy; your own repos are always read live.
 - **Use Re-run in Jira, not on GitHub.** GitHub's own "Re-run jobs" button would change the demo's recorded runs. The **Re-run C1** button in the panel starts a fresh run instead.
 
 ## Install

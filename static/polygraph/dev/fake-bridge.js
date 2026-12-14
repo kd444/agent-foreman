@@ -31,7 +31,7 @@ const TESTIMONY = {
 };
 const ROWS = [
   { id: 'C1', text: "The plan line reads 'Acme Annual plan $100.00'", state: 'proven', evidence: vd('verified', { counterTakes: takes('success', 'success'), apiMutation: { jsonPath: '$.total', from: 80, to: 81 } }) },
-  { id: 'C2', text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00'", state: 'hollow', ...approved('tests/foreman/C2.spec.ts'), verificationReason: 'HOLLOW: C2 test still passed', evidence: vd('rejected', { counterTakes: takes('failure', null), hollow: { mode: 'page' } }) },
+  { id: 'C2', text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00'", state: 'hollow', ...approved('tests/foreman/C2.spec.ts'), verificationReason: 'HOLLOW: C2 test still passed', ...(typeof location !== 'undefined' && /stored/.test(location.search) ? { stored: { recordedAt: '2026-12-14' } } : {}), evidence: vd('rejected', { counterTakes: takes('failure', null), hollow: { mode: 'page' } }) },
   { id: 'C3', text: "The discount line reads 'SAVE20 −$20.00'", state: 'stale', evidence: { ...vd('verified', { counterTakes: takes('success', 'success') }), drift: { repo: 'demo/discount-api', from: SHA, to: SHA2, message: 'Round discounts half-up', files: ['src/api/discount.ts', 'src/rules/rounding.ts'], detectedAt: '2026-12-13T09:12:00Z', compareUrl: 'https://github.com' } } },
   { id: 'C4', text: 'Expired coupons show a clear error', state: 'proven', verdict: 'AWAITING-MERGE', evidence: vd('verified', { branch: 'agent/fix-expired', counterTakes: takes('success', null) }) },
   { id: 'C5', text: "Cart badge shows '3 items'", state: 'unverified', verificationReason: 'C5 passed, but the attack left no visible break', evidence: vd('unverified', {}) },

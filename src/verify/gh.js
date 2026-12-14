@@ -33,7 +33,8 @@ export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now(), t
     }
     return { status, body, cached: false };
   };
-  return { get, calls: () => calls, authenticated: Boolean(token) };
+  // Job logs need a token, or the stored demo answers (src/verify/stored.js), which include them.
+  return { get, calls: () => calls, authenticated: Boolean(token) || Boolean(fetchFn?.servesStoredLogs) };
 };
 
 // For any non-200/404 answer: never "verified".

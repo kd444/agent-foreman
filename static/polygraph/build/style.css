@@ -80,6 +80,7 @@ code { font-family: var(--mono); font-size: 12px; }
 .row[aria-expanded='true'] .chev::before { transform: rotate(-135deg); top: 7px; }
 .promise { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
 .why { color: var(--subtle); font-size: 12px; line-height: 16px; }
+.stored { justify-self: start; font: 600 11px/16px var(--font, inherit); letter-spacing: .02em; color: var(--ds-text-discovery, #5e4db2); border: 1px dashed currentColor; border-radius: 3px; padding: 0 6px; }
 
 /* heartbeat sparkline: one beat per real run */
 .beat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }

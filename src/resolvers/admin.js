@@ -6,7 +6,7 @@ import api, { route } from '@forge/api';
 import { loadSettings, saveSettings, loadProjectSettings } from '../settings.js';
 import { gateStatus, attachGate, detachGate } from '../workflows.js';
 import { createSampleIssues, loadDemo } from '../samples.js';
-import { createContract, approveTest, addEvidence, sweepDependencies, republishAllSearchStates } from '../contract.js';
+import { createContract, approveTest, addEvidence, sweepDependencies, republishAllSearchStates, storedRunsFetch } from '../contract.js';
 import { transitionToDone } from '../jira.js';
 import { rememberDemo, loadPassport, passportModel } from '../passport.js';
 import { siteToken, setSiteToken, checkRepoAccess, githubToken } from '../githubToken.js';
@@ -72,7 +72,7 @@ resolver.define('createSamples', adminOnly(async ({ payload, context }) =>
 // "Try to cheat Foreman": runs the attack suite (src/attacks.js) through the app's own checks, against
 // real CI runs of the demo repo. Read-only: no work item changes.
 resolver.define('runAttacks', adminOnly(async () => runAttacks({
-  fetch: forgeFetch,
+  fetch: storedRunsFetch().fetch,
   githubToken: await githubToken('kd444/foreman-demo-app', forgeFetch),
   ruleChangeRefusal,
   guard,

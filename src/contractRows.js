@@ -16,6 +16,8 @@ export const rowsFor = (contract) => (contract?.criteria || []).map((c) => {
     failure: ev?.verification?.details?.failure || null,
     jobUrl: ev?.verification?.details?.jobUrl || null,
     hollow: ev?.verification?.details?.hollow || null,
+    // Checked against GitHub's stored answers for a demo run (src/verify/stored.js), not live.
+    stored: ev?.verification?.stored || null,
     approvedTest: currentApproval(c),
     hash12: criterionHash(c.text).slice(0, 12),
     challenge: activeChallenge(c),

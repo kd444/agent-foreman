@@ -391,6 +391,7 @@ export const lineFor = (row, replayRaw = null) => {
     trace: replay?.trace || null,
     artifact: replay?.artifact || (d.runId && row.hash12 ? `foreman-${d.testCriterionId || row.id}-${row.hash12}` : null),
     hasRun: Boolean(d.runId),
+    stored: row.stored?.recordedAt || null,
     attacks,
     fixes,
     beats: beatsOf(verdict, attacks, replay?.stability || null),

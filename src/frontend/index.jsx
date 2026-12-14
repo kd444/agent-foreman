@@ -333,6 +333,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
                 </Inline>
               )}
               {ev && row.verification !== 'not-required' && <Text><Em>Foreman's check: {row.verification}{row.verificationReason ? `. ${row.verificationReason}` : ''}</Em></Text>}
+              {row.stored && <Inline space="space.100" alignBlock="center"><Lozenge appearance="new">Stored run</Lozenge><Text><Em>{`GitHub couldn't be reached, so Foreman ran its checks on the stored copy of this demo run (recorded ${row.stored.recordedAt}).`}</Em></Text></Inline>}
               {row.jobUrl && <Text><Link href={row.jobUrl} openNewTab>Open the CI job (log, screenshots and video)</Link></Text>}
               {buildGreen && <Text><Em>Test: {row.approvedTest ? `${row.approvedTest.repo}/${row.approvedTest.path} @ ${row.approvedTest.ref}, blob ${row.approvedTest.blobSha.slice(0, 7)}` : 'not approved for this version'} · criterion hash {row.hash12}</Em></Text>}
               {row.dependsOn?.length > 0 && <Text><Em>Depends on: {row.dependsOn.map((d) => `${d.repo} (${(d.paths || ['all files']).join(', ')})`).join('; ')}{row.evidence?.verification?.details?.depends?.length ? `. Proven against ${row.evidence.verification.details.depends.map((d) => `${d.repo}@${d.sha.slice(0, 7)}`).join(', ')}` : ''}.</Em></Text>}
@@ -422,7 +423,7 @@ const ProofForm = ({ rows, onDone }) => {
     setBusy(false);
     if (r.error) return setMsg({ ok: false, text: r.error });
     const v = r.verification;
-    setMsg({ ok: v.status !== 'rejected', text: `Saved. Check: ${v.status}${v.reason ? ` - ${v.reason}` : ''}` });
+    setMsg({ ok: v.status !== 'rejected', text: `Saved. Check: ${v.status}${v.reason ? ` - ${v.reason}` : ''}${v.stored ? ` (checked on the stored copy of this demo run, recorded ${v.stored.recordedAt}, because GitHub couldn't be reached)` : ''}` });
     setUrl('');
     setText('');
     setGen((g) => g + 1);

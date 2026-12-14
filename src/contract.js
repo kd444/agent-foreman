@@ -9,6 +9,8 @@ import { statusCategoryOf, addAppComment } from './jira.js';
 import { startTrial, trialStatus, TRIAL_REPO } from './trials.js';
 import { recordEvent } from './passport.js';
 import { githubToken } from './githubToken.js';
+import { withStoredRuns, unpackRecordings } from './verify/stored.js';
+import storedPacked from './generated/demoGithub.js';
 import { approverConflict, challengeClear } from './trust.js';
 import { loadSettings } from './settings.js';
 import { getSnap } from './verify/snap.js';
@@ -94,8 +96,17 @@ const kvsCache = { get: (k) => kvs.get(k), set: (k, v) => kvs.set(k, v) };
 const repoOfUrl = (url) => (String(url || '').match(/github\.com\/([\w.-]+\/[\w.-]+)/) || [])[1] || null;
 
 // opts.graph: Teamwork Graph reader, only passed from user-context callers (see src/graph.js).
-const runCheck = async (criterion, { url, text }, opts = {}) =>
-  verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, { criterion });
+// Stored runs (src/verify/stored.js): for the demo repos only, GitHub's recorded answers stand in
+// when GitHub doesn't answer, and the verdict says it was checked against the stored copy.
+let storedRuns = null;
+export const storedRunsFetch = () => withStoredRuns(fetch, storedRuns || (storedRuns = unpackRecordings(storedPacked)));
+
+const runCheck = async (criterion, { url, text }, opts = {}) => {
+  const sf = storedRunsFetch();
+  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, { criterion });
+  const stored = sf.stored();
+  return stored ? { ...v, stored: { recordedAt: stored.recordedAt } } : v;
+};
 
 // An agent's testimony: one sentence on what break its test catches. Kept per criterion (latest wins)
 // and in the history; Foreman cross-examines it against the attacks (src/polygraph/testimony.js).
@@ -268,10 +279,11 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
     const conflict = approverConflict(contract.evidence?.[criterionId], actor, (await loadSettings()).policy);
     if (conflict) return { error: `Not approved: ${conflict}`, refused: true, reasonCode: 'SAME_PERSON' };
   }
-  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
+  const sf = storedRunsFetch();
+  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (got.error) return { error: got.error };
   const now = new Date().toISOString();
-  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
+  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (watch?.state === 'hollow') {
     contract.history.push({ at: now, actor, event: 'test-approval-refused', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, runUrl: watch.runUrl || null });
     await saveContract(contract);

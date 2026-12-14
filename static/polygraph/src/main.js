@@ -129,6 +129,7 @@ const row = (line) => {
   h('span', { class: 'top' }, verdictLozenge(line.verdict), h('span', { class: 'cid' }, line.id), h('span', { class: 'chev', 'aria-hidden': 'true' })),
   h('span', { class: 'promise' }, line.text),
   h('span', { class: 'why' }, line.reason),
+  line.stored ? h('span', { class: 'stored', title: `GitHub couldn't be reached, so Foreman checked the stored copy of this demo run (recorded ${line.stored}).` }, `Stored run · recorded ${line.stored}`) : null,
   line.beats.length ? h('span', { class: 'beat' }, sparkline(line), sparkNote(line)) : null);
   return h('li', { class: 'line' }, btn, h('section', { class: 'replay', id, hidden: true, 'aria-label': `Proof Replay for ${line.id}` }));
 };
