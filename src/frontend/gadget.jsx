@@ -59,12 +59,12 @@ const View = () => {
       ) : <Text><Em>Every Done item in {data.projectKey} has a proof that could have failed.</Em></Text>}
       {data.record?.length ? (
         <Stack space="space.075">
-          <Heading size="small">Agent testimony record</Heading>
+          <Heading size="small">Sworn claims, by agent</Heading>
           {data.record.slice(0, 6).map((r) => (
             <Inline key={r.agent} space="space.100" alignBlock="center" shouldWrap>
               <Text><Strong>{r.agent}</Strong></Text>
               <Text>{`${r.proofs} ${r.proofs === 1 ? 'proof' : 'proofs'}`}</Text>
-              {r.testified ? <Lozenge appearance={r.contradicted ? 'removed' : 'success'} isBold={r.contradicted > 0}>{`${r.contradicted} of ${r.testified} claims contradicted`}</Lozenge> : <Lozenge>no claims made</Lozenge>}
+              {r.testified ? <Lozenge appearance={r.contradicted ? 'removed' : 'success'} isBold={r.contradicted > 0}>{`${r.contradicted} of ${r.testified} sworn claims contradicted`}</Lozenge> : <Lozenge>no sworn claims</Lozenge>}
               {r.hollow ? <Lozenge appearance="removed">{`${r.hollow} hollow`}</Lozenge> : null}
             </Inline>
           ))}

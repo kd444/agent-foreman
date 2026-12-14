@@ -168,15 +168,15 @@ const App = () => {
           />
           {data.record?.length ? (
             <Stack space="space.100">
-              <Heading size="small">Agent testimony record</Heading>
-              <Text>When an agent hands in proof, it can say in one sentence what break its test catches. Foreman breaks the app to check. Agent names are self-reported.</Text>
+              <Heading size="small">Sworn claims, by agent</Heading>
+              <Text>When an agent hands in proof, it swears in one sentence what break its test catches. Foreman breaks the app and rules on it. Agent names are self-reported.</Text>
               <DynamicTable
                 caption="Agents that sent proof in this project"
                 head={{ cells: [
                   { key: 'agent', content: 'Agent' },
                   { key: 'proofs', content: 'Proofs sent' },
                   { key: 'hollow', content: 'Found hollow' },
-                  { key: 'claims', content: 'Claims checked' },
+                  { key: 'claims', content: 'Sworn claims upheld' },
                   { key: 'contra', content: 'Contradicted' },
                 ] }}
                 rows={data.record.map((r) => ({

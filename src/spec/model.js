@@ -41,7 +41,7 @@ export const specModel = ({ issueKey, summary, url, lines }) => {
     headline: !sentences.length ? 'No promises yet.'
       : n('HOLLOW') ? `${n('HOLLOW')} of ${sentences.length} promises ${n('HOLLOW') === 1 ? 'has' : 'have'} a test that can't fail.`
         : n('PROVEN') === sentences.length ? `All ${sentences.length} promises proven: Foreman broke each one and its test caught it.`
-          : `${n('PROVEN')} of ${sentences.length} promises proven.`,
+          : `${n('PROVEN')} of ${sentences.length} ${sentences.length === 1 ? 'promise' : 'promises'} proven.`,
   };
 };
 

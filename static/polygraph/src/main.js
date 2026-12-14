@@ -240,17 +240,17 @@ const lifeView = (life, people = {}) => {
         e.url ? h('a', { href: e.url, onclick: openUrl(e.url), class: 'small' }, e.kind === 'commit' ? 'See the commit' : 'See the run') : null)))));
 };
 
-// The agent's testimony and Foreman's cross-examination of it, above the evidence.
+// What the agent swore its test catches, and Foreman's ruling on it, above the evidence.
 const TESTIMONY = { CONTRADICTED: ['Contradicted', 'removed'], ADMITTED: ['Gap admitted', 'moved'], UPHELD: ['Upheld', 'success'], OPEN: ['Not yet tested', 'default'] };
 const testimonyView = (t) => {
   if (!t) return null;
   const [word, ap] = TESTIMONY[t.verdict] || TESTIMONY.OPEN;
   return h('div', { class: `testimony tm-${t.verdict.toLowerCase()}` },
     h('div', { class: 'tm-q' },
-      h('span', { class: 'tm-k' }, `${t.agent || 'The agent'} testified`),
+      h('span', { class: 'tm-k' }, `${t.agent || 'The agent'} swore`),
       h('blockquote', {}, `“${t.claim}”`)),
     h('div', { class: 'tm-a' },
-      h('span', { class: 'tm-k' }, 'Cross-examination'), lozenge(word, ap, t.verdict === 'CONTRADICTED'),
+      h('span', { class: 'tm-k' }, 'Foreman\'s ruling'), lozenge(word, ap, t.verdict === 'CONTRADICTED'),
       h('span', { class: 'tm-f' }, t.text)));
 };
 

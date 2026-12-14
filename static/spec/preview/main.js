@@ -398,7 +398,7 @@
       } else if (h2.event === "test-approval-refused") {
         events.push({ ...base, kind: "refused", title: "Approval refused", detail: "Foreman attacked this version and it stayed green", sha: sha72(h2.blobSha), url: h2.runUrl || null, bad: true });
       } else if (h2.event === "testimony") {
-        events.push({ ...base, kind: "testimony", title: "Agent testified", detail: `\u201C${h2.text}\u201D` });
+        events.push({ ...base, kind: "testimony", title: "Agent swore", detail: `\u201C${h2.text}\u201D` });
       } else if (h2.event === "challenged") {
         events.push({ ...base, kind: "challenged", title: "Challenged", detail: h2.reason || null, bad: true });
       } else if (h2.event === "criterion-edited") {
@@ -556,7 +556,7 @@
       sentences,
       tally: { total: sentences.length, proven: n("PROVEN"), hollow: n("HOLLOW"), contradicted, sworn: sentences.filter((s2) => s2.testimony).length },
       // One line a reader takes away.
-      headline: !sentences.length ? "No promises yet." : n("HOLLOW") ? `${n("HOLLOW")} of ${sentences.length} promises ${n("HOLLOW") === 1 ? "has" : "have"} a test that can't fail.` : n("PROVEN") === sentences.length ? `All ${sentences.length} promises proven: Foreman broke each one and its test caught it.` : `${n("PROVEN")} of ${sentences.length} promises proven.`
+      headline: !sentences.length ? "No promises yet." : n("HOLLOW") ? `${n("HOLLOW")} of ${sentences.length} promises ${n("HOLLOW") === 1 ? "has" : "have"} a test that can't fail.` : n("PROVEN") === sentences.length ? `All ${sentences.length} promises proven: Foreman broke each one and its test caught it.` : `${n("PROVEN")} of ${sentences.length} ${sentences.length === 1 ? "promise" : "promises"} proven.`
     };
   };
 
@@ -655,10 +655,10 @@
       h(
         "div",
         { class: "tally" },
-        h("span", { class: "pill g" }, `${t.proven} proven`),
+        t.proven ? h("span", { class: "pill g" }, `${t.proven} proven`) : null,
         t.hollow ? h("span", { class: "pill r" }, `${t.hollow} hollow`) : null,
         t.sworn ? h("span", { class: `pill${t.contradicted ? " r" : ""}` }, `${t.contradicted} of ${t.sworn} sworn claims contradicted`) : null,
-        h("span", { class: "pill" }, `${t.total} promises`)
+        h("span", { class: "pill" }, `${t.total} ${t.total === 1 ? "promise" : "promises"}`)
       ),
       b.sentences.map(sentence),
       h(
