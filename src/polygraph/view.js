@@ -50,6 +50,7 @@ export const verdictOf = (row, replay = null) => {
 
 const ATTACK_LABEL = {
   page: 'Erased the promised text from the page',
+  sabotage: 'Erased the promised text from the page',
   erase: 'Erased the promised text from the page',
   api: "Changed the promised value in the API's answer",
   crosswire: "Changed the value in the API's answer",

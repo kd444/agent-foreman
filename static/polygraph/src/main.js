@@ -174,31 +174,17 @@ export const render = (m, replayTape = false) => {
   const firstStamp = m.lines.findIndex((l) => ['HOLLOW', 'FAILING', 'CHALLENGED'].includes(l.verdict));
   if (firstStamp >= 0 && !REDUCED) sheet.style.setProperty('--thud-delay', `${0.35 + firstStamp * 0.32 + 1.05}s`);
   else sheet.classList.add('no-thud');
-  rollTape(sheet, m.lines.length);
+  rollTape(sheet);
 };
 
-// The tape rolls when the strip is on screen (a panel below the fold waits for the reader), and
-// always ends on the final picture: if the browser throttles the frame (background tab, hidden
-// iframe), every animation is finished after the tape's length so the verdict is never blank.
-let settleTimer = null;
-const rollTape = (sheet, rows) => {
-  if (REDUCED) return;
-  sheet.classList.add('armed');
-  const tapeMs = (0.35 + Math.max(0, rows - 1) * 0.32 + 1.8) * 1000;
-  const settle = () => {
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => sheet.getAnimations?.({ subtree: true }).forEach((a) => {
-      if (a.effect?.getComputedTiming?.().iterations !== Infinity) a.finish();
-    }), tapeMs + 600);
-  };
-  const play = () => { sheet.classList.remove('armed'); settle(); };
-  if (!('IntersectionObserver' in window)) return play();
+// The tape rolls when the strip comes on screen (a panel below the fold waits for the reader). The
+// finished picture is the CSS default, so a frame that never gets to play still shows every verdict.
+const rollTape = (sheet) => {
+  if (REDUCED || !('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); play(); }
+    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); sheet.classList.add('rolling'); }
   }, { threshold: 0.35 });
   io.observe(sheet);
-  // Never wait forever: some hosts report no intersection for embedded frames.
-  setTimeout(() => { if (sheet.classList.contains('armed')) { io.disconnect(); play(); } }, 2500);
 };
 
 // ---------- Proof Replay ----------

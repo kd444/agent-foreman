@@ -94,9 +94,12 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
   border: 1px solid var(--frame); border-top: 0; border-radius: 0 0 6px 6px;
   box-shadow: var(--shadow);
   position: relative; overflow: hidden;
-  animation: thud .34s cubic-bezier(.3, 1.6, .5, 1) var(--thud-delay, 99s) both;
 }
+.sheet.rolling { animation: thud .34s cubic-bezier(.3, 1.6, .5, 1) var(--thud-delay, 99s) both; }
 .sheet.no-thud { animation: none; }
+/* The finished picture is the default. The tape only plays once the strip is on screen (.rolling,
+   see rollTape in main.js), so a throttled or background frame still shows every verdict. */
+.sheet:not(.rolling) *, .sheet:not(.rolling) *::before, .sheet:not(.rolling) *::after { animation: none !important; }
 .sheet::before { /* sprocket holes along the left edge */
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 9px;
   background: radial-gradient(circle at 4.5px 9px, var(--plate) 0 2.2px, transparent 2.6px) 0 0 / 9px 18px repeat-y;
@@ -131,8 +134,8 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
   filter: var(--glow);
 }
 /* the pen writes left to right: reveal the trace with a moving clip */
-.trace { clip-path: inset(-20px 100% -20px 0); animation: write 1.1s cubic-bezier(.45, .05, .4, 1) calc(.35s + var(--i) * .32s) forwards; }
-@keyframes write { to { clip-path: inset(-20px 0 -20px 0); } }
+.trace { animation: write 1.1s cubic-bezier(.45, .05, .4, 1) calc(.35s + var(--i) * .32s) both; }
+@keyframes write { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
 .tone-good .paper { color: var(--good); }
 .tone-bad .paper { color: var(--bad); }
 .tone-warn .paper { color: var(--warn); }
@@ -141,9 +144,9 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
 .pen-flat .ink { opacity: .45; stroke-width: 1.2; stroke-dasharray: 1 5; }
 .pen-spike .ink { stroke-width: 2; }
 .pen-faded .ink { color: var(--good); }
-.pen-faded .stale-veil { fill: var(--veil); opacity: 0; animation: fade .5s ease calc(1.3s + var(--i) * .32s) forwards; }
-.pen-faded .cut { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: 0; animation: fade .3s ease calc(1.2s + var(--i) * .32s) forwards; }
-@keyframes fade { to { opacity: 1; } }
+.pen-faded .stale-veil { fill: var(--veil); animation: fade .5s ease calc(1.3s + var(--i) * .32s) both; }
+.pen-faded .cut { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; animation: fade .3s ease calc(1.2s + var(--i) * .32s) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* the pen nib rides the trace, then rests */
 .nib {
@@ -153,7 +156,7 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
   opacity: 0;
 }
 @keyframes ride { 0% { left: 0; opacity: 1 } 99% { opacity: 1 } 100% { left: 100%; opacity: 0 } }
-.pen-waiting .nib { animation: ride-wait 1s cubic-bezier(.45, .05, .4, 1) calc(.35s + var(--i) * .32s) forwards, blink 1.1s steps(2, jump-none) calc(1.4s + var(--i) * .32s) infinite; }
+.pen-waiting .nib { left: 86%; opacity: 1; animation: ride-wait 1s cubic-bezier(.45, .05, .4, 1) calc(.35s + var(--i) * .32s) forwards, blink 1.1s steps(2, jump-none) calc(1.4s + var(--i) * .32s) infinite; }
 @keyframes ride-wait { 0% { left: 0; opacity: 1 } 100% { left: 86%; opacity: 1 } }
 @keyframes blink { 50% { opacity: .15 } }
 .pen-flat .nib, .pen-faded .nib { display: none; }
@@ -162,8 +165,8 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
 .stamp {
   position: absolute; left: calc(50% + 26px); top: 50%; translate: 0 -50%; z-index: 1;
   color: var(--stamp-ink); pointer-events: none;
-  opacity: 0; transform: scale(2.8) rotate(-22deg);
-  animation: slam .32s cubic-bezier(.2, 1.5, .5, 1) calc(1.08s + var(--i) * .32s) forwards;
+  opacity: .94; transform: rotate(-7deg);
+  animation: slam .32s cubic-bezier(.2, 1.5, .5, 1) calc(1.08s + var(--i) * .32s) both;
 }
 .stamp span {
   display: block; font: 800 21px/1 'Foreman Stencil', Impact, sans-serif; letter-spacing: .12em; padding: 4px 9px 3px 11px;
@@ -186,16 +189,16 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
   border-radius: 50%; border: 2px solid var(--good); color: var(--good); display: grid; place-items: center;
   outline: 1px dashed var(--good); outline-offset: -6px;
   background: color-mix(in srgb, var(--paper) 70%, transparent);
-  opacity: 0; transform: scale(1.5) rotate(20deg);
-  animation: press .4s cubic-bezier(.2, 1.3, .5, 1) calc(1.35s + var(--i) * .32s) forwards;
+  transform: rotate(-12deg);
+  animation: press .4s cubic-bezier(.2, 1.3, .5, 1) calc(1.35s + var(--i) * .32s) both;
 }
 .seal span { font: 800 9.5px/1 'Foreman Stencil', Impact, sans-serif; letter-spacing: .08em; transform: rotate(-12deg); }
-@keyframes press { to { opacity: 1; transform: scale(1) rotate(-12deg); } }
+@keyframes press { from { opacity: 0; transform: scale(1.5) rotate(20deg); } to { opacity: 1; transform: scale(1) rotate(-12deg); } }
 
 .stale-mark {
   position: absolute; left: 58%; bottom: -3px; translate: -50% 0; display: flex; gap: 4px; align-items: center;
   font-size: 9.5px; color: var(--ink-2); background: var(--paper); padding: 0 4px; border-radius: 2px;
-  opacity: 0; animation: fade .4s ease calc(1.4s + var(--i) * .32s) forwards;
+  animation: fade .4s ease calc(1.4s + var(--i) * .32s) both;
 }
 .stale-mark .bad { color: var(--warn); font-weight: 500; }
 
@@ -257,7 +260,10 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
 
 /* narrow panels: stack the gutter text above the paper */
 @media (max-width: 560px) {
-  .row { grid-template-columns: 40px 1fr 88px; }
+  .row { grid-template-columns: 40px 1fr 104px; }
+  .tag small { white-space: normal; }
+  .tag b { font-size: 14px; }
+  .pen-waiting .tag b { font-size: 12px; }
   .ctext { grid-column: 2 / 4; grid-row: 1; }
   .paper { grid-column: 1 / 3; grid-row: 2; }
   .tag { grid-column: 3; grid-row: 2; }
@@ -276,5 +282,3 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
 .cmd { display: block; word-break: break-all; font-size: 10px; }
 .see { margin-left: 6px; background: none; border: 1px solid var(--rule-major); border-radius: 2px; padding: 0 5px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--wait); cursor: pointer; }
 .see:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-/* paused until the strip is on screen (see rollTape in main.js) */
-.armed, .armed * , .armed *::before, .armed *::after { animation-play-state: paused !important; }

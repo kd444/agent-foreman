@@ -84,11 +84,12 @@ test('normalizeReplay reads replay.json v1 (notes/build-A-results.md) and reject
 
 test('attacksFromDetails reads the stored counter-takes', () => {
   const a = attacksFromDetails({
-    counterTakes: [{ mode: 'page', conclusion: 'failure' }, { mode: 'api', conclusion: 'success' }, { mode: 'base', conclusion: 'failure' }],
-    hollow: { mode: 'page' },
+    counterTakes: [{ mode: 'sabotage', conclusion: 'failure' }, { mode: 'api', conclusion: 'success' }, { mode: 'base', conclusion: 'failure' }],
+    hollow: { mode: 'sabotage' },
     apiMutation: { jsonPath: '$.total', from: 80, to: 81 },
   });
-  assert.deepEqual(a.map((x) => [x.kind, x.result]), [['page', 'missed'], ['api', 'caught'], ['base', 'caught']]);
+  assert.equal(a[0].label, 'Erased the promised text from the page');
+  assert.deepEqual(a.map((x) => [x.kind, x.result]), [['sabotage', 'missed'], ['api', 'caught'], ['base', 'caught']]);
   assert.equal(a[1].detail, '$.total: 80 → 81');
   assert.equal(a[2].supporting, true);
   assert.deepEqual(attacksFromDetails(undefined), []);
