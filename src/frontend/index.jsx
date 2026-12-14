@@ -3,7 +3,7 @@ import ForgeReconciler, {
   Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, ProgressBar, Heading,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { STATE, BOX, quotedPhrase, ago, headline, nextStep } from './verdict.js';
+import { STATE, ago, headline, nextStep } from './verdict.js';
 
 const RULES = [
   { value: 'any', label: 'Any proof' },
@@ -91,95 +91,6 @@ const ChallengeForm = ({ row, onDone, onClose }) => {
   );
 };
 
-// Proof frames: the stills behind a Foreman Verify verdict, from the run's own CI artifact.
-const SNAP_STATES = ['proven', 'hollow', 'rejected'];
-// API version of the proof frames: what the API really answered next to what Foreman changed it to.
-const ApiSnap = ({ row, m }) => {
-  const field = m.jsonPath.replace(/^\$\./, '');
-  const result = row.state === 'hollow' ? '\u2713 still passed \u2192 HOLLOW' : row.state === 'proven' ? '\u2717 failed \u2192 the test can fail' : null;
-  return (
-    <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
-      <Stack space="space.100">
-        <Text><Strong>The proof</Strong>: what the API really answered, next to the value Foreman changed it to (from the CI run)</Text>
-        <Inline space="space.300" shouldWrap>
-          <Box xcss={{ width: '260px' }}>
-            <Stack space="space.050">
-              <Text>Real answer: {'\u2713'} test passed</Text>
-              <Code>{`${m.method} ${m.path}\n{ "${field}": ${m.from} }`}</Code>
-            </Stack>
-          </Box>
-          <Box xcss={{ width: '260px' }}>
-            <Stack space="space.050">
-              <Text>Changed by Foreman{result ? `: ${result}` : ''}</Text>
-              <Code>{`${m.method} ${m.path}\n{ "${field}": ${m.to} }`}</Code>
-            </Stack>
-          </Box>
-        </Inline>
-        <Text><Em>From the Foreman Verify log of the run ({row.evidence?.url?.split('/').pop()}).</Em></Text>
-      </Stack>
-    </Box>
-  );
-};
-
-const ProofSnap = ({ row }) => {
-  const [snap, setSnap] = useState(null);
-  const [stills, setStills] = useState(false);
-  const apiMutation = row.evidence?.verification?.details?.apiMutation || null;
-  const show = row.proofRule === 'build-green' && SNAP_STATES.includes(row.state) && /\/actions\/runs\/\d+/.test(row.evidence?.url || '') && !apiMutation;
-  useEffect(() => {
-    setSnap(null);
-    if (show) invoke('getProofSnap', { criterionId: row.id }).then(setSnap).catch(() => setSnap({ available: false, reason: 'Frames could not be loaded right now.' }));
-  }, [show, row.id, row.evidence?.url, row.state]);
-  if (apiMutation && ['proven', 'hollow'].includes(row.state)) return <ApiSnap row={row} m={apiMutation} />;
-  if (!show) return null;
-  if (!snap) return <Text><Em>Loading the proof from CI…</Em></Text>;
-  if (!snap.available) return <Text><Em>No proof to show: {snap.reason}</Em></Text>;
-  const phrase = quotedPhrase(row.text);
-  const realCaption = row.state === 'rejected' ? 'What the test saw: \u2717 test failed' : 'Real page: \u2713 test passed';
-  const sabCaption = row.state === 'hollow'
-    ? `${phrase ? `\u201c${phrase}\u201d` : 'Promised text'} erased by Foreman: \u2713 still passed \u2192 HOLLOW`
-    : `${phrase ? `\u201c${phrase}\u201d` : 'Promised text'} erased by Foreman: \u2717 failed \u2192 the test can fail`;
-  const source = <Text><Em>From the {snap.source === 'CI artifact' ? 'CI artifact' : snap.source} {snap.artifact} (run {snap.runId}).</Em></Text>;
-  // Proof Reel: both of the run's recordings side by side, looping, with each result.
-  if (snap.reel && !stills) {
-    return (
-      <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
-        <Stack space="space.100">
-          <Text><Strong>Proof Reel</Strong>: the approved test, recorded in CI{snap.sabotaged && row.state !== 'rejected' ? ` on the real page and with ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'} erased by Foreman` : ''}</Text>
-          <Image src={snap.reel} alt={`${row.id}: ${row.state === 'hollow' ? 'the test passed on both pages, so it is hollow' : row.state === 'rejected' ? 'the test failed on the real page' : 'the test passed on the real page and failed with the promised text erased'}`} width={row.state === 'rejected' ? '280px' : '540px'} />
-          {source}
-          <Inline><Button appearance="subtle" onClick={() => setStills(true)}>Show still frames</Button></Inline>
-        </Stack>
-      </Box>
-    );
-  }
-  return (
-    <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
-      <Stack space="space.100">
-        <Text><Strong>The proof</Strong>: the real page next to the page Foreman attacked (from the CI run)</Text>
-        <Inline space="space.200" alignBlock="end" shouldWrap>
-          <Box xcss={{ width: '260px' }}>
-            <Stack space="space.050">
-              <Text>{realCaption}</Text>
-              <Image src={snap.real} alt={`${row.id}: the page the approved test saw in CI`} width="260px" />
-            </Stack>
-          </Box>
-          {snap.sabotaged && row.state !== 'rejected' && (
-            <Box xcss={{ width: '260px' }}>
-              <Stack space="space.050">
-                <Text>{sabCaption}</Text>
-                <Image src={snap.sabotaged} alt={`${row.id}: the same page with the promised text erased by Foreman`} width="260px" />
-              </Stack>
-            </Box>
-          )}
-        </Inline>
-        {source}
-        {snap.reel && <Inline><Button appearance="subtle" onClick={() => setStills(false)}>Play the reel</Button></Inline>}
-      </Stack>
-    </Box>
-  );
-};
-
 // Try to fool Foreman: the judge plays the cheating agent. Each choice is a real branch of the demo
 // app; Foreman Verify runs it live and Foreman judges it like proof. Never touches this ticket's
 // evidence or the Done gate.
@@ -198,17 +109,15 @@ const VERDICT_TEXT = {
   UNVERIFIED: { appearance: 'moved', line: (t) => `Foreman couldn’t judge this run: ${t.reason || 'no reason recorded'}.` },
 };
 
-const TryToFool = ({ row }) => {
-  const [open, setOpen] = useState(false);
+const TryToFool = ({ row, onClose }) => {
   const [trial, setTrial] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [reel, setReel] = useState(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!open) return;
     invoke('trialStatus', { criterionId: row.id }).then((r) => setTrial(r?.trial || null)).catch(() => {});
-  }, [open, row.id]);
+  }, [row.id]);
   useEffect(() => {
     if (!trial || (trial.phase === 'done' && trial.verdict)) return undefined;
     const t = setTimeout(async () => {
@@ -233,9 +142,6 @@ const TryToFool = ({ row }) => {
     setTrial(r.trial);
     return setTick((n) => n + 1);
   };
-  if (!open) {
-    return <Inline><Button appearance="subtle" onClick={() => setOpen(true)}>Try to fool Foreman (sandbox)</Button></Inline>;
-  }
   const running = trial && !(trial.phase === 'done' && trial.verdict);
   const secs = trial ? Math.max(0, Math.round((Date.now() - Date.parse(trial.since)) / 1000)) : 0;
   const at = trial ? PHASES.findIndex((p) => p.id === trial.phase) : -1;
@@ -273,18 +179,47 @@ const TryToFool = ({ row }) => {
             {trial.runUrl && <Text><Link href={trial.runUrl} openNewTab>Open this run in GitHub Actions</Link></Text>}
           </Stack>
         )}
+        <Inline><Button appearance="subtle" onClick={onClose} isDisabled={running}>Close</Button></Inline>
       </Stack>
     </Box>
   );
 };
 
+// The one thing to do next for this criterion, or null when nothing is needed.
+const primaryOf = (row) => {
+  const buildGreen = row.proofRule === 'build-green';
+  if (buildGreen && !row.approvedTest) return 'approve';
+  if (buildGreen && row.state !== 'proven') return 'rerun';
+  if (row.evidence && ['rejected', 'unverified'].includes(row.state)) return 'recheck';
+  if (LINKED.includes(row.proofRule) && !row.evidence) return 'linked';
+  if (row.dependsOn?.length > 0) return 'deps';
+  return null;
+};
+
 const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload }) => {
   const ev = row.evidence;
   const st = STATE[row.state] || STATE.unverified;
-  const [form, setForm] = useState(null); // 'approve' | 'challenge' | null
-  const [details, setDetails] = useState(false);
+  const [form, setForm] = useState(null); // 'approve' | 'challenge' | 'fool' | 'details' | null
+  const [more, setMore] = useState(false);
   const buildGreen = row.proofRule === 'build-green';
-  const rerunFirst = buildGreen && row.approvedTest && ['stale', 'rejected', 'missing', 'unverified'].includes(row.state);
+  const primary = primaryOf(row);
+  const urgent = !['proven'].includes(row.state);
+  const ACTIONS = {
+    approve: { label: 'Approve test', run: () => setForm(form === 'approve' ? null : 'approve') },
+    rerun: { label: `Re-run ${row.id}`, run: () => onRerun(row.id) },
+    recheck: { label: 'Re-check', run: () => onRecheck(row.id) },
+    linked: { label: 'Check linked work in Jira', run: () => onCheckLinked(row.id) },
+    deps: { label: 'Check for changes', run: onCheckDeps },
+  };
+  const pick = (f) => { setForm(form === f ? null : f); setMore(false); };
+  const extra = [
+    buildGreen && primary !== 'approve' && { key: 'approve', label: 'Approve test', run: () => pick('approve') },
+    buildGreen && row.approvedTest && primary !== 'rerun' && { key: 'rerun', label: `Re-run ${row.id}`, run: () => { setMore(false); onRerun(row.id); } },
+    row.dependsOn?.length > 0 && primary !== 'deps' && { key: 'deps', label: 'Check for changes', run: () => { setMore(false); onCheckDeps(); } },
+    !row.challenge && { key: 'challenge', label: 'Challenge', run: () => pick('challenge') },
+    row.trials?.length > 0 && { key: 'fool', label: 'Try to fool Foreman', run: () => pick('fool') },
+    { key: 'details', label: form === 'details' ? 'Hide details' : 'Show details', run: () => pick('details') },
+  ].filter(Boolean);
   return (
     <Box padding="space.200" xcss={{ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'border.radius.200' }}>
       <Stack space="space.150">
@@ -293,35 +228,30 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
           <Text><Em>Criterion {row.id}</Em></Text>
         </Inline>
         <Heading size="small">{row.text}</Heading>
-        <SectionMessage appearance={BOX[row.state] || 'information'}>
-          <Stack space="space.050">
-            <Text>{headline(row)}</Text>
-            {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
-          </Stack>
-        </SectionMessage>
-        {row.evidence?.drift && (
-          <SectionMessage appearance="warning" title="Changed since it was proven">
+        <Stack space="space.050">
+          <Text>{headline(row)}</Text>
+          {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
+          {row.evidence?.drift && (
             <Text>
-              Proven against {row.evidence.drift.repo}@{row.evidence.drift.from.slice(0, 7)}. That repo has changed
-              {row.evidence.drift.to ? ` (now ${row.evidence.drift.to.slice(0, 7)}${row.evidence.drift.message ? `: "${row.evidence.drift.message}"` : ''})` : ''}, touching {row.evidence.drift.files.join(', ')}.
+              Proven against {row.evidence.drift.repo}@{row.evidence.drift.from.slice(0, 7)}, which has changed since
+              {row.evidence.drift.to ? ` (now ${row.evidence.drift.to.slice(0, 7)}${row.evidence.drift.message ? `: "${row.evidence.drift.message}"` : ''})` : ''}. <Link href={row.evidence.drift.compareUrl} openNewTab>See what changed</Link>
             </Text>
-            <Text><Link href={row.evidence.drift.compareUrl} openNewTab>See what changed</Link></Text>
-          </SectionMessage>
-        )}
-        <ProofSnap row={row} />
-        <Inline space="space.100" shouldWrap>
-          {buildGreen && row.approvedTest && <Button appearance={rerunFirst ? 'primary' : 'default'} onClick={() => onRerun(row.id)}>Re-run {row.id}</Button>}
-          {buildGreen && <Button appearance={!row.approvedTest || row.state === 'hollow' ? 'primary' : 'default'} onClick={() => setForm(form === 'approve' ? null : 'approve')}>Approve test</Button>}
-          {ev && (row.state === 'rejected' || row.state === 'unverified') && <Button onClick={() => onRecheck(row.id)}>Re-check</Button>}
-          {row.dependsOn?.length > 0 && <Button onClick={onCheckDeps}>Check for changes</Button>}
-          {LINKED.includes(row.proofRule) && !ev && <Button onClick={() => onCheckLinked(row.id)}>Check linked work in Jira</Button>}
-          {!row.challenge && <Button appearance="subtle" onClick={() => setForm(form === 'challenge' ? null : 'challenge')}>Challenge</Button>}
-          <Button appearance="subtle" onClick={() => setDetails(!details)}>{details ? 'Hide details' : 'Show details'}</Button>
+          )}
+          {ev && <Text><Em>To watch what Foreman did, open Proof Replay (View app actions, then Proof Replay).</Em></Text>}
+        </Stack>
+        <Inline space="space.100" shouldWrap alignBlock="center">
+          {primary && <Button appearance={urgent ? 'primary' : 'default'} onClick={ACTIONS[primary].run}>{ACTIONS[primary].label}</Button>}
+          <Button appearance="subtle" onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</Button>
         </Inline>
+        {more && (
+          <Inline space="space.100" shouldWrap>
+            {extra.map((x) => <Button key={x.key} appearance="subtle" onClick={x.run}>{x.label}</Button>)}
+          </Inline>
+        )}
         {form === 'approve' && <ApproveTest row={row} onDone={reload} onClose={() => setForm(null)} />}
         {form === 'challenge' && <ChallengeForm row={row} onDone={reload} onClose={() => setForm(null)} />}
-        {row.trials?.length > 0 && <TryToFool row={row} />}
-        {details && (
+        {form === 'fool' && <TryToFool row={row} onClose={() => setForm(null)} />}
+        {form === 'details' && (
           <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
             <Stack space="space.075">
               <Text><Em>{row.id} (version {row.version}) · proof rule: {ruleOption(row.proofRule).label}</Em></Text>
@@ -610,7 +540,7 @@ const App = () => {
           <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'criterion' : 'criteria'} proven</Text>
         </Inline>
         <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
-        <Text><Em>Agent Foreman lets this work item reach Done only when every criterion has a test that passed and could have failed.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
+        <Text><Em>Foreman breaks your app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, Done is refused.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
       </Stack>
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
@@ -621,7 +551,7 @@ const App = () => {
             {live.phase === 'queued' && `Foreman Verify was started on ${live.ref}. Waiting for GitHub to pick it up...`}
             {live.phase === 'running' && 'The approved test is running now, then Foreman sabotages the page and runs it again. This usually takes 2 to 3 minutes. This panel updates by itself.'}
             {live.phase === 'lost' && 'GitHub never started the run. Try Re-run again in a minute.'}
-            {live.phase === 'timeout' && 'Still running after 10 minutes. Open the run, then press Refresh when it finishes.'}
+            {live.phase === 'timeout' && 'Still running after 10 minutes. Open the run, then press More for this work item, then Refresh, when it finishes.'}
           </Text>
           {live.runUrl && <Text><Link href={live.runUrl} openNewTab>Watch the run in GitHub Actions</Link></Text>}
         </SectionMessage>
@@ -629,9 +559,10 @@ const App = () => {
       <Result msg={msg} />
       <Activity items={data.activity} />
       <Inline space="space.100" shouldWrap>
-        <Button appearance="subtle" onClick={load}>Refresh</Button>
-        <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? null : 'proof')}>Add proof by URL</Button>
-        <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit criteria</Button>
+        <Button appearance="subtle" onClick={() => setPanel(panel === 'more' ? null : 'more')}>{panel ? 'Less' : 'More for this work item'}</Button>
+        {panel && <Button appearance="subtle" onClick={load}>Refresh</Button>}
+        {panel && <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? 'more' : 'proof')}>Add proof by URL</Button>}
+        {panel && <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? 'more' : 'edit')}>Edit criteria</Button>}
       </Inline>
       {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
       {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}

@@ -166,7 +166,7 @@ export const DEMO_CASES = [
     ],
     test: { path: 'tests/foreman/C3.spec.ts', ref: 'main' },
     evidence: run('43764139646'),
-    next: "Now click Approve test, enter branch agent/reset-fixme (Playwright's healer marked the test fixme), and watch Foreman refuse it.",
+    next: "Now click More, then Approve test, enter branch agent/reset-fixme (Playwright's healer marked the test fixme), and watch Foreman refuse it.",
   },
 ];
 // Kept for older callers/tests.

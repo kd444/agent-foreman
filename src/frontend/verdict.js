@@ -70,7 +70,7 @@ export const headline = (row) => {
 export const nextStep = (row) => {
   const bg = row.proofRule === 'build-green';
   switch (row.state) {
-    case 'hollow': return bg ? 'a person approves a stronger test (Approve test) that checks what the promise says, then Re-run.' : 'add proof that actually checks the promise.';
+    case 'hollow': return bg ? 'a person approves a stronger test that checks what the promise says (More, then Approve test), then Re-run.' : 'add proof that actually checks the promise.';
     case 'rejected': return bg ? 'fix the code, push, then Re-run. The test is doing its job.' : 'fix it and add new proof.';
     case 'stale': return bg && row.approvedTest ? 'Re-run to prove it again.' : 'add fresh proof.';
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';

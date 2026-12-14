@@ -1,7 +1,7 @@
 // Preview only: stands in for @forge/bridge so the strip renders on fixture data in a plain browser.
 // Fixture rows go through the same view model as the real resolver (src/polygraph/view.js).
 import { stripModel, lineFor } from '../../../src/polygraph/view.js';
-import { lifeOf, strengthOf } from '../../../src/polygraph/life.js';
+import { lifeOf, strengthOf, oneTimeline } from '../../../src/polygraph/life.js';
 import snaps from '../../../src/generated/demoSnaps.js';
 
 const SHA = '7c41e9a2b0d35f6e8a1c2d3e4f5a6b7c8d9e0f12';
@@ -65,12 +65,10 @@ const REPLAYS = {
 };
 // Checkout screenshots for the coupon criteria only: real run vs the run with the total erased.
 const CHECKOUT = snaps['46197129899:6a562da1156d'] || {};
-const FRAMES = { C1: { real: CHECKOUT.real, attacked: null }, C2: { real: CHECKOUT.real, attacked: CHECKOUT.sabotaged }, C3: { real: CHECKOUT.real, attacked: null } };
+const FRAMES = { C1: { real: CHECKOUT.real, attacked: null }, C2: { real: CHECKOUT.real, attacked: CHECKOUT.sabotaged, reel: CHECKOUT.reel || null }, C3: { real: CHECKOUT.real, attacked: null } };
 const params = new URLSearchParams(location.search);
 if (params.get('theme') === 'dark') { document.documentElement.setAttribute('data-color-mode', 'dark'); document.documentElement.style.background = '#1d2125'; }
 // Preview at a real issue-panel width with ?w=320 (Jira's right column is about 300–400 px).
-// ?life opens the promise timelines once they render (for screenshots).
-if (params.has('life')) setInterval(() => document.querySelectorAll('details.life:not([open])').forEach((d) => { d.open = true; }), 200);
 if (params.get('w')) document.body.style.maxWidth = `${Number(params.get('w'))}px`;
 
 export const invoke = async (name, payload) => {
@@ -81,7 +79,7 @@ export const invoke = async (name, payload) => {
     const line = lineFor({ ...row, testimony: TESTIMONY[row.id] || null }, REPLAYS[row.id] || null);
     const f = FRAMES[row.id] || null;
     const attackFrames = f?.attacked ? Object.fromEntries(line.attacks.filter((a) => a.kind === 'erase').map((a) => [a.id, f.attacked])) : {};
-    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, life: row.id === 'C2' ? lifeOf(row, HISTORY, COMMITS) : null, frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
+    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, timeline: oneTimeline(line, row.id === 'C2' ? lifeOf(row, HISTORY, COMMITS) : null), frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
   }
   throw new Error(`no fixture for ${name}`);
 };

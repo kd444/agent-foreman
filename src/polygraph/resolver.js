@@ -1,6 +1,6 @@
-// Resolver for the proof strip panel (Custom UI, static/polygraph). Read-only: it never changes a
+// Resolver for the Proof Replay panel (Custom UI, static/polygraph). Read-only: it never changes a
 // verdict. `strip` gives one line per criterion from the stored Done Contract; `replay` adds the
-// frames behind one criterion's verdict (Proof Snap) for Proof Replay.
+// recording, screenshots and one timeline behind one criterion's verdict.
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import api, { route, fetch as forgeFetch } from '@forge/api';
@@ -11,7 +11,8 @@ import { githubToken } from '../githubToken.js';
 import bundledSnaps from '../generated/demoSnaps.js';
 import { stripModel, lineFor } from './view.js';
 import { loadReplay, hash12Of, issueReplayKey } from './replayStore.js';
-import { lifeOf } from './life.js';
+import { lifeOf, oneTimeline } from './life.js';
+import { recordEvent } from '../passport.js';
 import { testCommits } from './lifeFetch.js';
 import { makeGh } from '../verify/gh.js';
 
@@ -35,7 +36,7 @@ resolver.define('strip', async ({ context }) => {
     return { issueKey, hasContract: true, ...stripModel(rows, replays) };
   } catch (e) {
     console.error('polygraph strip error', e);
-    return { issueKey, error: 'The proof strip could not be loaded right now.' };
+    return { issueKey, error: 'Proof Replay could not be loaded right now.' };
   }
 });
 
@@ -75,14 +76,16 @@ resolver.define('replay', async ({ payload, context }) => {
       const gh = makeGh({ fetch: forgeFetch, cache: kvs, token: await githubToken(t.repo, forgeFetch) });
       commits = await testCommits({ repo: t.repo, path: t.path, ref: t.ref || null }, { get: (path) => gh.get(path), cache: kvs });
     }
-    const life = lifeOf(row, contract.history || [], commits);
+    const timeline = oneTimeline(line, lifeOf(row, contract.history || [], commits));
+    // The guided tour's "see exactly what Foreman judged" stop: the replay with its recording was opened.
+    if (snap.available && snap.reel) await recordEvent(issueKey, 'reel-viewed').catch(() => {});
     // Per-attack screenshots (replay.json pairs, saved by Proof Snap), keyed by attack id.
     const attackFrames = Object.fromEntries((snap.attacks || []).filter((a) => a?.id && a.frame).map((a) => [a.id, a.frame]));
     return {
       available: true,
       line,
-      people: await namesFor([...(line.chain || []), ...life.events]),
-      life,
+      people: await namesFor(timeline.rows),
+      timeline,
       attackFrames,
       frames: snap.available ? { real: snap.real || null, attacked: snap.sabotaged || null, reel: snap.reel || null, source: snap.source || null } : null,
       framesReason: snap.available ? null : snap.reason,

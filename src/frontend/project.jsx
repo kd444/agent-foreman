@@ -82,7 +82,7 @@ const Detail = ({ issueKey, site, onClose }) => {
               {nextStep(row) && <Text><Em>Next: {nextStep(row)}</Em></Text>}
               {item.snap?.criterionId === row.id && (
                 <Stack space="space.050">
-                  <Text><Em>Proof Reel from CI run {item.snap.runId}: the real page next to the page with the promise erased.</Em></Text>
+                  <Text><Em>Proof Replay from CI run {item.snap.runId}: the real page next to the page with the promise erased.</Em></Text>
                   <Image src={item.snap.reel} alt={`${issueKey} ${row.id}: ${st.label}`} width="540px" />
                 </Stack>
               )}

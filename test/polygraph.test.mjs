@@ -280,7 +280,7 @@ test('attack report for agents: counterexamples, fixes, next step; never an appr
 });
 
 // ---------- whole life of a promise ----------
-import { strengthOf, weakenedBy, lifeOf, runNote } from '../src/polygraph/life.js';
+import { strengthOf, weakenedBy, lifeOf, runNote, oneTimeline } from '../src/polygraph/life.js';
 import { testCommits } from '../src/polygraph/lifeFetch.js';
 
 test('test strength: exact checks, vague checks, skips', () => {
@@ -312,6 +312,26 @@ test('life: runs, approvals and test versions, newest first, weakening flagged',
   assert.match(weak.detail, /loosen · exact checks went from 1 to 0/);
   assert.equal(life.events[0].bad, true);
   assert.equal(life.events.find((e) => e.title === 'Test approved').sha, 'abc1234');
+});
+
+test('one timeline: the sworn claim and the ruling are one row, not a separate card', () => {
+  const history = [
+    { at: '2026-12-12T10:00:00Z', actor: { accountId: 'agent', via: 'mcp' }, event: 'testimony', criterionId: 'C1', text: 'fails if the total is wrong' },
+    { at: '2026-12-12T11:00:00Z', actor: { accountId: 'agent', via: 'mcp' }, event: 'evidence', criterionId: 'C1', verification: 'rejected', run: { verdict: 'HOLLOW', runId: '2' } },
+  ];
+  const life = lifeOf({ id: 'C1' }, history, []);
+  const testimony = { claim: 'fails if the total is wrong', agent: 'Claude', verdict: 'CONTRADICTED', text: 'Foreman made that exact break happen and the test stayed green.' };
+  const { rows } = oneTimeline({ testimony, chain: [] }, life);
+  assert.deepEqual(rows.map((r) => r.title), ['Tested: HOLLOW', 'Claude swore']);
+  assert.equal(rows.filter((r) => r.kind === 'testimony').length, 1);
+  assert.equal(rows[1].ruling.word, 'Contradicted');
+  assert.equal(rows[1].bad, true);
+  // No stored history: the chain is the timeline, newest first, and the claim still joins it.
+  const chain = [{ kind: 'approved', at: '2026-12-10T00:00:00Z', what: 'Approved the test' }, { kind: 'attacked', at: '2026-12-11T00:00:00Z', what: 'Foreman broke the app one way', bad: true }];
+  const fb = oneTimeline({ testimony: { ...testimony, at: '2026-12-10T12:00:00Z', verdict: 'OPEN' }, chain }, { events: [] });
+  assert.deepEqual(fb.rows.map((r) => r.title), ['Attacked', 'Claude swore', 'Test approved']);
+  assert.equal(fb.rows[1].ruling.word, 'Not yet tested');
+  assert.deepEqual(oneTimeline({ chain: [] }, null).rows, []);
 });
 
 test('runNote keeps the verdict of a run, short', () => {

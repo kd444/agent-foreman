@@ -57,7 +57,7 @@ export const crossExamine = (testimony, line) => {
   if (attacks.length && line?.verdict === 'PROVEN') {
     return { ...base, verdict: 'UPHELD', text: `Foreman attacked ${attacks.length === 1 ? 'once' : `${attacks.length} times`}; the test went red every time, as stated.` };
   }
-  return { ...base, verdict: 'OPEN', text: 'Not cross-examined yet: no attack has judged this proof.' };
+  return { ...base, verdict: 'OPEN', text: 'Not tested yet: no attack has judged this proof.' };
 };
 
 /**

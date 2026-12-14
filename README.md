@@ -1,6 +1,6 @@
 # Agent Foreman
 
-**Done means proven: by a test that could have failed.**
+**Foreman breaks your app where the ticket's promise lives. If the agent's test still passes, Done is refused.**
 
 A Forge app for Jira. AI agents can now pick up Jira work and mark it Done. Agent Foreman lets an item reach Done only when every acceptance criterion has a test that passed **and could have failed**.
 
@@ -22,7 +22,7 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 1. **Done Contract.** Each work item lists its acceptance criteria. Each criterion is bound to a test a person approved, pinned by its git blob SHA.
 2. **Done gate.** A Jira workflow validator refuses Done until every criterion is PROVEN. The board, REST, Rovo and MCP all hit the same gate, and it fails closed.
 3. **Foreman attacks the proof.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), or the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``). A test that still passes never checked the promise.
-4. **Verdict in Jira.** The app reads the run through GitHub's API and shows the verdict, with the run's own recordings as a looping **Proof Reel**. No LLM decides a verdict.
+4. **Verdict in Jira.** The app reads the run through GitHub's API and shows the verdict. **Proof Replay** plays the run's own recording, lists every attack, and keeps one timeline of the promise's life. No LLM decides a verdict.
 
 | Verdict | Meaning |
 | --- | --- |
@@ -138,8 +138,8 @@ sequenceDiagram
   participant G as GitHub API
   participant W as Foreman Verify job (CI)
   W->>W: Run approved test on the agent's commit
-  W->>W: Counter-take: sabotaged page (quoted text erased)
-  W->>W: Counter-take: base build (informational)
+  W->>W: Attack: sabotaged page (quoted text erased)
+  W->>W: Attack: base build (informational)
   W->>W: Integrity check, upload screenshot/video/trace
   J->>F: Add proof: run URL for criterion C1
   F->>G: Run → workflow is Foreman Verify?
@@ -155,7 +155,7 @@ sequenceDiagram
 
 | Module | Used for |
 | --- | --- |
-| `jira:issuePanel` | Done Contract panel: criteria, verdicts, Proof Reel, Approve test, Re-run, Try to fool Foreman |
+| `jira:issuePanel` | Done Contract panel (verdicts, one next step per criterion) and Proof Replay (recording, attacks, timeline) |
 | `jira:issueContext` | Live status in the issue sidebar (`BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `jira:workflowValidator` | The Done gate (fail-closed) |
 | `jira:projectPage` | Project tab: every Done Contract worst first, and Done items without a proof that could fail |

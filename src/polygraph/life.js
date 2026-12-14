@@ -104,3 +104,38 @@ export const runNote = (verification) => {
   const verdict = hollow ? 'HOLLOW' : verification?.status === 'verified' ? 'PROVEN' : verification?.status === 'awaiting-merge' ? 'AWAITING-MERGE' : null;
   return { runId: d.runId ? String(d.runId) : null, headSha: d.headSha || null, verdict, reason: verification?.reason ? String(verification.reason).slice(0, 160) : null };
 };
+
+// ---------- one timeline (pure) ----------
+
+const CHAIN_TITLE = { approved: 'Test approved', submitted: 'Proof sent', tested: 'Tested', attacked: 'Attacked', challenged: 'Challenged', changed: 'Changed after the proof' };
+const RULING = { CONTRADICTED: 'Contradicted', ADMITTED: 'Gap admitted', UPHELD: 'Upheld', OPEN: 'Not yet tested' };
+
+/**
+ * Proof Replay's single timeline, newest first: the promise's life (runs, test versions, approvals,
+ * challenges, changes) with the agent's sworn claim and Foreman's ruling on it as one row. Falls
+ * back to the stored chain when the contract has no history for this criterion. Pure.
+ */
+export const oneTimeline = (line, life) => {
+  const t = line?.testimony || null;
+  let rows = (life?.events || []).map((e) => ({ ...e }));
+  if (!rows.length) {
+    rows = (line?.chain || []).map((c) => ({
+      at: c.at || null, kind: c.kind, title: CHAIN_TITLE[c.kind] || c.kind, detail: c.what || null,
+      who: c.who || null, sha: c.sha || null, url: c.url || null, bad: Boolean(c.bad),
+    })).reverse();
+  }
+  if (t) {
+    const ruling = { verdict: t.verdict, word: RULING[t.verdict] || RULING.OPEN, text: t.text };
+    const sworn = {
+      kind: 'testimony', title: `${t.agent || 'The agent'} swore`, detail: `“${t.claim}”`, ruling,
+      bad: t.verdict === 'CONTRADICTED', good: t.verdict === 'UPHELD',
+    };
+    const at = rows.findIndex((e) => e.kind === 'testimony');
+    if (at >= 0) rows[at] = { ...rows[at], ...sworn };
+    else {
+      rows.push({ ...sworn, at: t.at || null, who: null });
+      rows.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+    }
+  }
+  return { rows, counts: life?.counts || null };
+};

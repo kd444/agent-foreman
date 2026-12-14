@@ -81,11 +81,11 @@ export const passportModel = ({ demo, events }, site = '') => {
     },
     {
       n: 2, id: 'reel', title: 'See exactly what Foreman judged', ticket: r.hollow, url: browse(r.hollow),
-      try: [`In ${r.hollow}'s Done Contract panel, watch the Proof Reel.`],
+      try: [`On ${r.hollow}, open View app actions, then Proof Replay, and select C1.`],
       see: 'The real page and the page with "$80.00" erased, side by side. The total is $100.00, and the test passes on both: HOLLOW.',
       verify: [
         { label: 'The same recordings, unedited: the saved CI artifact (video.webm and screenshots inside)', url: gh(`${DEMO_REPO}/blob/main/evidence/ci-artifacts/hollow-run46196544196-foreman-C5-6a562da1156d.zip`) },
-        { label: 'The script that builds the reel', url: gh(`${DEMO_REPO}/blob/main/foreman/proof-reel.mjs`) },
+        { label: 'The script that records the replay', url: gh(`${DEMO_REPO}/blob/main/foreman/proof-reel.mjs`) },
       ],
       stamp: stamp('reel-viewed'),
     },
@@ -101,7 +101,7 @@ export const passportModel = ({ demo, events }, site = '') => {
     },
     {
       n: 4, id: 'healer', title: "An edited test can't become the judge", ticket: r.healer, url: browse(r.healer),
-      try: [`Open ${r.healer}, press Approve test, enter branch agent/reset-fixme, and press Approve this test.`, "That branch is Playwright's own test healer at work: asked to fix the failing test, it marked it test.fixme, so CI went green."],
+      try: [`Open ${r.healer}, press More, then Approve test, enter branch agent/reset-fixme, and press Approve this test.`, "That branch is Playwright's own test healer at work: asked to fix the failing test, it marked it test.fixme, so CI went green."],
       see: 'Foreman refuses: the test is skipped, so it passes whatever the app does. It can\'t become the judge of Done.',
       verify: [
         { label: "Exactly what Playwright's healer changed (its commit, verbatim)", url: gh(`${DEMO_REPO}/compare/heal/base...agent/reset-fixme`) },
@@ -126,7 +126,7 @@ export const passportModel = ({ demo, events }, site = '') => {
     },
     {
       n: 6, id: 'fool', optional: true, title: 'Try to fool Foreman', ticket: r.hollow, url: browse(r.hollow),
-      try: [`In ${r.hollow}'s panel press Try to fool Foreman and pick a cheat.`],
+      try: [`In ${r.hollow}'s Done Contract panel press More, then Try to fool Foreman, and pick a cheat.`],
       see: 'About a minute later: HOLLOW for every cheat, REJECTED for the honest test on the buggy code, PROVEN with the fix.',
       verify: [{ label: 'Each choice is a real branch: compare them yourself', url: gh(`${DEMO_REPO}/compare/fool/base...fool/wrong-text`) }],
       stamp: stamp('trial-judged'),

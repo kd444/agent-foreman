@@ -1,6 +1,6 @@
-// Proof strip + Proof Replay (Custom UI issue panel). Native Jira look: Atlassian design tokens,
-// lozenges, plain rows. One small heartbeat per criterion, drawn only from real runs: a pulse when
-// the broken app made the test fail, a flatline when it stayed green.
+// Proof Replay (Custom UI issue panel): one row per criterion, each opening to its replay. Native
+// Jira look: Atlassian design tokens, lozenges, plain rows. One small run sparkline per criterion,
+// drawn only from real runs: a pulse when the broken app made the test fail, flat when it stayed green.
 // Data: invoke('strip') and invoke('replay') in src/polygraph/resolver.js. Read-only.
 import { invoke, view, router } from '@forge/bridge';
 
@@ -43,7 +43,7 @@ const openUrl = (url) => (e) => {
 let model = null;
 const replayCache = new Map();
 
-// ---------- heartbeat sparkline ----------
+// ---------- run sparkline ----------
 // x-axis: the runs in the order they ran (stability runs, then each attack). Nothing is decorative.
 
 const QRS = [[-0.5, 0], [-0.3, 0], [-0.22, -2], [-0.14, 0], [-0.06, 2], [0, -11], [0.07, 6], [0.14, 0], [0.3, -2], [0.38, 0], [0.5, 0]];
@@ -143,7 +143,7 @@ const header = (m) => {
 };
 
 const legend = () => h('p', { class: 'legend' },
-  'Foreman breaks the app before Done; a test that still passes is ', h('b', {}, 'hollow'), '. Select a criterion to see the replay.');
+  'Foreman breaks your app where the promise lives. If the test still passes, it is ', h('b', {}, 'hollow'), ' and Done is refused. Select a criterion to replay it.');
 
 export const render = (m) => {
   const root = $('#root');
@@ -196,63 +196,41 @@ const timelineView = (line) => {
     e.at ? h('time', { datetime: e.at, class: 'muted' }, new Date(e.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : null)));
 };
 
-// History: who approved the test, who sent the proof, what Foreman found, what changed since.
-const KIND = { approved: 'Approved', submitted: 'Proof sent', tested: 'Tested', attacked: 'Attacked', challenged: 'Challenged', changed: 'Changed' };
+// One timeline, newest first: every run, test version, approval, challenge and change, with the
+// agent's sworn claim and Foreman's ruling on it as one row. Long timelines start folded.
 const when = (at) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
-const chainView = (line, people = {}) => {
-  const chain = line.chain || [];
-  if (!chain.length) return timelineView(line);
-  const who = (w) => {
-    if (!w?.accountId && !w?.agent) return null;
-    const name = (w.accountId && people[w.accountId]) || (w.accountId ? 'a Jira user' : null);
-    const via = w.via === 'mcp' ? 'via MCP' : w.via === 'rovo' ? 'via Rovo' : null;
-    return h('span', { class: 'who' }, [name, w.agent ? `(${w.agent})` : null, via].filter(Boolean).join(' '));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const RULING_AP = { CONTRADICTED: 'removed', ADMITTED: 'moved', UPHELD: 'success', OPEN: 'default' };
+const SHOWN = 6;
+const oneTimelineView = (line, tl, people = {}) => {
+  const rows = tl?.rows || [];
+  if (!rows.length) return timelineView(line);
+  const name = (w) => {
+    const n = w?.name || (w?.accountId && people[w.accountId]) || (w?.accountId ? 'a Jira user' : null);
+    const via = w?.via === 'mcp' ? 'via MCP' : w?.via === 'rovo' ? 'via Rovo' : null;
+    const out = [n, w?.agent ? `(${w.agent})` : null, via].filter(Boolean).join(' ');
+    return out ? h('span', { class: 'who' }, out) : null;
   };
-  return h('ol', { class: 'chain', role: 'list' }, chain.map((c) => h('li', { class: `ch-${c.kind}${c.bad ? ' bad' : ''}` },
+  const item = (e) => h('li', { class: `ch-${e.kind}${e.bad ? ' bad' : ''}${e.good ? ' good' : ''}` },
     h('span', { class: 'dot', 'aria-hidden': 'true' }),
     h('span', { class: 'ch-body' },
-      h('span', { class: 'ch-top' }, h('b', {}, KIND[c.kind] || c.kind), who(c.who), c.sha ? h('code', {}, c.sha) : null,
-        c.side ? lozenge(c.side, 'moved') : null, c.at ? h('time', { datetime: c.at, class: 'muted' }, when(c.at)) : null),
-      h('span', { class: 'ch-what' }, c.what),
-      c.files?.length ? h('span', { class: 'muted small' }, c.files.join(', ')) : null,
-      c.url ? h('a', { href: c.url, onclick: openUrl(c.url), class: 'small' }, 'See the change') : null))));
-};
-
-// The promise's whole life: every test run, every version of its test (weakening flagged), every
-// approval, challenge and change, newest first. Closed by default, with the counts as its summary.
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const lifeView = (life, people = {}) => {
-  if (!life?.events?.length) return null;
-  const c = life.counts;
-  const bits = [
+      h('span', { class: 'ch-top' }, h('b', {}, e.title), name(e.who), e.sha ? h('code', {}, e.sha) : null,
+        e.at ? h('time', { datetime: e.at, class: 'muted' }, when(e.at)) : null),
+      e.detail ? h('span', { class: e.kind === 'testimony' ? 'ch-what claim' : 'ch-what' }, e.detail) : null,
+      e.ruling ? h('span', { class: 'ruling' }, h('span', { class: 'muted' }, 'Foreman\'s ruling'), lozenge(e.ruling.word, RULING_AP[e.ruling.verdict] || 'default', e.ruling.verdict === 'CONTRADICTED'), h('span', {}, e.ruling.text)) : null,
+      e.files?.length ? h('span', { class: 'muted small' }, e.files.join(', ')) : null,
+      e.url ? h('a', { href: e.url, onclick: openUrl(e.url), class: 'small' }, e.kind === 'commit' ? 'See the commit' : e.kind === 'changed' ? 'See the change' : 'See the run') : null));
+  const list = h('ol', { class: 'chain', role: 'list' }, rows.slice(0, SHOWN).map(item));
+  const c = tl.counts;
+  const bits = c ? [
     c.runs ? `tested ${plural(c.runs, 'time', 'times')}${c.hollow ? `, ${c.hollow} hollow` : ''}` : null,
     c.versions ? `${plural(c.versions, 'test version', 'test versions')}${c.weakened ? `, ${c.weakened} weakened` : ''}` : null,
-    c.approvals ? `approved ${plural(c.approvals, 'time', 'times')}` : null,
-  ].filter(Boolean);
-  const name = (w) => (w?.name || (w?.accountId && people[w.accountId]) || (w?.agent ? w.agent : null));
-  return h('details', { class: 'life' },
-    h('summary', {}, h('span', {}, 'Whole life of this promise'), bits.length ? h('span', { class: 'muted' }, ` · ${bits.join(' · ')}`) : null),
-    h('ol', { class: 'chain', role: 'list' }, life.events.map((e) => h('li', { class: `ch-${e.kind}${e.bad ? ' bad' : ''}${e.good ? ' good' : ''}` },
-      h('span', { class: 'dot', 'aria-hidden': 'true' }),
-      h('span', { class: 'ch-body' },
-        h('span', { class: 'ch-top' }, h('b', {}, e.title), name(e.who) ? h('span', { class: 'who' }, name(e.who)) : null,
-          e.sha ? h('code', {}, e.sha) : null, e.at ? h('time', { datetime: e.at, class: 'muted' }, when(e.at)) : null),
-        e.detail ? h('span', { class: 'ch-what' }, e.detail) : null,
-        e.url ? h('a', { href: e.url, onclick: openUrl(e.url), class: 'small' }, e.kind === 'commit' ? 'See the commit' : 'See the run') : null)))));
-};
-
-// What the agent swore its test catches, and Foreman's ruling on it, above the evidence.
-const TESTIMONY = { CONTRADICTED: ['Contradicted', 'removed'], ADMITTED: ['Gap admitted', 'moved'], UPHELD: ['Upheld', 'success'], OPEN: ['Not yet tested', 'default'] };
-const testimonyView = (t) => {
-  if (!t) return null;
-  const [word, ap] = TESTIMONY[t.verdict] || TESTIMONY.OPEN;
-  return h('div', { class: `testimony tm-${t.verdict.toLowerCase()}` },
-    h('div', { class: 'tm-q' },
-      h('span', { class: 'tm-k' }, `${t.agent || 'The agent'} swore`),
-      h('blockquote', {}, `“${t.claim}”`)),
-    h('div', { class: 'tm-a' },
-      h('span', { class: 'tm-k' }, 'Foreman\'s ruling'), lozenge(word, ap, t.verdict === 'CONTRADICTED'),
-      h('span', { class: 'tm-f' }, t.text)));
+  ].filter(Boolean) : [];
+  const more = rows.length > SHOWN ? h('button', {
+    class: 'link', type: 'button',
+    onclick: (ev) => { list.replaceChildren(...rows.map(item)); ev.currentTarget.remove(); },
+  }, `Show all ${rows.length}`) : null;
+  return h('div', { class: 'timeline' }, bits.length ? h('p', { class: 'muted small' }, bits.join(' · ')) : null, list, more);
 };
 
 const replayView = (r) => {
@@ -270,10 +248,19 @@ const replayView = (r) => {
     `attacked${a?.result === 'missed' ? ' still-green' : ''}`, box(a), box(a) ? (a.witness.selector || 'changed here') : null);
   const frameRow = h('div', { class: 'frames' }, real, attackedFig(lead));
   const show = (a) => frameRow.replaceChild(attackedFig(a), frameRow.lastChild);
-  const hasFrames = Boolean(frames?.real || frames?.attacked || Object.keys(shots).length);
+  const hasShots = Boolean(frames?.real || frames?.attacked || Object.keys(shots).length);
+  // The run's own recording first (both pages side by side, looping); screenshots one click away.
+  const media = h('div', { class: 'media' });
+  const showReel = () => media.replaceChildren(
+    h('img', { class: 'reel', src: frames.reel, alt: `${line.id}: the approved test recorded in CI on the real app and on the app Foreman broke` }),
+    hasShots ? h('button', { class: 'link', type: 'button', onclick: () => showShots() }, 'Show screenshots') : null);
+  const showShots = () => media.replaceChildren(frameRow,
+    frames?.reel ? h('button', { class: 'link', type: 'button', onclick: () => showReel() }, 'Play the recording') : null);
+  if (frames?.reel) showReel();
+  else if (hasShots) showShots();
+  else media.replaceChildren(h('p', { class: 'muted boxed' }, r.framesReason && frames == null ? r.framesReason : 'This proof has no screenshots (an API test), so the replay is the attack record below.'));
   return h('div', { class: 'rp' },
-    testimonyView(line.testimony),
-    hasFrames ? frameRow : h('p', { class: 'muted boxed' }, r.framesReason && frames == null ? r.framesReason : 'This proof has no screenshots (an API test), so the replay is the attack record below.'),
+    media,
     line.fixes?.length ? h('div', { class: 'fixes' },
       h('h4', {}, 'Fix the test'),
       h('ul', { role: 'list' }, line.fixes.map((f) => h('li', {}, h('span', { class: 'fx-k' }, `${f.attack.charAt(0).toUpperCase()}${f.attack.slice(1)} missed`), h('code', {}, f.fix))))) : null,
@@ -289,9 +276,8 @@ const replayView = (r) => {
             shots[a.id] && a.id !== lead?.id ? h('button', { class: 'link', type: 'button', onclick: () => show(a), 'aria-label': `Show the screenshot of: ${a.label}` }, 'Show screenshot') : null));
       }))
       : h('p', { class: 'muted' }, 'No attack has run on this proof yet.'),
-    h('h4', {}, 'History'),
-    chainView(line, r.people),
-    lifeView(r.life, r.people),
+    h('h4', {}, 'Timeline'),
+    oneTimelineView(line, r.timeline, r.people),
     h('div', { class: 'links' },
       traceHref ? h('a', { href: traceHref, onclick: openUrl(traceHref) }, line.traceUrl ? 'Open the Playwright trace' : 'Open the run and its Playwright trace') : null,
       line.artifact ? h('span', { class: 'muted small' }, `Artifact ${line.artifact}`) : null,
@@ -318,7 +304,7 @@ const boot = async () => {
   try {
     model = await invoke('strip');
   } catch (e) {
-    model = { error: `The proof strip could not be loaded (${e?.message || e}).` };
+    model = { error: `Proof Replay could not be loaded (${e?.message || e}).` };
   }
   render(model);
   const want = new URLSearchParams(location.search).get('open');

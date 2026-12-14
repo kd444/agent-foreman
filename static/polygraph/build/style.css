@@ -1,4 +1,4 @@
-/* Proof strip: a native Jira issue panel. Colours come from Atlassian design tokens (--ds-*), which
+/* Proof Replay: a native Jira issue panel. Colours come from Atlassian design tokens (--ds-*), which
    view.theme.enable() loads, so Jira's light and dark themes apply. The fallbacks below only serve
    the local preview, which has no token stylesheet. */
 :root {
@@ -171,21 +171,16 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-
 .chain .bad .ch-what { color: var(--danger); }
 .chain a { color: var(--link); text-decoration: none; justify-self: start; }
 
-/* Whole life of a promise */
-.life { margin-top: 4px; }
-.life summary { cursor: pointer; padding: 6px 0; color: var(--text); font-weight: 600; list-style-position: inside; }
-.life summary .muted { font-weight: 400; }
-.life[open] summary { margin-bottom: 6px; }
+/* One timeline */
+.timeline { display: grid; gap: 4px; }
+.timeline > .link { justify-self: start; }
 .chain .ch-commit .dot { background: var(--subtlest); border-radius: 2px; }
 .chain .good .dot { background: var(--success-icon); }
 .chain .bad .dot { background: var(--danger-icon); }
+.ch-what.claim { font-style: italic; color: var(--text); font-size: 14px; line-height: 20px; }
+.ruling { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; line-height: 16px; color: var(--text); }
 
-/* Testimony and cross-examination */
-.testimony { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border, rgba(9,30,66,.14)); border-left-width: 3px; }
-.testimony.tm-contradicted { border-left-color: var(--danger-icon); }
-.testimony.tm-upheld { border-left-color: var(--success-icon); }
-.tm-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--subtlest, #626f86); margin-bottom: 2px; }
-.testimony blockquote { margin: 0; font-size: 14px; font-style: italic; color: var(--text); }
-.tm-a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.tm-a .tm-k { flex-basis: 100%; }
-.tm-f { color: var(--text); }
+/* The run's recording */
+.media { display: grid; gap: 6px; margin-bottom: 12px; }
+.media > .link { justify-self: start; }
+.media .reel { display: block; width: 100%; max-height: 320px; object-fit: contain; object-position: top left; border: 1px solid var(--border); border-radius: 4px; background: #fff; }
