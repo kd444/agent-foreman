@@ -1,6 +1,6 @@
 // Pure settings model: defaults + validation. Stored in KVS at `settings:site` by src/settings.js.
 import { DEFAULT_POLICY, normalizePolicy } from './policy.js';
-import { PROOF_RULES, DEFAULT_RULE } from './readiness.js';
+import { PROOF_RULES, DEFAULT_RULE } from './verdicts.js';
 
 export const DEFAULT_TEMPLATES = [
   {

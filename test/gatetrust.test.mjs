@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { verifyEvidence } from '../src/verify/index.js';
 import { criterionHash } from '../src/verify/hash.js';
-import { readiness, buildContract, criterionState, searchState, gateMessage, newRuleOf, DEFAULT_RULE } from '../src/readiness.js';
+import { readiness, buildContract, criterionState, searchState, gateMessage, newRuleOf, DEFAULT_RULE } from '../src/verdicts.js';
 import { decideGate } from '../src/gateLogic.js';
 import { normalizeSettings, normalizeTemplates } from '../src/settingsModel.js';
 import { normalizePolicy } from '../src/policy.js';

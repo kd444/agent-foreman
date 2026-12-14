@@ -5,7 +5,7 @@
 import { verifyEvidence } from './verify/index.js';
 import { checkCandidateTest } from './verify/github.js';
 import { decideGate } from './gateLogic.js';
-import { criterionState } from './readiness.js';
+import { criterionState } from './verdicts.js';
 import { describeActor } from './contract.js';
 import { normalizeSettings } from './settingsModel.js';
 

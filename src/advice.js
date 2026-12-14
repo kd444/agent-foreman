@@ -1,7 +1,7 @@
 // Machine-readable next steps for agents (Rovo, Atlassian MCP): for each criterion, why it isn't
 // proven (reasonCode), what would fix it (fixHint), and which Foreman tools may help next.
 // Approving a test is never offered: only a human does that, in the Done Contract panel.
-import { criterionState, activeChallenge, testChangedSince, verificationReason } from './readiness.js';
+import { criterionState, activeChallenge, testChangedSince, verificationReason } from './verdicts.js';
 import { lineFor } from './replay/view.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the

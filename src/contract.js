@@ -1,6 +1,6 @@
 import { kvs, WhereConditions } from '@forge/kvs';
 import api, { fetch, route } from '@forge/api';
-import { readiness, buildContract, nextCriterionId, ruleOf, newRuleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './readiness.js';
+import { readiness, buildContract, nextCriterionId, ruleOf, newRuleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './verdicts.js';
 import { verifyEvidence } from './verify/index.js';
 import { fetchTestForApproval, currentApproval, checkCandidateTest } from './verify/github.js';
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
@@ -17,7 +17,7 @@ import { getSnap } from './verify/snap.js';
 import { criterionHash } from './verify/hash.js';
 import bundledSnaps from './generated/demoSnaps.js';
 
-export { readiness, isFresh } from './readiness.js';
+export { readiness, isFresh } from './verdicts.js';
 
 import { publishProofField } from './proofField.js';
 import { runNote } from './replay/life.js';

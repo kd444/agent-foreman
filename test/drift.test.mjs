@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { matchingFiles, checkCriterionDrift, driftReason } from '../src/drift.js';
 import { extractCounterTakes } from '../src/verify/github.js';
-import { readiness, buildContract, criterionState } from '../src/readiness.js';
+import { readiness, buildContract, criterionState } from '../src/verdicts.js';
 
 const A = 'abcf5d196a727a1e89f59af2356398bd06e9e5e1';
 const B = '462ed31aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

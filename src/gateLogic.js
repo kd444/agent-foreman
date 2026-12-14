@@ -1,5 +1,5 @@
 // Pure gate decision with injected I/O so it can be unit-tested. Fails closed on read errors.
-import { readiness, gateMessage, GATE_STORAGE_ERROR, GATE_ISSUE_ERROR, GATE_NO_CONTRACT } from './readiness.js';
+import { readiness, gateMessage, GATE_STORAGE_ERROR, GATE_ISSUE_ERROR, GATE_NO_CONTRACT } from './verdicts.js';
 import { needsIssueFields, shouldEnforce, normalizePolicy } from './policy.js';
 
 const projectOf = (issueKey) => String(issueKey).split('-')[0].toUpperCase();

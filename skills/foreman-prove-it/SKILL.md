@@ -1,7 +1,7 @@
 ---
 name: foreman-prove-it
 description: Use when a coding agent or user wants to close a Jira work item that has an Agent Foreman Done Contract, or asks why an item can't move to Done. Checks whether Done is allowed, explains each unproven criterion, and re-runs the approved CI test until the proof holds. Never approves tests or claims Done without proof.
-allowed-tools: find-unproven check-done-ready get-contract request-rerun rerun-status submit-evidence
+allowed-tools: find-unproven check-done-ready get-contract get-attack-report request-rerun rerun-status submit-evidence
 ---
 
 # Prove it before Done
@@ -35,6 +35,7 @@ Agent Foreman blocks Jira's Done until every acceptance criterion is proven by a
 - `find-unproven`: every work item in a project whose Done Contract isn't proven, worst first. Read-only.
 - `check-done-ready`: whether Done is allowed, plus `advice` (reasonCode, fixHint, allowedNextTools) for each unproven criterion. Always start here.
 - `get-contract`: the full Done Contract (criteria text, proof rules, evidence, the approved test path). Use it when you need the exact criterion wording or the test file to change.
+- `get-attack-report`: for each criterion, what Foreman broke in the app, whether your test noticed, and a one-line fix for each attack it missed. Read-only. Use it when `check-done-ready` says HOLLOW and you need to see exactly which break your test slept through.
 - `request-rerun`: starts a fresh Foreman Verify run of the approved test for one criterion. It can't change which test is approved.
 - `rerun-status`: follows that run. When `phase` is `done`, it returns the new verdict, whether Done is allowed, and advice.
 - `submit-evidence`: attaches a proof URL (for example a Foreman Verify run) or short text to a criterion. Foreman checks it; you can't mark anything proven yourself.

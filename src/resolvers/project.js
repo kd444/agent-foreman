@@ -5,7 +5,7 @@ import { recordOf } from '../replay/claims.js';
 import Resolver from '@forge/resolver';
 import api, { route, fetch as forgeFetch } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
-import { readiness } from '../readiness.js';
+import { readiness } from '../verdicts.js';
 import { rowsFor, worstState, STATE_ORDER } from '../contractRows.js';
 import { loadContract } from '../contract.js';
 import { getSnap } from '../verify/snap.js';

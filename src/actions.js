@@ -2,7 +2,7 @@ import api, { route } from '@forge/api';
 import { loadContract, readiness, addEvidence, recordTestimony, editCriterion, challengeCriterion, describeActor, rerunCriterion, rerunStatus } from './contract.js';
 import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
-import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
+import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './verdicts.js';
 import { transitionToDone } from './jira.js';
 import { recordEvent, loadPassport } from './passport.js';
 import { guard } from './access.js';

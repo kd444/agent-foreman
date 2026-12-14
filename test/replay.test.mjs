@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, beatsOf, fixFor, promiseOf, sideOf, chainOf, attackReport, VERDICTS, ORDER, PEN } from '../src/replay/view.js';
 import { adviseContract } from '../src/advice.js';
 import { rowsFor } from '../src/contractRows.js';
-import { CHECKER_VERSIONS } from '../src/readiness.js';
+import { CHECKER_VERSIONS } from '../src/verdicts.js';
 
 const CV = CHECKER_VERSIONS['build-green'];
 

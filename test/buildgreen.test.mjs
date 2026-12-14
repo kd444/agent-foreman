@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { verifyEvidence } from '../src/verify/index.js';
 import { fetchTestForApproval, currentApproval } from '../src/verify/github.js';
 import { criterionHash } from '../src/verify/hash.js';
-import { readiness, buildContract } from '../src/readiness.js';
+import { readiness, buildContract } from '../src/verdicts.js';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`./fixtures/github-runs/${name}`, import.meta.url)));
 const REPO = 'https://api.github.com/repos/kd444/foreman-demo-app';

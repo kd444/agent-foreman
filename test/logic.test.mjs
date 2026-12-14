@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readiness, gateMessage, buildContract, nextCriterionId, summarize, criterionState, activeChallenge } from '../src/readiness.js';
+import { readiness, gateMessage, buildContract, nextCriterionId, summarize, criterionState, activeChallenge } from '../src/verdicts.js';
 import { isAgentWork, shouldEnforce, normalizePolicy } from '../src/policy.js';
 import { decideGate } from '../src/gateLogic.js';
 import { normalizeSettings, mergeSettings, templateForIssueType, publicSettings, DEFAULT_TEMPLATES } from '../src/settingsModel.js';
@@ -168,7 +168,7 @@ test('settings defaults, merge, templates, public view', () => {
 });
 
 test('hollow proof: gate message and summary name it', async () => {
-  const { gateMessage: gm, summarize: sz, readiness: rd, buildContract: bc, criterionState: cs } = await import('../src/readiness.js');
+  const { gateMessage: gm, summarize: sz, readiness: rd, buildContract: bc, criterionState: cs } = await import('../src/verdicts.js');
   const c = bc('X-9', [{ text: "sees 'Done' text", proofRule: 'build-green' }], { accountId: 'a' });
   c.evidence.C1 = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, reason: 'HOLLOW: x', details: { hollow: { mode: 'sabotage' } } } };
   assert.equal(cs(c.criteria[0], c.evidence.C1), 'hollow');
@@ -178,7 +178,7 @@ test('hollow proof: gate message and summary name it', async () => {
 });
 
 test('sidebar status: worst open criterion first, READY when proven, nothing without a contract', async () => {
-  const { buildContract: bc } = await import('../src/readiness.js');
+  const { buildContract: bc } = await import('../src/verdicts.js');
   const { statusFor } = await import('../src/contextStatus.js').catch(() => ({}));
   if (!statusFor) return; // contextStatus imports Forge storage; covered by the pure copy below
   const c = bc('X-1', [{ text: 'a', proofRule: 'any' }, { text: "sees 'b'", proofRule: 'build-green' }], { accountId: 'a' });
@@ -190,7 +190,7 @@ test('sidebar status: worst open criterion first, READY when proven, nothing wit
 });
 
 test('re-approving a different test makes a proven build-green verdict stale', async () => {
-  const { buildContract: bc, criterionState: cs, readiness: rd } = await import('../src/readiness.js');
+  const { buildContract: bc, criterionState: cs, readiness: rd } = await import('../src/verdicts.js');
   const c = bc('X-2', [{ text: "total reads '$80.00'", proofRule: 'build-green' }], { accountId: 'a' });
   c.criteria[0].approvedTest = { blobSha: 'aaa', criterionVersion: 1 };
   c.evidence.C1 = { criterionVersion: 1, verification: { status: 'verified', checkerVersion: 4, details: { approvedTestHash: 'aaa' } } };
@@ -201,7 +201,7 @@ test('re-approving a different test makes a proven build-green verdict stale', a
 });
 
 test('searchState: the most serious open problem wins; PROVEN only when all proven', async () => {
-  const { searchState, buildContract: bc } = await import('../src/readiness.js');
+  const { searchState, buildContract: bc } = await import('../src/verdicts.js');
   assert.equal(searchState(null), null);
   const c = bc('X-1', [{ text: 'a', proofRule: 'pr-merged' }, { text: 'b', proofRule: 'pr-merged' }], actor);
   let s = searchState(c);

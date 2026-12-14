@@ -4,7 +4,7 @@
 import { checkPrMerged, checkBuildGreen } from './github.js';
 import { checkDocLink, checkText } from './basic.js';
 import { checkLinkedPrMerged, checkLinkedBuildGreen } from './graph.js';
-import { CHECKER_VERSIONS } from '../readiness.js';
+import { CHECKER_VERSIONS } from '../verdicts.js';
 
 export const CHECKERS = {
   'pr-merged': checkPrMerged,

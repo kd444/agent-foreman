@@ -1,5 +1,5 @@
 // One row per criterion, as the Done Contract panel and the project page show it.
-import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from './readiness.js';
+import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from './verdicts.js';
 import { currentApproval } from './verify/github.js';
 import { criterionHash } from './verify/hash.js';
 import { trialMenu } from './trials.js';

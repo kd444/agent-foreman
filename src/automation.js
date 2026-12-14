@@ -9,7 +9,7 @@
 import api, { route } from '@forge/api';
 import { loadContract } from './contract.js';
 import { rowsFor } from './contractRows.js';
-import { searchState } from './readiness.js';
+import { searchState } from './verdicts.js';
 import { lineFor, attackReport } from './replay/view.js';
 import { loadReplay } from './replay/replayStore.js';
 import { proofLabel } from './proofField.js';

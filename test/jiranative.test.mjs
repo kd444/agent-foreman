@@ -5,7 +5,7 @@ import { proofLabel } from '../src/proofField.js';
 import { proofFacts } from '../src/automation.js';
 import { rowsFor } from '../src/contractRows.js';
 import { lineFor, attackReport } from '../src/replay/view.js';
-import { CHECKER_VERSIONS } from '../src/readiness.js';
+import { CHECKER_VERSIONS } from '../src/verdicts.js';
 
 const CV = CHECKER_VERSIONS['build-green'];
 const SHA = 'a'.repeat(40);

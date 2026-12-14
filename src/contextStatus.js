@@ -3,7 +3,7 @@
 // so a judge may never see it. The sidebar context item is always visible: Jira calls this
 // function to set the lozenge next to "Done Contract", e.g. "BLOCKED · C1 HOLLOW" or "READY".
 import { loadContract } from './contract.js';
-import { readiness, criterionState } from './readiness.js';
+import { readiness, criterionState } from './verdicts.js';
 
 // Lozenge types Jira accepts: default, inprogress, moved, new, removed, success.
 const WORD = { hollow: 'HOLLOW', rejected: 'REJECTED', stale: 'STALE', missing: 'NO PROOF', unverified: 'UNVERIFIED', challenged: 'CHALLENGED', 'awaiting-merge': 'AWAITING-MERGE', inconclusive: 'INCONCLUSIVE' };

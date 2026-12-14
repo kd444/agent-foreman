@@ -1,6 +1,6 @@
 // Pure trust rules (no Forge imports, unit-tested): who may approve a test, and what clears a
 // reviewer's challenge.
-import { ruleOf } from './readiness.js';
+import { ruleOf } from './verdicts.js';
 import { normalizePolicy } from './policy.js';
 
 // Proof recorded by the admin page's Load demo replays history on purpose; nobody "authored" it.
