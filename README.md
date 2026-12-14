@@ -24,7 +24,7 @@ Agent Foreman puts that check where the team decides Done: on the Jira ticket, a
 
 **On code we didn't write.** We forked [MDN's React todo app](https://github.com/mdn/todo-react) ([kd444/todo-react](https://github.com/kd444/todo-react), app unchanged, yarn as upstream uses) and added the kit and one criterion: *after adding a task named Buy milk, the list heading reads '4 tasks remaining'*. A test that only checks the new task appears: [HOLLOW](https://github.com/kd444/todo-react/actions/runs/49372709505). A test that asserts the heading: [PROVEN](https://github.com/kd444/todo-react/actions/runs/49372711734). Setup took about 20 minutes; the one change the kit needed was installing with yarn instead of npm.
 
-**What it can't do yet:** it supports Playwright on GitHub Actions (npm, yarn or pnpm; one app origin). Promises that aren't visible text or a JSON value, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Bitbucket Pipelines and Cypress are roadmap.
+**What it can't do yet:** it supports Playwright on GitHub Actions (npm or yarn; one app origin). Promises that aren't visible text or a JSON value, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Bitbucket Pipelines and Cypress are roadmap.
 
 **Agents can ask, but not approve.** Over Atlassian MCP an agent learns why its work isn't Done and what to fix. No tool lets it approve the test that judges it.
 
