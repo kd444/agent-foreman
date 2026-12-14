@@ -31,3 +31,11 @@ test('nothing to strike: not hollow, skipped test, or no phrase', () => {
   assert.equal(strikeOf({ state: 'hollow', text: SAVE20, evidence: { verification: { details: { hollow: { skipped: true } } } } }), null);
   assert.equal(strikeOf({ state: 'hollow', text: 'The page loads quickly', hollow: { mode: 'sabotage' } }), null);
 });
+
+test('PROVEN by a dead-button attack says the button was made to do nothing, not erased', () => {
+  const row = { state: 'proven', text: "Clicking 'Clear completed' removes them", evidence: { verification: { details: { counterTakes: [{ mode: 'sabotage', conclusion: 'skipped' }, { mode: 'click', conclusion: 'success' }] } } } };
+  assert.match(headline(row), /“Clear completed” made to do nothing/);
+  assert.doesNotMatch(headline(row), /erased/);
+  const page = { state: 'proven', text: "the page reads '$80.00'", evidence: { verification: { details: { counterTakes: [{ mode: 'sabotage', conclusion: 'success' }] } } } };
+  assert.match(headline(page), /“\$80\.00” erased from the page/);
+});

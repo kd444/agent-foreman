@@ -73,8 +73,15 @@ export const headline = (row) => {
       return `This test can't fail: it still passed on a page without ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'}.`;
     case 'rejected':
       return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
-    case 'proven':
-      return `Passed, and failed when Foreman broke the promise${phrase ? ` (${erased})` : ''}. A test that could fail, and didn't.`;
+    case 'proven': {
+      const takes = (row.evidence?.verification?.details?.counterTakes || []).filter((c) => !c.conclusion || c.conclusion === 'success').map((c) => c.mode);
+      const how = takes.includes('click') && !takes.some((m) => m === 'sabotage' || m === 'erase')
+        ? (phrase ? `\u201c${phrase}\u201d made to do nothing` : 'the promised button made to do nothing')
+        : takes.includes('api') && !takes.some((m) => m === 'sabotage' || m === 'erase')
+          ? "the API's promised value changed"
+          : phrase ? erased : null;
+      return `Passed, and failed when Foreman broke the promise${how ? ` (${how})` : ''}. A test that could fail, and didn't.`;
+    }
     case 'stale':
       return row.evidence?.drift ? `${row.evidence.drift.repo} changed since this was proven. Re-run to prove it on today's code.` : 'Proven for an earlier version of this promise or test. Prove it again.';
     case 'missing':
