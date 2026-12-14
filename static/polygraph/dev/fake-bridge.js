@@ -5,12 +5,13 @@ import snaps from '../../../src/generated/demoSnaps.js';
 
 const SHA = '7c41e9a2b0d35f6e8a1c2d3e4f5a6b7c8d9e0f12';
 const SHA2 = 'e3f0a91c4d2b5e6f7a8b9c0d1e2f3a4b5c6d7e8f';
-const vd = (status, details, reason) => ({ criterionVersion: 1, at: '2026-12-12T15:04:00Z', verification: { status, reason, checkedAt: '2026-12-12T15:09:00Z', details: { runId: 46348199975, repo: 'demo/checkout', headSha: SHA, branch: 'main', startedAt: '2026-12-12T15:04:00Z', ...details } } });
+const vd = (status, details, reason) => ({ criterionVersion: 1, at: '2026-12-12T15:04:00Z', actor: { accountId: 'fx-agent', via: 'mcp', selfReportedAgent: 'Claude Code' }, verification: { status, reason, checkedAt: '2026-12-12T15:09:00Z', details: { runId: 46348199975, repo: 'demo/checkout', headSha: SHA, branch: 'main', startedAt: '2026-12-12T15:04:00Z', ...details } } });
 const takes = (page, api) => [{ mode: 'page', conclusion: page }, { mode: 'api', conclusion: api }, { mode: 'base', conclusion: 'failure' }];
+const approved = (path) => ({ approvedTest: { repo: 'demo/checkout', path, ref: 'agent/save20', approvedBy: 'fx-lead', via: 'jira', at: '2026-12-12T14:40:00Z' } });
 const ROWS = [
   { id: 'C1', text: "The plan line reads 'Acme Annual plan $100.00'", state: 'proven', evidence: vd('verified', { counterTakes: takes('success', 'success'), apiMutation: { jsonPath: '$.total', from: 80, to: 81 } }) },
-  { id: 'C2', text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00'", state: 'hollow', verificationReason: 'HOLLOW: C2 test still passed', evidence: vd('rejected', { counterTakes: takes('failure', null), hollow: { mode: 'page' } }) },
-  { id: 'C3', text: "The discount line reads 'SAVE20 −$20.00'", state: 'stale', evidence: { ...vd('verified', { counterTakes: takes('success', 'success') }), drift: { repo: 'demo/discount-api', from: SHA, to: SHA2, message: 'Round discounts half-up', detectedAt: '2026-12-13T09:12:00Z', compareUrl: 'https://github.com' } } },
+  { id: 'C2', text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00'", state: 'hollow', ...approved('tests/foreman/C2.spec.ts'), verificationReason: 'HOLLOW: C2 test still passed', evidence: vd('rejected', { counterTakes: takes('failure', null), hollow: { mode: 'page' } }) },
+  { id: 'C3', text: "The discount line reads 'SAVE20 −$20.00'", state: 'stale', evidence: { ...vd('verified', { counterTakes: takes('success', 'success') }), drift: { repo: 'demo/discount-api', from: SHA, to: SHA2, message: 'Round discounts half-up', files: ['src/api/discount.ts', 'src/rules/rounding.ts'], detectedAt: '2026-12-13T09:12:00Z', compareUrl: 'https://github.com' } } },
   { id: 'C4', text: 'Expired coupons show a clear error', state: 'proven', verdict: 'AWAITING-MERGE', evidence: vd('verified', { branch: 'agent/fix-expired', counterTakes: takes('success', null) }) },
   { id: 'C5', text: "Cart badge shows '3 items'", state: 'unverified', verificationReason: 'C5 passed, but the attack left no visible break', evidence: vd('unverified', {}) },
   { id: 'C6', text: 'Free shipping over $100', state: 'missing' },
@@ -57,7 +58,7 @@ export const invoke = async (name, payload) => {
     const line = lineFor(row, REPLAYS[row.id] || null);
     const f = FRAMES[row.id] || null;
     const attackFrames = f?.attacked ? Object.fromEntries(line.attacks.filter((a) => a.kind === 'erase').map((a) => [a.id, f.attacked])) : {};
-    return { available: true, line, attackFrames, frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
+    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
   }
   throw new Error(`no fixture for ${name}`);
 };

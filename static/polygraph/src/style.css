@@ -151,3 +151,21 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-
   .ledger li { grid-template-columns: 1fr; gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* History chain: who approved, who proved, what Foreman found, what changed since */
+.chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; position: relative; }
+.chain li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; position: relative; padding-bottom: 10px; }
+.chain li:not(:last-child)::before { content: ''; position: absolute; left: 4px; top: 14px; bottom: 0; width: 2px; background: var(--border); }
+.chain .dot { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--subtlest); }
+.chain .ch-tested .dot, .chain .ch-approved .dot { background: var(--success-icon); }
+.chain .ch-submitted .dot { background: var(--info); }
+.chain .bad .dot { background: var(--danger-icon); }
+.chain .ch-changed .dot { background: var(--warning-icon); }
+.ch-body { display: grid; gap: 1px; min-width: 0; }
+.ch-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.ch-top b { font-weight: 600; }
+.ch-top time { font-size: 12px; }
+.who { color: var(--subtle); }
+.ch-what { color: var(--subtle); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.chain .bad .ch-what { color: var(--danger); }
+.chain a { color: var(--link); text-decoration: none; justify-self: start; }

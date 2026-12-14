@@ -3,34 +3,20 @@
 // frames behind one criterion's verdict (Proof Snap) for Proof Replay.
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
-import { fetch as forgeFetch } from '@forge/api';
+import api, { route, fetch as forgeFetch } from '@forge/api';
 import { loadContract } from '../contract.js';
 import { rowsFor } from '../contractRows.js';
-import { getSnap, replayKey as snapReplayKey } from '../verify/snap.js';
-import { criterionHash } from '../verify/hash.js';
+import { getSnap } from '../verify/snap.js';
 import { githubToken } from '../githubToken.js';
 import bundledSnaps from '../generated/demoSnaps.js';
 import { stripModel, lineFor } from './view.js';
+import { loadReplay, hash12Of, issueReplayKey } from './replayStore.js';
+
+export { issueReplayKey };
 import { jwtProbe } from './jwtProbe.js';
 
 const resolver = new Resolver();
 const issueKeyOf = (context) => context?.extension?.issue?.key || null;
-
-// replay.json (attack engine output, workstream A) for one criterion, when Foreman has one: stored
-// with the verdict (details.replay), saved beside it under replay:<issue>:<criterion>, or read out
-// of the run's CI artifact by Proof Snap / the hourly sweep (snap:<run>:<hash12>:replay). No network.
-export const issueReplayKey = (issueKey, criterionId) => `replay:${issueKey}:${criterionId}`;
-const hash12Of = (row) => row?.evidence?.verification?.details?.criterionHash12 || criterionHash(row.text).slice(0, 12);
-const loadReplay = async (issueKey, row) => {
-  const d = row?.evidence?.verification?.details || {};
-  if (d.replay) return d.replay;
-  const saved = await kvs.get(issueReplayKey(issueKey, row.id)).catch(() => null);
-  if (saved) return saved;
-  if (!d.runId) return null;
-  const bundled = bundledSnaps[`${d.runId}:${hash12Of(row)}`];
-  if (bundled) return bundled.replay || null;
-  return (await kvs.get(snapReplayKey(String(d.runId), hash12Of(row))).catch(() => null)) || null;
-};
 
 resolver.define('strip', async ({ context }) => {
   const issueKey = issueKeyOf(context);
@@ -49,6 +35,20 @@ resolver.define('strip', async ({ context }) => {
     return { issueKey, error: 'The proof strip could not be loaded right now.' };
   }
 });
+
+// Display names for the people in a criterion's chain (as the viewing user, so Jira's own privacy
+// settings apply). Unknown or hidden accounts stay unnamed.
+const namesFor = async (chain) => {
+  const ids = [...new Set(chain.map((c) => c.who?.accountId).filter(Boolean))].slice(0, 6);
+  const out = {};
+  await Promise.all(ids.map(async (id) => {
+    try {
+      const res = await api.asUser().requestJira(route`/rest/api/3/user?accountId=${id}`, { headers: { Accept: 'application/json' } });
+      if (res.ok) out[id] = (await res.json())?.displayName || null;
+    } catch { /* stays unnamed */ }
+  }));
+  return out;
+};
 
 resolver.define('replay', async ({ payload, context }) => {
   const issueKey = issueKeyOf(context);
@@ -70,6 +70,7 @@ resolver.define('replay', async ({ payload, context }) => {
     return {
       available: true,
       line,
+      people: await namesFor(line.chain || []),
       attackFrames,
       frames: snap.available ? { real: snap.real || null, attacked: snap.sabotaged || null, reel: snap.reel || null, source: snap.source || null } : null,
       framesReason: snap.available ? null : snap.reason,

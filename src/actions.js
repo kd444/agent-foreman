@@ -7,6 +7,9 @@ import { transitionToDone } from './jira.js';
 import { recordEvent, loadPassport } from './passport.js';
 import { guard } from './access.js';
 import { recordActivity, outcomeOf, loadActivity } from './activity.js';
+import { rowsFor } from './contractRows.js';
+import { lineFor, attackReport } from './polygraph/view.js';
+import { loadReplay } from './polygraph/replayStore.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
@@ -181,6 +184,30 @@ const logged = (tool, fn) => async (payload, context) => {
   return result;
 };
 
+// The counterexample behind each verdict, for the agent that wrote the test: what Foreman broke,
+// whether the test noticed, where on the page, the one-line fix and who is accountable. Read-only.
+const getAttackReportImpl = async (payload, context) => {
+  logCall('get-attack-report', payload, context);
+  const issueKey = keyFrom(payload);
+  const only = (payload?.criterionId || '').trim().toUpperCase() || null;
+  if (!issueKey) return { error: 'issueKey is required' };
+  const denied = await guard('read', issueKey);
+  if (denied) return denied;
+  const contract = await loadContract(issueKey);
+  if (!contract) return { issueKey, hasContract: false, criteria: [] };
+  const rows = rowsFor(contract).filter((r) => !only || r.id === only);
+  if (only && !rows.length) return { error: `No criterion ${only} on ${issueKey}` };
+  const criteria = [];
+  for (const row of rows) criteria.push(attackReport(row, lineFor(row, await loadReplay(issueKey, row))));
+  const hollow = criteria.filter((c) => c.verdict === 'HOLLOW').map((c) => c.id);
+  return {
+    issueKey,
+    summary: hollow.length ? `${hollow.join(', ')} ${hollow.length === 1 ? 'is' : 'are'} HOLLOW: the test stayed green while Foreman broke the promise. See counterexamples and fixes.` : `No hollow tests on ${issueKey}.`,
+    criteria,
+  };
+};
+
+export const getAttackReport = logged('get-attack-report', getAttackReportImpl);
 export const getContract = logged('get-contract', getContractImpl);
 export const challengeCriterionAction = logged('challenge-criterion', challengeCriterionActionImpl);
 export const submitEvidence = logged('submit-evidence', submitEvidenceImpl);

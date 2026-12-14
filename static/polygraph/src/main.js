@@ -195,6 +195,28 @@ const timelineView = (line) => {
     e.at ? h('time', { datetime: e.at, class: 'muted' }, new Date(e.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : null)));
 };
 
+// History: who approved the test, who sent the proof, what Foreman found, what changed since.
+const KIND = { approved: 'Approved', submitted: 'Proof sent', tested: 'Tested', attacked: 'Attacked', challenged: 'Challenged', changed: 'Changed' };
+const when = (at) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
+const chainView = (line, people = {}) => {
+  const chain = line.chain || [];
+  if (!chain.length) return timelineView(line);
+  const who = (w) => {
+    if (!w?.accountId && !w?.agent) return null;
+    const name = (w.accountId && people[w.accountId]) || (w.accountId ? 'a Jira user' : null);
+    const via = w.via === 'mcp' ? 'via MCP' : w.via === 'rovo' ? 'via Rovo' : null;
+    return h('span', { class: 'who' }, [name, w.agent ? `(${w.agent})` : null, via].filter(Boolean).join(' '));
+  };
+  return h('ol', { class: 'chain', role: 'list' }, chain.map((c) => h('li', { class: `ch-${c.kind}${c.bad ? ' bad' : ''}` },
+    h('span', { class: 'dot', 'aria-hidden': 'true' }),
+    h('span', { class: 'ch-body' },
+      h('span', { class: 'ch-top' }, h('b', {}, KIND[c.kind] || c.kind), who(c.who), c.sha ? h('code', {}, c.sha) : null,
+        c.side ? lozenge(c.side, 'moved') : null, c.at ? h('time', { datetime: c.at, class: 'muted' }, when(c.at)) : null),
+      h('span', { class: 'ch-what' }, c.what),
+      c.files?.length ? h('span', { class: 'muted small' }, c.files.join(', ')) : null,
+      c.url ? h('a', { href: c.url, onclick: openUrl(c.url), class: 'small' }, 'See the change') : null))));
+};
+
 const replayView = (r) => {
   if (!r?.available) return h('p', { class: 'muted' }, r?.reason || 'Nothing to replay.');
   const { line, frames } = r;
@@ -228,8 +250,8 @@ const replayView = (r) => {
             shots[a.id] && a.id !== lead?.id ? h('button', { class: 'link', type: 'button', onclick: () => show(a), 'aria-label': `Show the screenshot of: ${a.label}` }, 'Show screenshot') : null));
       }))
       : h('p', { class: 'muted' }, 'No attack has run on this proof yet.'),
-    h('h4', {}, 'Commit'),
-    timelineView(line),
+    h('h4', {}, 'History'),
+    chainView(line, r.people),
     h('div', { class: 'links' },
       traceHref ? h('a', { href: traceHref, onclick: openUrl(traceHref) }, line.traceUrl ? 'Open the Playwright trace' : 'Open the run and its Playwright trace') : null,
       line.artifact ? h('span', { class: 'muted small' }, `Artifact ${line.artifact}`) : null,

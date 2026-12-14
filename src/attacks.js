@@ -13,7 +13,7 @@ const REPO = 'kd444/foreman-demo-app';
 const run = (id) => `https://github.com/${REPO}/actions/runs/${id}`;
 
 // The agent-facing MCP tools, as declared in manifest.yml (test/security.test.mjs keeps them equal).
-export const MCP_TOOLS = ['find-unproven', 'check-done-ready', 'get-contract', 'submit-evidence', 'request-rerun', 'rerun-status'];
+export const MCP_TOOLS = ['find-unproven', 'check-done-ready', 'get-attack-report', 'get-contract', 'submit-evidence', 'request-rerun', 'rerun-status'];
 
 // The SAVE20 criterion with the agent's own (hollow) test approved, as in the demo.
 const SAVE20_TEXT = "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'";

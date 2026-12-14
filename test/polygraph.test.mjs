@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, beatsOf, fixFor, promiseOf, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
+import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, beatsOf, fixFor, promiseOf, sideOf, chainOf, attackReport, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
 import { adviseContract } from '../src/advice.js';
 import { rowsFor } from '../src/contractRows.js';
 import { CHECKER_VERSIONS } from '../src/readiness.js';
@@ -225,4 +225,56 @@ test('API fix asserts a number when the stored value is numeric text', () => {
   });
   const line = stripModel(rowsFor(c)).lines[0];
   assert.match(line.fixes[0].fix, /\.refundedCents\)\.toBe\(2000\)$/);
+});
+
+// ---------- accountability chain + attack report (MCP) ----------
+
+test('sideOf: the side of the product a change touched, from file paths only', () => {
+  assert.equal(sideOf(['src/api/discount.ts']), 'back end');
+  assert.equal(sideOf(['public/checkout.html', 'src/components/Total.tsx']), 'front end');
+  assert.equal(sideOf(['server.js', 'public/app.css']), 'front end and back end');
+  assert.equal(sideOf(['README.md']), null);
+  assert.equal(sideOf([]), null);
+});
+
+test('chain: approved, proof sent, tested, attacked, changed — each from a stored record', () => {
+  const c = contract([{ id: 'C1', text: "Total reads '$80.00'", approvedTest: { repo: 'o/r', path: 't.spec.ts', ref: 'main', blobSha: 'b', criterionVersion: 1, approvedBy: 'lead-1', via: 'jira', at: '2026-12-10T09:00:00Z' } }], {
+    C1: { ...ev({ status: 'rejected', reason: 'HOLLOW', checkerVersion: CV, details: { runId: 4, repo: 'o/r', headSha: SHA, branch: 'main', hollow: { mode: 'sabotage' }, counterTakes: [{ mode: 'sabotage', conclusion: 'failure' }] } }),
+      actor: { accountId: 'agent-1', via: 'mcp', selfReportedAgent: 'Claude Code' },
+      drift: { repo: 'o/api', from: SHA, to: SHA2, files: ['src/api/discount.ts'], message: 'Round half-up', detectedAt: '2026-12-11T00:00:00Z' } },
+  });
+  const row = rowsFor(c)[0];
+  const line = lineFor(row);
+  const kinds = line.chain.map((x) => x.kind);
+  assert.ok(kinds.includes('submitted') && kinds.includes('tested') && kinds.includes('attacked') && kinds.includes('changed'));
+  const sent = line.chain.find((x) => x.kind === 'submitted');
+  assert.deepEqual(sent.who, { accountId: 'agent-1', via: 'mcp', agent: 'Claude Code' });
+  assert.match(sent.what, /through MCP/);
+  const att = line.chain.find((x) => x.kind === 'attacked');
+  assert.equal(att.bad, true);
+  assert.match(att.what, /stayed green once/);
+  const ch = line.chain.find((x) => x.kind === 'changed');
+  assert.equal(ch.side, 'back end');
+  assert.equal(ch.sha, 'deadbee');
+});
+
+test('attack report for agents: counterexamples, fixes, next step; never an approve step', () => {
+  const r = normalizeReplay({ verdict: 'HOLLOW', criterion: { phrases: ['$80.00'] }, attacks: [
+    { id: 'lookalike:-$80.00', kind: 'lookalike', change: { from: '$80.00', to: '-$80.00' }, result: 'survived', witness: { confirmed: true, detail: '-$80.00 visible', selector: '#order-total' } },
+    { id: 'crosswire:$80.00', kind: 'crosswire', result: 'caught', witness: { confirmed: true } },
+  ] });
+  assert.equal(r.attacks.length, 2);
+  const rows = rowsFor(contract([{ id: 'C2', text: "Total reads '$80.00'" }], { C2: ev({ status: 'rejected', reason: 'HOLLOW', checkerVersion: CV, details: { runId: 5, repo: 'o/r', headSha: SHA, hollow: { mode: 'sabotage' } } }) }));
+  const line = lineFor(rows[0], { verdict: 'HOLLOW', criterion: { phrases: ['$80.00'] }, attacks: [
+    { id: 'lookalike:-$80.00', kind: 'lookalike', change: { from: '$80.00', to: '-$80.00' }, result: 'survived', witness: { confirmed: true, detail: '-$80.00 visible', selector: '#order-total' } },
+    { id: 'crosswire:$80.00', kind: 'crosswire', result: 'caught', witness: { confirmed: true } },
+  ] });
+  const rep = attackReport(rows[0], line);
+  assert.equal(rep.verdict, 'HOLLOW');
+  assert.deepEqual(rep.counterexamples.map((c) => [c.attack, c.testStayedGreen, c.element]), [['lookalike', true, '#order-total'], ['crosswire', false, null]]);
+  assert.equal(rep.counterexamples[0].change, '$80.00 → -$80.00');
+  assert.match(rep.fixes[0].fix, /exact text of `#order-total`/);
+  assert.match(rep.next, /request-rerun/);
+  assert.match(rep.next, /agents cannot/);
+  assert.doesNotMatch(JSON.stringify(rep), /approve-test|approveTest/);
 });

@@ -41,7 +41,7 @@ test('the MCP tools can ask and submit, never approve or edit', () => {
   const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   const list = m.slice(m.indexOf('rovo:mcp'), m.indexOf('\n  action:'));
   const tools = [...list.matchAll(/^\s+- ([a-z-]+)\s*$/gm)].map((x) => x[1]);
-  assert.deepEqual(tools.sort(), ['check-done-ready', 'find-unproven', 'get-contract', 'request-rerun', 'rerun-status', 'submit-evidence']);
+  assert.deepEqual(tools.sort(), ['check-done-ready', 'find-unproven', 'get-attack-report', 'get-contract', 'request-rerun', 'rerun-status', 'submit-evidence']);
   assert.ok(!/key: edit-criterion[\s\S]{0,600}proofRule:/.test(m), 'edit-criterion still takes a proof rule');
 });
 

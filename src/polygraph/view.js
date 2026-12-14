@@ -280,6 +280,92 @@ export const reasonOf = (verdict, row, replay) => {
   }
 };
 
+// ---------- who is accountable ----------
+
+// Which side of the product a set of changed files touches, from their paths only (deterministic).
+const UI_PATH = /(^|\/)(public|static|pages|app|components|views|styles|web|frontend|client|ui)\/|\.(tsx|jsx|vue|svelte|css|scss|html)$/i;
+const API_PATH = /(^|\/)(api|server|backend|services?|routes|handlers|lambdas?|functions|db|migrations|prisma)\/|\.(sql|go|py|rb|java|kt|rs)$|(^|\/)server\.(js|ts|mjs)$/i;
+export const sideOf = (files = []) => {
+  const ui = files.some((f) => UI_PATH.test(f));
+  const back = files.some((f) => API_PATH.test(f));
+  return ui && back ? 'front end and back end' : ui ? 'front end' : back ? 'back end' : null;
+};
+
+const person = (accountId, via, agent) => ({ accountId: accountId || null, via: via || null, agent: agent || null });
+
+/**
+ * The chain behind one criterion, oldest first: who approved the test, who sent the proof, which
+ * commit it ran on, what Foreman's attacks found, who challenged it, and what changed since (with
+ * the side of the product it touched). Every link comes from stored records; nothing is inferred.
+ */
+export const chainOf = (row, line) => {
+  const ev = row?.evidence || null;
+  const d = ev?.verification?.details || {};
+  const out = [];
+  const t = row?.approvedTest;
+  if (t) {
+    out.push({ kind: 'approved', at: t.at || null, who: person(t.approvedBy, t.via), what: `Approved the test ${t.path || ''}${t.ref ? ` @ ${String(t.ref).slice(0, 12)}` : ''}`.trim(), refused: false });
+  }
+  if (ev) {
+    const via = ev.actor?.via || null;
+    out.push({ kind: 'submitted', at: ev.at || null, who: person(ev.actor?.accountId, via, ev.actor?.selfReportedAgent), what: via === 'mcp' || via === 'rovo' ? `Sent the proof through ${via === 'mcp' ? 'MCP' : 'Rovo'}` : 'Sent the proof' });
+  }
+  if (d.headSha || line?.commit) {
+    out.push({ kind: 'tested', at: d.startedAt || ev?.verification?.checkedAt || null, sha: line?.commit || sha7(d.headSha), repo: line?.repo || d.repo || null, what: `Foreman ran the test${d.branch ? ` on ${d.branch}` : ''}` });
+  }
+  const tried = (line?.attacks || []).filter((a) => !a.supporting && a.result !== 'skipped');
+  if (tried.length) {
+    const missed = tried.filter((a) => a.result === 'missed');
+    out.push({ kind: 'attacked', at: ev?.verification?.checkedAt || null, what: missed.length ? `Foreman broke the app ${tried.length} ways; the test stayed green ${missed.length === 1 ? 'once' : `${missed.length} times`}` : `Foreman broke the app ${tried.length} ways; the test caught every one`, bad: missed.length > 0 });
+  }
+  if (row?.challenge) {
+    out.push({ kind: 'challenged', at: row.challenge.at || null, who: person(row.challenge.challengedBy?.accountId), what: `Challenged: ${row.challenge.reason || 'no reason given'}`, bad: true });
+  }
+  const dr = ev?.drift;
+  if (dr) {
+    out.push({ kind: 'changed', at: dr.detectedAt || null, sha: sha7(dr.to), repo: dr.repo, side: sideOf(dr.files), files: (dr.files || []).slice(0, 5), url: dr.compareUrl || null, what: `${dr.repo} changed after the proof${dr.message ? `: “${dr.message}”` : ''}`, bad: true });
+  }
+  return out;
+};
+
+/**
+ * What a coding agent needs to repair a hollow test, over MCP: each attack as a counterexample (what
+ * Foreman broke, whether the test noticed, how the break was confirmed, where on the page), the
+ * one-line fix, and the next allowed step. Read-only: it never changes a verdict.
+ */
+export const attackReport = (row, line) => {
+  const missed = line.attacks.filter((a) => a.result === 'missed');
+  const next = line.verdict === 'PROVEN' ? 'Nothing to do: every attack was caught.'
+    : missed.length ? 'Fix the test with the lines in fixes, push, then call request-rerun. A person approves the new test version in Jira; agents cannot.'
+      : line.verdict === 'STALE' ? 'The code changed after the proof. Call request-rerun to prove it again.'
+        : line.verdict === 'AWAITING-MERGE' ? 'Merge the change, then call request-rerun on the default branch.'
+          : line.verdict === 'INCONCLUSIVE' ? 'Call request-rerun; if it stays inconclusive, the criterion needs a promise Foreman can visibly break.'
+            : 'Call check-done-ready for the next step.';
+  return {
+    id: line.id,
+    text: line.text,
+    verdict: line.verdict,
+    reason: line.reason,
+    test: row?.approvedTest ? { repo: row.approvedTest.repo || null, path: row.approvedTest.path || null, ref: row.approvedTest.ref || null } : null,
+    commit: line.commit ? { sha: line.commit, repo: line.repo } : null,
+    runUrl: line.runUrl,
+    counterexamples: line.attacks.filter((a) => !a.supporting).map((a) => ({
+      attack: a.kind,
+      label: a.label,
+      change: a.detail,
+      result: a.result,
+      testStayedGreen: a.result === 'missed',
+      breakConfirmed: a.witness ? a.witness.ok : null,
+      howConfirmed: a.witness?.detail || null,
+      element: a.witness?.selector || null,
+      why: a.why || null,
+    })),
+    fixes: line.fixes.map((f) => ({ attack: f.attack, fix: f.fix })),
+    chain: line.chain.map(({ kind, at, what, sha, repo, side, files, who }) => ({ kind, at, what, sha: sha || null, repo: repo || null, side: side || null, files: files || null, accountId: who?.accountId || null, via: who?.via || null, agent: who?.agent || null })),
+    next,
+  };
+};
+
 /** One strip line. `replayRaw` is the criterion's replay.json, if any. */
 export const lineFor = (row, replayRaw = null) => {
   const replay = normalizeReplay(replayRaw);
@@ -289,7 +375,7 @@ export const lineFor = (row, replayRaw = null) => {
   const phrase = replay?.phrase || promiseOf(row.text);
   const api = d.apiMutation ? { field: String(d.apiMutation.jsonPath || d.apiMutation.path || '').replace(/^\$\./, '') || null, want: d.apiMutation.from != null ? literal(d.apiMutation.from) : null } : {};
   const fixes = attacks.map((a) => ({ id: a.id, attack: SHORT[a.kind] || a.kind, fix: fixFor(a, { phrase, ...api }) })).filter((f) => f.fix);
-  return {
+  const line = {
     id: row.id,
     text: row.text,
     verdict,
@@ -308,6 +394,8 @@ export const lineFor = (row, replayRaw = null) => {
     beats: beatsOf(verdict, attacks, replay?.stability || null),
     timeline: timelineOf(row, replay),
   };
+  line.chain = chainOf(row, line);
+  return line;
 };
 
 /**
