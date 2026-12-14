@@ -23,6 +23,28 @@ export const quotedPhrase = (text) => {
   return m ? (m[1] || m[2] || m[3]) : null;
 };
 
+// Strike the promise: for a HOLLOW criterion, the promise split around the words the agent's test never
+// defended, and one plain line saying what the run showed. Null when there is nothing to strike.
+// Page attack: the headline already says the test passed on a page without the phrase (whether or
+// not the page ever had it), so there is no extra note.
+// API attack: the promised value, and what Foreman changed it to.
+export const strikeOf = (row) => {
+  if (row?.state !== 'hollow' || row.evidence?.verification?.details?.hollow?.skipped) return null;
+  const text = String(row.text || '');
+  const api = row.evidence?.verification?.details?.apiMutation;
+  if (row.hollow?.mode === 'api' && api?.from != null) {
+    const from = String(api.from).replace(/^"|"$/g, '');
+    const to = String(api.to).replace(/^"|"$/g, '');
+    const i = text.lastIndexOf(from);
+    if (i < 0) return null;
+    return { before: text.slice(0, i), words: from, after: text.slice(i + from.length), note: `Foreman changed ${api.jsonPath || 'the value'} from ${from} to ${to}. The agent's test still passed.` };
+  }
+  const phrase = quotedPhrase(text);
+  const i = phrase ? text.indexOf(phrase) : -1;
+  if (i < 0) return null;
+  return { before: text.slice(0, i), words: phrase, after: text.slice(i + phrase.length), note: null };
+};
+
 // "3 hours ago" instead of an ISO timestamp.
 export const ago = (iso) => {
   const t = Date.parse(iso || '');
@@ -43,7 +65,7 @@ export const headline = (row) => {
     case 'hollow':
       if (row.evidence?.verification?.details?.hollow?.skipped) return "This test can't fail: it is skipped (test.skip or test.fixme), so it passes whatever the app does.";
       if (row.hollow?.mode === 'api') return "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
-      return `This test can't fail: it still passed with ${erased}.`;
+      return `This test can't fail: it still passed on a page without ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'}.`;
     case 'rejected':
       return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
     case 'proven':

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, ProgressBar, Heading,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, ProgressBar, Heading, Strike,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { STATE, ago, headline, nextStep } from './verdict.js';
+import { STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
 
 const RULES = [
   { value: 'any', label: 'Any proof' },
@@ -228,7 +228,12 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
           <Lozenge appearance={st.appearance} isBold>{st.label}</Lozenge>
           <Text><Em>Criterion {row.id}</Em></Text>
         </Inline>
-        <Heading size="small">{row.text}</Heading>
+        {strikeOf(row) ? (
+          <Stack space="space.050">
+            <Text><Strong>{strikeOf(row).before}</Strong><Strike><Strong>{strikeOf(row).words}</Strong></Strike><Strong>{strikeOf(row).after}</Strong></Text>
+            {strikeOf(row).note && <Text><Em>{strikeOf(row).note}</Em></Text>}
+          </Stack>
+        ) : <Heading size="small">{row.text}</Heading>}
         <Stack space="space.050">
           <Text>{headline(row)}</Text>
           {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
