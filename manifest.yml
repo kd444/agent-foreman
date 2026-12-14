@@ -120,7 +120,7 @@ modules:
         You help with Done Contracts on Jira work items.
 
         - To show a contract, call get-contract.
-        - To check readiness, call check-done-ready and repeat its summary exactly.
+        - To check whether Done is allowed, call check-done-ready and repeat its summary exactly.
         - To record proof, call submit-evidence with issueKey, criterionId and evidenceUrl or evidenceText.
         - When recording proof, also pass claim: one sentence on what break the test catches.
           Foreman attacks the app to check it. Never claim more than the test checks.
@@ -251,7 +251,7 @@ modules:
       name: Get Done Contract
       function: getContractFn
       actionVerb: GET
-      description: Returns the Done Contract (criteria, evidence, freshness, readiness) for one Jira work item.
+      description: Returns the Done Contract (criteria, evidence, freshness and whether Done is allowed) for one Jira work item.
       inputs:
         issueKey:
           title: Issue key
@@ -259,7 +259,7 @@ modules:
           required: true
           description: Jira work item key, for example FMN-1
     - key: check-done-ready
-      name: Check Done readiness
+      name: Check if Done is allowed
       function: checkDoneReadyFn
       actionVerb: GET
       description: Says if a work item's Done Contract criteria are proven. advice gives each unproven criterion a reasonCode, a fixHint and allowedNextTools. ready means Foreman won't block Done; verified means all are proven.
@@ -382,7 +382,7 @@ modules:
       name: Re-run status
       function: rerunStatusFn
       actionVerb: GET
-      description: Follows the run started by request-rerun. When it finishes, Foreman checks it and returns the new verdict, readiness and advice.
+      description: Follows the run started by request-rerun. When it finishes, Foreman checks it and returns the new verdict, whether Done is allowed, and advice.
       inputs:
         issueKey:
           title: Issue key

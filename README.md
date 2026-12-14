@@ -172,7 +172,7 @@ Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-conf
 | Path | What it is |
 | --- | --- |
 | `src/contract.js` | Done Contracts in Forge storage: criteria, evidence, test approval, versions |
-| `src/readiness.js`, `src/contractRows.js` | Verdicts and readiness (pure) |
+| `src/readiness.js`, `src/contractRows.js` | Verdicts and whether Done is allowed (pure) |
 | `src/gate.js`, `src/gateLogic.js`, `src/workflows.js` | The Done gate and attaching it to a project's workflows |
 | `src/verify/` | Reads Foreman Verify runs from GitHub: jobs, logs, blobs, attacks, recordings (`snap.js`), dispatch for Re-run |
 | `src/actions.js`, `src/access.js`, `src/advice.js`, `src/activity.js` | Agent actions, their permission check, the fix advice, and the activity log |
