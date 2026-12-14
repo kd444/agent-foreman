@@ -432,6 +432,10 @@ modules:
           type: string
           required: true
           description: Jira work item key
+  # On uninstall, take the Done gate back out of every workflow Foreman added it to.
+  preUninstall:
+    - key: foreman-remove-gates
+      function: preUninstallFn
   scheduledTrigger:
     - key: foreman-dependency-sweep
       function: driftSweepFn
@@ -490,6 +494,8 @@ modules:
       handler: index.projectHandler
     - key: driftSweepFn
       handler: index.driftSweep
+    - key: preUninstallFn
+      handler: index.preUninstall
     - key: polygraphResolver
       handler: index.polygraphHandler
     - key: specResolverFn

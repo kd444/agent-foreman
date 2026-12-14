@@ -15,7 +15,7 @@ That is the whole idea. Everything below is depth: the other demo items, how to 
 ## Before you start
 
 - **You need:** a Jira Cloud site where you are a site admin (a free site works for everything except the Rovo agent, which needs a plan that includes Rovo). Team-managed and company-managed projects both work.
-- **Uninstalling:** Load demo adds Foreman's Done gate to the demo project's workflow. Before you uninstall, remove it: Agent Foreman admin page → **Protected projects** → pick the project → **Remove gate**. If the app is gone first, Jira can't ask it, and moves to Done in that workflow stay blocked.
+- **Uninstalling:** Load demo adds Foreman's Done gate to the demo project's workflow. When you uninstall, Foreman takes the gate back out of every workflow it added it to. If Done is still blocked afterwards, remove the Agent Foreman validator and condition from that workflow's Done transition (or, before uninstalling, use admin page → **Protected projects** → **Remove gate**).
 - **Admin page:** Jira settings (gear) → **Apps** → **Agent Foreman**. It opens on the **Guided tour** tab.
 - **Where to look on a work item:**
   - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
