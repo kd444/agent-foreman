@@ -22,7 +22,8 @@ test('API attack: strikes the promised value and names the change', () => {
   const s = strikeOf(row);
   assert.equal(s.words, '2000');
   assert.ok(s.after.startsWith('`'));
-  assert.equal(s.note, "Foreman changed $.refundedCents from 2000 to 4001. The agent's test still passed.");
+  assert.equal(s.to, '4001');
+  assert.equal(headline(row), "This test can't fail: Foreman changed $.refundedCents in the API's answer from 2000 to 4001, and it still passed.");
 });
 
 test('nothing to strike: not hollow, skipped test, or no phrase', () => {

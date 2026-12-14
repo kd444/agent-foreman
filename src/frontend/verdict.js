@@ -37,7 +37,7 @@ export const strikeOf = (row) => {
     const to = String(api.to).replace(/^"|"$/g, '');
     const i = text.lastIndexOf(from);
     if (i < 0) return null;
-    return { before: text.slice(0, i), words: from, after: text.slice(i + from.length), note: `Foreman changed ${api.jsonPath || 'the value'} from ${from} to ${to}. The agent's test still passed.` };
+    return { before: text.slice(0, i), words: from, after: text.slice(i + from.length), note: null, to };
   }
   const phrase = quotedPhrase(text);
   const i = phrase ? text.indexOf(phrase) : -1;
@@ -64,7 +64,12 @@ export const headline = (row) => {
   switch (row.state) {
     case 'hollow':
       if (row.evidence?.verification?.details?.hollow?.skipped) return "This test can't fail: it is skipped (test.skip or test.fixme), so it passes whatever the app does.";
-      if (row.hollow?.mode === 'api') return "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
+      if (row.hollow?.mode === 'api') {
+        const m = row.evidence?.verification?.details?.apiMutation;
+        return m?.from != null
+          ? `This test can't fail: Foreman changed ${m.jsonPath || 'the value'} in the API's answer from ${String(m.from).replace(/^"|"$/g, '')} to ${String(m.to).replace(/^"|"$/g, '')}, and it still passed.`
+          : "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
+      }
       return `This test can't fail: it still passed on a page without ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'}.`;
     case 'rejected':
       return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
