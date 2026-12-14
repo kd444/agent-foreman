@@ -24,6 +24,8 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 
 **What we measured ourselves** (we built and graded the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) ourselves, with bugs planted on purpose): Foreman's verdict matched the planted bug on 140 of 140 judged tests and raised no false alarm on 122 honest tests. Most hollow tests in it are controls we wrote: the Claude agents mostly wrote honest tests, including under pressure. Real hollow behaviour did show up when an agent was asked to fix a failing test: 1 of 30 Claude healers weakened its test to green, and **Playwright's own test healer** skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW.
 
+**On Playwright's own AI-written tests.** Playwright ships an example whose 24 tests were written by its AI test agents ([examples/todomvc](https://github.com/microsoft/playwright/tree/5b2e4316f09a0dd4f2284ada2fbbbdd5eac1efb2/examples/todomvc)). Its plan promises that clicking *Clear completed* removes the completed todos. Foreman made that button do nothing, and Playwright's test still passed: [HOLLOW](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). With three added checks the test [fails when the button is dead](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703): PROVEN. In Jira, Foreman refused to let anyone approve the original test, and allowed Done only once the stronger test was merged. Code and steps: [kd444/foreman-todomvc](https://github.com/kd444/foreman-todomvc).
+
 **On MDN's code, not ours.** In [our fork](https://github.com/kd444/todo-react) of [MDN's React todo app](https://github.com/mdn/todo-react) (app unchanged) we added the kit and one promise: *after adding a task named Buy milk, the list heading reads '4 tasks remaining'*. A test that only checks the new task appears: [CI fails it as hollow](https://github.com/kd444/todo-react/actions/runs/49372709505). A test that asserts the heading: [passes, and fails once the heading is erased](https://github.com/kd444/todo-react/actions/runs/49372711734). Setup took about 20 minutes. Foreman's verifier reads these two runs as HOLLOW and PROVEN.
 
 **How it differs from what exists.** Mutation testing (Stryker, PIT) asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box; Rovo Dev's acceptance-criteria review reads the PR. Foreman runs the test and breaks the app.
@@ -32,7 +34,7 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 
 1. **Done Contract.** Each work item lists its promises. Each is bound to a test a person approved, pinned by its exact file contents (git blob SHA).
 2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. The board, REST, Rovo, Automation and MCP all hit the same gate, and if Foreman can't be asked, Done is refused.
-3. **Foreman attacks the test.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), or the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``).
+3. **Foreman attacks the test.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``), or the button the promise names made to do nothing (`clicking 'Clear completed' removes them`).
 4. **Verdict in Jira.** Foreman reads the run through GitHub's API. **Proof Replay** flips the real app against Foreman's broken copy with the agent's real result pinned (PASSED on both), plays the run's recording, and lists every attack.
 
 | Verdict | Meaning |
@@ -78,12 +80,13 @@ Every call lands on the work item's **Activity** log with the route and the Jira
 
 Any repo with Playwright tests in GitHub Actions: copy two paths and write one test per promise ([how](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md)).
 
-**What it can't do yet:** Playwright on GitHub Actions only (npm or yarn; one app origin). Promises that aren't visible text or a JSON value, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Foreman proves a test would notice its promise breaking, not that it catches every bug. A Jira admin can still remove the gate from a workflow. Bitbucket Pipelines and Cypress are roadmap.
+**What it can't do yet:** Playwright on GitHub Actions only (npm or yarn; one app origin). Promises that aren't visible text, a JSON value or a button to click, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Foreman proves a test would notice its promise breaking, not that it catches every bug. A Jira admin can still remove the gate from a workflow. Bitbucket Pipelines and Cypress are roadmap.
 
 ## More
 
 - [JUDGES.md](JUDGES.md): install, the guided tour, and every story step by step
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): diagrams, Forge modules and scopes, security model, code layout, develop
+- [kd444/foreman-todomvc](https://github.com/kd444/foreman-todomvc): Playwright's own AI-written TodoMVC test, found hollow and fixed, end to end in Jira
 - [kd444/foreman-demo-app](https://github.com/kd444/foreman-demo-app): the demo storefront, the Foreman Verify workflow and kit, the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) and the saved CI evidence
 
 MIT license.
