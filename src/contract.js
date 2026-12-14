@@ -206,11 +206,12 @@ export const rerunCriterion = async (issueKey, criterionId, actor, opts = {}) =>
   const since = new Date().toISOString();
   // A per-run id in the run's title, so two people re-running at once each follow their own run.
   const runId = `${issueKey}-${criterionId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId, runId }, { token: (await githubToken(approval.repo, fetch)) });
+  // Only this criterion's approved test runs, when the branch's workflow can be told so.
+  const dispatched = await dispatchForemanVerify({ repo: approval.repo, ref, criterionId, runId, onlyTest: criterionId }, { fetch, token: (await githubToken(approval.repo, fetch)) });
   if (dispatched.error) return dispatched;
   contract.history.push({
     at: since, actor, event: 'verify-dispatched', criterionId,
-    repo: dispatched.repo, ref: dispatched.ref, actionsUrl: dispatched.actionsUrl,
+    repo: dispatched.repo, ref: dispatched.ref, actionsUrl: dispatched.actionsUrl, onlyTest: dispatched.onlyTest || null,
   });
   contract.pendingRuns = { ...(contract.pendingRuns || {}), [criterionId]: { repo: dispatched.repo, ref: dispatched.ref, since, actor, runId: dispatched.runId || null } };
   await saveContract(contract);

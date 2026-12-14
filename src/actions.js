@@ -123,7 +123,7 @@ const requestRerunImpl = async (payload, context) => {
   const r = await rerunCriterion(issueKey, criterionId, actor, branch ? { ref: branch } : {});
   if (r.error) return r;
   return {
-    ok: true, issueKey, criterionId, ref: r.ref, actionsUrl: r.actionsUrl,
+    ok: true, issueKey, criterionId, ref: r.ref, actionsUrl: r.actionsUrl, ...(r.onlyTest ? { onlyTest: r.onlyTest } : {}),
     next: 'Call rerun-status every 30 seconds or so; a run usually takes 2 to 3 minutes.',
     // Said up front, so an agent that just strengthened its test isn't surprised by REJECTED.
     ...(branch ? { note: 'Foreman runs the approved test. If your branch changes that test, the run is rejected until a person approves the new version in the Jira Done Contract panel; agents cannot approve tests.' } : {}),

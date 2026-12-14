@@ -106,3 +106,73 @@ test('dispatchForemanVerify: one retry when GitHub answers 5xx', async () => {
   assert.equal(r.ok, true);
   assert.equal(n, 2);
 });
+
+import { declaredInputs } from '../src/verify/dispatch.js';
+
+const WORKFLOW = `name: Foreman Verify
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      foreman_run_id:
+        description: Set by Agent Foreman
+        required: false
+        type: string
+      criterion:   # only this test
+        description: Only this criterion test
+        type: string
+permissions:
+  contents: read
+`;
+
+test('declaredInputs: reads the workflow_dispatch input names', () => {
+  assert.deepEqual(declaredInputs(WORKFLOW), ['foreman_run_id', 'criterion']);
+  assert.deepEqual(declaredInputs('on:\n  workflow_dispatch:\n  push:\n'), []);
+  assert.deepEqual(declaredInputs('on:\n  push:\n'), []);
+  assert.deepEqual(declaredInputs(''), []);
+});
+
+// GitHub stub: serves the workflow file (or a status) and records each dispatch body.
+const ghStub = (workflow) => {
+  const sent = [];
+  const fetch = async (url, opts = {}) => {
+    if (url.includes('/contents/')) {
+      return typeof workflow === 'number' ? { status: workflow, text: async () => '' } : { status: 200, text: async () => workflow };
+    }
+    const body = JSON.parse(opts.body);
+    sent.push(body);
+    return { status: body.inputs && !String(workflow).includes('foreman_run_id') && typeof workflow === 'string' ? 422 : 204, text: async () => '' };
+  };
+  return { fetch, sent };
+};
+
+test('dispatchForemanVerify: runs only the one test when the workflow declares `criterion`', async () => {
+  const gh = ghStub(WORKFLOW);
+  const r = await dispatchForemanVerify({ repo: 'acme/shop', ref: 'main', criterionId: 'C1', runId: 'FMN-1-C1-x', onlyTest: 'c1' }, { fetch: gh.fetch, token: 't' });
+  assert.equal(r.ok, true);
+  assert.equal(r.onlyTest, 'C1');
+  assert.deepEqual(gh.sent[0].inputs, { foreman_run_id: 'FMN-1-C1-x', criterion: 'C1' });
+});
+
+test('dispatchForemanVerify: leaves `criterion` out when the branch workflow lacks it', async () => {
+  const gh = ghStub(WORKFLOW.replace(/      criterion:[\s\S]*?type: string\n/, ''));
+  const r = await dispatchForemanVerify({ repo: 'acme/shop', ref: 'old', criterionId: 'C1', runId: 'FMN-1-C1-y', onlyTest: 'C1' }, { fetch: gh.fetch, token: 't' });
+  assert.equal(r.ok, true);
+  assert.equal(r.onlyTest, undefined);
+  assert.deepEqual(gh.sent[0].inputs, { foreman_run_id: 'FMN-1-C1-y' });
+});
+
+test('dispatchForemanVerify: a workflow with no inputs gets a plain dispatch after the 422', async () => {
+  const gh = ghStub('on:\n  workflow_dispatch:\n');
+  const r = await dispatchForemanVerify({ repo: 'acme/shop', ref: 'old', runId: 'FMN-1-C1-z', onlyTest: 'C1' }, { fetch: gh.fetch, token: 't' });
+  assert.equal(r.ok, true);
+  assert.equal(r.runId, undefined);
+  assert.deepEqual(gh.sent.map((b) => b.inputs || null), [{ foreman_run_id: 'FMN-1-C1-z' }, null]);
+});
+
+test('dispatchForemanVerify: an unreadable workflow still asks for the one test', async () => {
+  const gh = ghStub(404);
+  const r = await dispatchForemanVerify({ repo: 'acme/shop', ref: 'main', onlyTest: 'C2' }, { fetch: gh.fetch, token: 't' });
+  assert.equal(r.onlyTest, 'C2');
+  assert.deepEqual(gh.sent[0].inputs, { criterion: 'C2' });
+});

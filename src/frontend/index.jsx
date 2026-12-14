@@ -520,7 +520,7 @@ const App = () => {
       return;
     }
     setMsg(null);
-    setLive({ criterionId, ref: r.ref, phase: 'queued', runUrl: null, startedAt: Date.now() });
+    setLive({ criterionId, ref: r.ref, only: r.onlyTest || null, phase: 'queued', runUrl: null, startedAt: Date.now() });
     load();
   };
   // Follow a live Foreman Verify run until it finishes, then show its verdict (the panel reloads).
@@ -575,7 +575,7 @@ const App = () => {
       {live && !['done'].includes(live.phase) && (
         <SectionMessage appearance={live.phase === 'lost' || live.phase === 'timeout' ? 'warning' : 'information'} title={`Re-running ${live.criterionId} in GitHub Actions`}>
           <Text>
-            {live.phase === 'queued' && `Foreman Verify was started on ${live.ref}. Waiting for GitHub to pick it up...`}
+            {live.phase === 'queued' && `Foreman Verify was started on ${live.ref}${live.only ? `, for ${live.only}'s approved test only` : ''}. Waiting for GitHub to pick it up...`}
             {live.phase === 'running' && 'The approved test is running now, then Foreman sabotages the page and runs it again. This usually takes 2 to 3 minutes. This panel updates by itself.'}
             {live.phase === 'lost' && 'GitHub never started the run. Try Re-run again in a minute.'}
             {live.phase === 'timeout' && 'Still running after 10 minutes. Open the run, then press More for this work item, then Refresh, when it finishes.'}

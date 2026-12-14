@@ -6,10 +6,53 @@ const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const REF_RE = /^[\w./-]+$/;
 
 /**
+ * The workflow_dispatch input names a workflow file declares, e.g. ['foreman_run_id', 'criterion'].
+ * A small reader for this one shape of YAML (block mappings, two-space or any consistent indent). Pure.
+ */
+export const declaredInputs = (yaml) => {
+  const lines = String(yaml || '').split('\n').map((l) => l.replace(/\s+#.*$/, '').replace(/\s+$/, ''));
+  const indent = (l) => l.match(/^ */)[0].length;
+  const start = lines.findIndex((l) => /^\s*workflow_dispatch:\s*$/.test(l));
+  if (start < 0) return [];
+  const base = indent(lines[start]);
+  const names = [];
+  let inputsAt = -1;
+  let childAt = -1;
+  for (const l of lines.slice(start + 1)) {
+    if (!l.trim()) continue;
+    const at = indent(l);
+    if (at <= base) break;
+    if (inputsAt < 0) {
+      if (/^\s*inputs:\s*$/.test(l)) inputsAt = at;
+      continue;
+    }
+    if (at <= inputsAt) break;
+    if (childAt < 0) childAt = at;
+    const m = at === childAt && l.match(/^\s*([\w-]+):/);
+    if (m) names.push(m[1]);
+  }
+  return names;
+};
+
+/** Reads the Foreman Verify workflow on `ref` and returns its dispatch inputs, or null if it can't tell. */
+export const workflowInputs = async ({ repo, ref }, { fetch: fetchFn, token }) => {
+  try {
+    const [owner, name] = repo.split('/');
+    const res = await fetchFn(`https://api.github.com/repos/${owner}/${name}/contents/${WORKFLOW_PATH}?ref=${encodeURIComponent(ref)}`, {
+      headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'agent-foreman-forge-app', 'X-GitHub-Api-Version': '2022-11-28', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if (res.status !== 200) return null;
+    return declaredInputs(await res.text());
+  } catch {
+    return null;
+  }
+};
+
+/**
  * `runId` (optional) is sent as the workflow's foreman_run_id input and ends up in the run's title,
  * so findDispatchedRun can pick out exactly this run. Branches whose workflow predates that input
  * reject it (422); then the dispatch is retried without it and `runId` is dropped from the result.
- * @param {{ repo: string, ref?: string, criterionId?: string, runId?: string }} args
+ * @param {{ repo: string, ref?: string, criterionId?: string, runId?: string, onlyTest?: string }} args
  * @param {{ fetch?: typeof fetch, token?: string|null }} deps
  * @returns {Promise<{ ok: true, repo: string, ref: string, workflow: string, criterionId?: string, actionsUrl: string } | { error: string }>}
  */
@@ -25,7 +68,7 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onl
   const fetchFn = deps.fetch || fetch;
   const [owner, name] = cleanRepo.split('/');
   const url = `https://api.github.com/repos/${owner}/${name}/actions/workflows/${encodeURIComponent(WORKFLOW_PATH.split('/').pop())}/dispatches`;
-  // Full matrix run; criterionId is only for the panel message / history.
+  // criterionId is for the panel message and history; onlyTest decides what the run tests.
   const cleanRunId = runId && /^[\w-]{1,64}$/.test(String(runId)) ? String(runId) : null;
   const post = (body) => fetchFn(url, {
     method: 'POST',
@@ -45,12 +88,19 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onl
     return first.status >= 500 ? post(body) : first;
   };
   let sentRunId = cleanRunId;
-  // onlyTest (for example "C5") narrows the run to one criterion test (workflow input `criterion`).
-  const only = onlyTest && /^C\d{1,3}$/i.test(String(onlyTest)) ? String(onlyTest).toUpperCase() : null;
+  // onlyTest (for example "C5") narrows the run to that criterion's approved test (workflow input
+  // `criterion`). Left out when the workflow on that branch is read and doesn't declare it, so a
+  // branch whose workflow predates the input still gets a full run. If the file can't be read, it
+  // is sent, and a refused dispatch (422) is retried without inputs as before.
+  const wanted = onlyTest && /^C\d{1,3}$/i.test(String(onlyTest)) ? String(onlyTest).toUpperCase() : null;
+  const declared = wanted ? await workflowInputs({ repo: cleanRepo, ref: cleanRef }, { fetch: fetchFn, token }) : null;
+  const only = wanted && (declared === null || declared.includes('criterion')) ? wanted : null;
   const inputs = { ...(cleanRunId ? { foreman_run_id: cleanRunId } : {}), ...(only ? { criterion: only } : {}) };
   let res = await send(Object.keys(inputs).length ? { ref: cleanRef, inputs } : { ref: cleanRef });
+  let sentOnly = only;
   if (res.status === 422 && Object.keys(inputs).length) {
     sentRunId = null;
+    sentOnly = null;
     res = await send({ ref: cleanRef });
   }
 
@@ -62,6 +112,7 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onl
       workflow: WORKFLOW_PATH,
       criterionId: id || undefined,
       runId: sentRunId || undefined,
+      onlyTest: sentOnly || undefined,
       actionsUrl: `https://github.com/${cleanRepo}/actions/workflows/${WORKFLOW_PATH.split('/').pop()}`,
     };
   }
