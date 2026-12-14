@@ -316,7 +316,7 @@ export const chainOf = (row, line) => {
   const tried = (line?.attacks || []).filter((a) => !a.supporting && a.result !== 'skipped');
   if (tried.length) {
     const missed = tried.filter((a) => a.result === 'missed');
-    out.push({ kind: 'attacked', at: ev?.verification?.checkedAt || null, what: missed.length ? `Foreman broke the app ${tried.length} ways; the test stayed green ${missed.length === 1 ? 'once' : `${missed.length} times`}` : `Foreman broke the app ${tried.length} ways; the test caught every one`, bad: missed.length > 0 });
+    out.push({ kind: 'attacked', at: ev?.verification?.checkedAt || null, what: `Foreman broke the app ${tried.length === 1 ? 'one way' : `${tried.length} ways`}; ${missed.length ? `the test stayed green ${missed.length === 1 ? 'once' : `${missed.length} times`}` : tried.length === 1 ? 'the test caught it' : 'the test caught every one'}`, bad: missed.length > 0 });
   }
   if (row?.challenge) {
     out.push({ kind: 'challenged', at: row.challenge.at || null, who: person(row.challenge.challengedBy?.accountId), what: `Challenged: ${row.challenge.reason || 'no reason given'}`, bad: true });
