@@ -218,3 +218,11 @@ test("A's real samples: erased promise (w=0) still gets a visible box; no box wh
   const noop = normalizeReplay(JSON.parse(fs.readFileSync(new URL('witness-noop.json', dir), 'utf8')));
   assert.ok(noop.attacks.filter((a) => a.kind !== 'crosswire').every((a) => !a.witness?.box));
 });
+
+test('API fix asserts a number when the stored value is numeric text', () => {
+  const c = contract([{ id: 'C1', text: 'Refund `POST /api/refund $.refundedCents == 2000`' }], {
+    C1: ev({ status: 'rejected', checkerVersion: CV, details: { runId: 3, hollow: { mode: 'api' }, apiMutation: { jsonPath: '$.refundedCents', from: '2000', to: '4001' }, counterTakes: [{ mode: 'api', conclusion: 'failure' }] } }),
+  });
+  const line = stripModel(rowsFor(c)).lines[0];
+  assert.match(line.fixes[0].fix, /\.refundedCents\)\.toBe\(2000\)$/);
+});

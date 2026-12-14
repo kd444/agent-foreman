@@ -97,6 +97,9 @@ export const promiseOf = (text) => {
   const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/'([^']{2,80})'|"([^"]{2,80})"|“([^”]{2,80})”/);
   return m ? m[1] || m[2] || m[3] : null;
 };
+// A JS literal for an expected value: numeric text becomes a number (the API answers 2000, and the
+// stored mutation may say "2000"); anything else is JSON.
+const literal = (v) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : JSON.stringify(v));
 const q = (v) => `'${String(v).replace(/'/g, "\\'")}'`;
 
 /**
@@ -284,7 +287,7 @@ export const lineFor = (row, replayRaw = null) => {
   const verdict = verdictOf(row, replay);
   const attacks = replay?.attacks?.length ? replay.attacks : attacksFromDetails(d);
   const phrase = replay?.phrase || promiseOf(row.text);
-  const api = d.apiMutation ? { field: String(d.apiMutation.jsonPath || d.apiMutation.path || '').replace(/^\$\./, '') || null, want: d.apiMutation.from != null ? JSON.stringify(d.apiMutation.from) : null } : {};
+  const api = d.apiMutation ? { field: String(d.apiMutation.jsonPath || d.apiMutation.path || '').replace(/^\$\./, '') || null, want: d.apiMutation.from != null ? literal(d.apiMutation.from) : null } : {};
   const fixes = attacks.map((a) => ({ id: a.id, attack: SHORT[a.kind] || a.kind, fix: fixFor(a, { phrase, ...api }) })).filter((f) => f.fix);
   return {
     id: row.id,
