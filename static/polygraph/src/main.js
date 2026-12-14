@@ -7,6 +7,7 @@ const VB_W = 1000;
 const VB_H = 64;
 const MID = 34;
 const WRITE_S = 1.1; // seconds the pen takes to cross the paper
+const STILL = new URLSearchParams(location.search).has('still');
 const REDUCED = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -267,7 +268,8 @@ export const render = (m, replayTape = false) => {
 // The tape rolls when the strip comes on screen (a panel below the fold waits for the reader). The
 // finished picture is the CSS default, so a frame that never gets to play still shows every verdict.
 const rollTape = (sheet, onRoll) => {
-  if (REDUCED || !('IntersectionObserver' in window)) return;
+  // ?still: the finished picture only (screenshots and video stills).
+  if (REDUCED || STILL || !('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver((entries) => {
     // Start only once the browser is really painting this frame (two animation frames): a
     // throttled frame never gets there and keeps the finished picture instead of a frozen first frame.
@@ -296,12 +298,12 @@ const frame = (src, label, cls, box = null, ringLabel = null) => {
   if (!src) shot = h('div', { class: 'noframe' }, 'no frame');
   else if (box) {
     shot = h('div', { class: 'shot', style: `aspect-ratio:${box.vw} / ${box.vh}` },
-      h('img', { src, alt: `${label} screenshot`, loading: 'lazy' }),
+      h('img', { src, alt: `${label} screenshot` }),
       h('span', {
         class: 'ring', 'aria-hidden': 'true',
         style: `left:${(box.x / box.vw) * 100}%;top:${(box.y / box.vh) * 100}%;width:${(box.w / box.vw) * 100}%;height:${(box.h / box.vh) * 100}%`,
       }, ringLabel ? h('i', {}, ringLabel) : null));
-  } else shot = h('img', { src, alt: `${label} screenshot`, loading: 'lazy' });
+  } else shot = h('img', { src, alt: `${label} screenshot` });
   return h('figure', { class: `frame ${cls}` }, shot, h('figcaption', {}, label));
 };
 
