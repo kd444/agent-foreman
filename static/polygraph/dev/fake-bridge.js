@@ -45,7 +45,9 @@ const REPLAYS = {
 const CHECKOUT = snaps['46197129899:6a562da1156d'] || {};
 const FRAMES = { C1: { real: CHECKOUT.real, attacked: null }, C2: { real: CHECKOUT.real, attacked: CHECKOUT.sabotaged }, C3: { real: CHECKOUT.real, attacked: null } };
 const params = new URLSearchParams(location.search);
-if (params.get('theme') === 'dark') document.documentElement.setAttribute('data-color-mode', 'dark');
+if (params.get('theme') === 'dark') { document.documentElement.setAttribute('data-color-mode', 'dark'); document.documentElement.style.background = '#1d2125'; }
+// Preview at a real issue-panel width with ?w=320 (Jira's right column is about 300–400 px).
+if (params.get('w')) document.body.style.maxWidth = `${Number(params.get('w'))}px`;
 
 export const invoke = async (name, payload) => {
   await new Promise((r) => setTimeout(r, 120));

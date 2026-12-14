@@ -11,8 +11,6 @@
     "build:strip": "node scripts/build-polygraph.mjs && node scripts/build-polygraph.mjs --preview"
   },
   "devDependencies": {
-    "@fontsource/big-shoulders-stencil-display": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
     "esbuild": "^0.28.2",
     "eslint": "^8.56.0",
     "eslint-plugin-react": "^7.37.5",
