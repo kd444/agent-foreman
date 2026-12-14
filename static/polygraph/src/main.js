@@ -233,6 +233,46 @@ const oneTimelineView = (line, tl, people = {}) => {
   return h('div', { class: 'timeline' }, bits.length ? h('p', { class: 'muted small' }, bits.join(' · ')) : null, list, more);
 };
 
+// The blink: one frame flipping between the real app and the copy Foreman broke, once a second,
+// with the agent's real CI result pinned. Same test, both pages, PASSED on both: the test is hollow.
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+let blinkTimer = null;
+const blinkView = (b, frames) => {
+  const tag = h('span', { class: 'bl-tag' });
+  const stage = b.kind === 'page'
+    ? h('div', { class: 'bl-stage' }, h('img', { alt: '' }))
+    : h('div', { class: 'bl-stage api' }, b.request ? h('div', { class: 'muted small' }, b.request) : null, h('code', { class: 'bl-json' }));
+  const sides = [b.a, b.b];
+  let side = 0;
+  const paint = () => {
+    const s = sides[side];
+    tag.textContent = s.label;
+    tag.className = `bl-tag ${side ? 'broken' : 'real'}`;
+    stage.classList.toggle('broken', side === 1);
+    if (b.kind === 'page') {
+      const img = stage.querySelector('img');
+      img.src = side ? frames.attacked : frames.real;
+      img.alt = `${s.label}. ${b.pinned}`;
+    } else {
+      stage.querySelector('.bl-json').textContent = `"${String(b.field || 'value').replace(/^\$\./, '')}": ${s.value}`;
+    }
+  };
+  const toggle = h('button', { class: 'link', type: 'button' });
+  const run = (on) => {
+    clearInterval(blinkTimer); blinkTimer = null;
+    if (on) blinkTimer = setInterval(() => { side = 1 - side; paint(); }, 1000);
+    toggle.textContent = on ? 'Pause' : 'Play';
+    toggle.onclick = () => run(!blinkTimer);
+  };
+  const flip = h('button', { class: 'link', type: 'button', onclick: () => { run(false); side = 1 - side; paint(); } }, 'Flip');
+  paint();
+  run(!reducedMotion());
+  return h('figure', { class: 'blink', 'aria-label': `${b.changed} ${b.pinned}` },
+    h('div', { class: 'bl-top' }, h('span', { class: 'bl-pass' }, b.pinned), tag),
+    stage,
+    h('figcaption', {}, h('span', {}, b.changed), h('span', { class: 'bl-ctl' }, toggle, flip)));
+};
+
 const replayView = (r) => {
   if (!r?.available) return h('p', { class: 'muted' }, r?.reason || 'Nothing to replay.');
   const { line, frames } = r;
@@ -256,7 +296,11 @@ const replayView = (r) => {
     hasShots ? h('button', { class: 'link', type: 'button', onclick: () => showShots() }, 'Show screenshots') : null);
   const showShots = () => media.replaceChildren(frameRow,
     frames?.reel ? h('button', { class: 'link', type: 'button', onclick: () => showReel() }, 'Play the recording') : null);
-  if (frames?.reel) showReel();
+  const others = () => h('span', { class: 'bl-more' },
+    frames?.reel ? h('button', { class: 'link', type: 'button', onclick: () => { clearInterval(blinkTimer); showReel(); } }, 'Play the recording') : null,
+    hasShots ? h('button', { class: 'link', type: 'button', onclick: () => { clearInterval(blinkTimer); showShots(); } }, 'Show screenshots') : null);
+  if (r.blink) media.replaceChildren(blinkView(r.blink, frames || {}), others());
+  else if (frames?.reel) showReel();
   else if (hasShots) showShots();
   else media.replaceChildren(h('p', { class: 'muted boxed' }, r.framesReason && frames == null ? r.framesReason : 'This proof has no screenshots (an API test), so the replay is the attack record below.'));
   return h('div', { class: 'rp' },

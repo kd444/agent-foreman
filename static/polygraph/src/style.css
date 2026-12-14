@@ -184,3 +184,19 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-
 .media { display: grid; gap: 6px; margin-bottom: 12px; }
 .media > .link { justify-self: start; }
 .media .reel { display: block; width: 100%; max-height: 320px; object-fit: contain; object-position: top left; border: 1px solid var(--border); border-radius: 4px; background: #fff; }
+
+/* The blink: one frame, real app <-> Foreman's broken copy, the agent's result pinned */
+.blink { margin: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--ds-surface, #fff); }
+/* Two fixed rows (result, then side) so the picture never jumps when the label changes. */
+.bl-top { display: grid; justify-items: start; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 16px; font-weight: 600; }
+.bl-tag { padding: 0 6px; border-radius: 3px; }
+.bl-tag.real, .bl-pass { background: var(--ds-background-success, #DCFFF1); color: var(--ds-text-success, #216E4E); }
+.bl-tag.broken { background: var(--ds-background-danger, #FFECEB); color: var(--ds-text-danger, #AE2E24); }
+.bl-pass { padding: 0 6px; border-radius: 3px; }
+.bl-stage { position: relative; outline: 3px solid transparent; outline-offset: -3px; }
+.bl-stage.broken { outline-color: var(--ds-border-danger, #C9372C); }
+.bl-stage img { background: #fff; display: block; width: 100%; max-height: 320px; object-fit: contain; object-position: top center; }
+.bl-stage.api { padding: 14px 12px; display: grid; gap: 6px; }
+.bl-json { font-size: 18px; line-height: 24px; }
+.blink figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; }
+.bl-ctl, .bl-more { display: inline-flex; gap: 12px; }

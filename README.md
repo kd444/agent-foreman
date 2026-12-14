@@ -22,7 +22,7 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 1. **Done Contract.** Each work item lists its acceptance criteria. Each criterion is bound to a test a person approved, pinned by its git blob SHA.
 2. **Done gate.** A Jira workflow validator refuses Done until every criterion is PROVEN. The board, REST, Rovo and MCP all hit the same gate, and it fails closed.
 3. **Foreman attacks the proof.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), or the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``). A test that still passes never checked the promise.
-4. **Verdict in Jira.** The app reads the run through GitHub's API and shows the verdict. **Proof Replay** plays the run's own recording, lists every attack, and keeps one timeline of the promise's life. No LLM decides a verdict.
+4. **Verdict in Jira.** The app reads the run through GitHub's API and shows the verdict. **Proof Replay** flips the real app against Foreman's broken copy with the agent's real result pinned (PASSED on both), plays the run's own recording, lists every attack, and keeps one timeline of the promise's life. No LLM decides a verdict.
 
 | Verdict | Meaning |
 | --- | --- |

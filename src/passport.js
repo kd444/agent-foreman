@@ -71,9 +71,9 @@ export const passportModel = ({ demo, events }, site = '') => {
     {
       n: 1, id: 'hollow', title: "A hollow proof can't reach Done", ticket: r.hollow, url: browse(r.hollow),
       try: [`Open ${r.hollow} and drag it to Done (or use the status button).`],
-      see: "Jira refuses: \"Blocked by Agent Foreman… C1 (hollow proof)\". The agent's test passed, but it still passed with '$80.00' erased from the page.",
+      see: "Jira refuses: \"Blocked by Agent Foreman… C1 (hollow proof)\". The checkout reads $80.00 and the agent's test passed, but it still passed with '$80.00' erased from the page.",
       verify: [
-        { label: 'The attack in the CI log: search for FOREMAN-HOLLOW', url: gh(`${DEMO_REPO}/actions/runs/46196544196`) },
+        { label: 'The attack in the CI log: search for FOREMAN-HOLLOW', url: gh(`${DEMO_REPO}/actions/runs/46676250196`) },
         { label: "The agent's test: it only checks the API answer, never the total", url: gh(`${DEMO_REPO}/blob/0f49c672fee1661371a800a0505d018fb702ba47/tests/foreman/C5.spec.ts`) },
       ],
       stamp: stamp('done-refused'),
@@ -81,9 +81,9 @@ export const passportModel = ({ demo, events }, site = '') => {
     {
       n: 2, id: 'reel', title: 'See exactly what Foreman judged', ticket: r.hollow, url: browse(r.hollow),
       try: [`On ${r.hollow}, open View app actions, then Proof Replay, and select C1.`],
-      see: 'The real page and the page with "$80.00" erased, side by side. The total is $100.00, and the test passes on both: HOLLOW.',
+      see: 'The real page reading $80.00 and the same page with "$80.00" erased, flipping once a second. The agent\'s test passed on both: HOLLOW.',
       verify: [
-        { label: 'The same recordings, unedited: the saved CI artifact (video.webm and screenshots inside)', url: gh(`${DEMO_REPO}/blob/main/evidence/ci-artifacts/hollow-run46196544196-foreman-C5-6a562da1156d.zip`) },
+        { label: 'The same recordings, unedited: the saved CI artifact (video.webm and screenshots inside)', url: gh(`${DEMO_REPO}/blob/main/evidence/ci-artifacts/save20-hollow-fixed-run46676250196-foreman-C5-6a562da1156d.zip`) },
         { label: 'The script that records the replay', url: gh(`${DEMO_REPO}/blob/main/foreman/proof-reel.mjs`) },
       ],
       stamp: stamp('reel-viewed'),

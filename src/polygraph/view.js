@@ -392,6 +392,8 @@ export const lineFor = (row, replayRaw = null) => {
     artifact: replay?.artifact || (d.runId && row.hash12 ? `foreman-${d.testCriterionId || row.id}-${row.hash12}` : null),
     hasRun: Boolean(d.runId),
     stored: row.stored?.recordedAt || null,
+    phrase: phrase || null,
+    api: d.apiMutation ? { request: [d.apiMutation.method, d.apiMutation.path].filter(Boolean).join(' ') || null, field: d.apiMutation.jsonPath || null, from: literal(d.apiMutation.from), to: literal(d.apiMutation.to) } : null,
     attacks,
     fixes,
     beats: beatsOf(verdict, attacks, replay?.stability || null),
@@ -413,4 +415,35 @@ export const stripModel = (rows, replays = {}) => {
   const worst = [...lines].sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict))[0]?.verdict || null;
   const counts = Object.fromEntries(ORDER.map((v) => [v, lines.filter((l) => l.verdict === v).length]).filter(([, n]) => n));
   return { lines, total: lines.length, proven, worst, counts, doneAllowed: lines.length > 0 && proven === lines.length };
+};
+
+/**
+ * The blink: for a HOLLOW criterion, one frame that flips between the real app and the copy Foreman
+ * broke, with the agent's real CI result pinned (it passed on both). Pure: the page decides timing.
+ * `pagePair` says both screenshots exist. Null when there is nothing honest to flip.
+ */
+export const blinkOf = (line, pagePair = false) => {
+  if (line?.verdict !== 'HOLLOW') return null;
+  const lead = (line.attacks || []).find((a) => !a.supporting && a.result === 'missed');
+  if (!lead) return null;
+  const run = String(line.runUrl || '').match(/runs\/(\d+)/)?.[1] || null;
+  const pinned = `Agent's test: PASSED${run ? ` \u00b7 run ${run}` : ''}`;
+  if (lead.kind === 'api' && line.api?.from != null && line.api?.to != null) {
+    return {
+      kind: 'api', pinned, request: line.api.request, field: line.api.field,
+      a: { label: 'Real answer', value: line.api.from },
+      b: { label: 'Changed by Foreman', value: line.api.to },
+      changed: `${line.api.field || 'The value'}: ${line.api.from} \u2192 ${line.api.to}. The test passed on both.`,
+    };
+  }
+  if (lead.kind !== 'api' && pagePair) {
+    const p = line.phrase;
+    return {
+      kind: 'page', pinned,
+      a: { label: 'Real app' },
+      b: { label: p ? `\u201c${p}\u201d erased by Foreman` : 'Promise erased by Foreman' },
+      changed: p ? `\u201c${p}\u201d \u2192 erased. The test passed on both.` : 'The promised text \u2192 erased. The test passed on both.',
+    };
+  }
+  return null;
 };

@@ -8,7 +8,7 @@
 2. Jira settings (gear) → **Apps** → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 4. **Drag it to Done.** Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)`.
-5. Under the title, click the hexagon **View app actions** → **Proof Replay** → select **C1**. The recording plays the agent's test on the real checkout and on the checkout with "$80.00" erased. It passes on both, so it never checked the price: **HOLLOW**. The timeline below lists every run, test version and approval behind that verdict.
+5. Under the title, click the hexagon **View app actions** → **Proof Replay** → select **C1**. One frame flips once a second between the real checkout, which reads $80.00, and the same checkout with "$80.00" erased. Pinned above it: the agent's test PASSED, with the run number. It passed on both, so it never checked the price: **HOLLOW**. **Play the recording** shows the CI video. The timeline below lists every run, test version and approval behind that verdict.
 
 That is the whole idea. Everything below is depth: the other demo items, how to check each claim without trusting Foreman, and the other places Foreman shows up in Jira.
 
@@ -102,7 +102,7 @@ Every verdict is computed from GitHub's API when you add proof. No LLM decides a
 ## Where to see the evidence
 
 - **In the ticket:** each criterion in the Done Contract panel shows its state and the reason for the verdict. **More** → **Show details** has the link to the GitHub Actions run; a REJECTED criterion quotes the failing Playwright line and links **Open the CI job**.
-  - **Proof Replay** plays inside the ticket: the approved test's own CI recording, the real page next to the page with the promised text erased, looping. **Show screenshots** switches to the stills, with the changed element ringed. Below it: every attack and whether the test noticed, the one-line fix, and one timeline (runs, test versions, approvals).
+  - **Proof Replay** opens a HOLLOW proof on one frame that flips between the real app and the copy Foreman broke, with the agent's real CI result pinned (PASSED on both). For an API promise it flips the JSON field, for example `"refundedCents": 2000` and `4001`. **Play the recording** shows the approved test's own CI recording; **Show screenshots** switches to the stills, with the changed element ringed. Below it: every attack and whether the test noticed, the one-line fix, and one timeline (runs, test versions, approvals).
 - **In the run:** open the job `verify C5 criterion:<hash12>`. The steps are: Start dependencies (only when the app uses another repo) → Run criterion test → the attack steps (sabotaged page; mutated response, only for an API promise; base build) → Integrity check. The job is numbered after the test file (C5), not the Jira criterion (C1); the criterion hash in the job name ties them together.
 - **In the artifact:** at the bottom of the run page, download `foreman-C5-<hash12>`. Then run `npx playwright show-report playwright-report` to see the error, the steps, the screenshot, the video and the trace. You can also drop `trace.zip` on https://trace.playwright.dev.
 
@@ -148,7 +148,7 @@ Open **[Foreman demo] Refund API returns the full amount**. The criterion promis
 1. **HOLLOW.**
    - The agent's test only checked that the refund API answered 200.
    - Foreman changed `refundedCents` from 2000 to 4001 in the answer, and the test still passed.
-   - Proof Replay lists that attack: `$.refundedCents: 2000 → 4001`, test stayed green.
+   - Proof Replay flips `"refundedCents": 2000` against `4001` with the agent's test pinned PASSED, and lists that attack: `$.refundedCents: 2000 → 4001`, test stayed green.
 2. **More** → **Approve test** (main), then **More for this work item** → **Add proof by URL** `https://github.com/kd444/foreman-demo-app/actions/runs/46304386188`. This gives **PROVEN**: the reviewer's test failed once the amount changed.
 
 ## Healer watchdog: an edited test can't become the judge (about 1 minute)
@@ -193,7 +193,7 @@ None of these is needed for the 2-minute path. They put the same verdict where t
 ## Links
 
 - Overview: [README.md](README.md)
-- HOLLOW run: https://github.com/kd444/foreman-demo-app/actions/runs/46196544196
+- HOLLOW run (the agent's test on the fixed checkout): https://github.com/kd444/foreman-demo-app/actions/runs/46676250196
 - REJECTED run: https://github.com/kd444/foreman-demo-app/actions/runs/46196990438
 - PROVEN run (main): https://github.com/kd444/foreman-demo-app/actions/runs/46782320676
 - AWAITING-MERGE run (branch split-api): https://github.com/kd444/foreman-demo-app/actions/runs/46302394893

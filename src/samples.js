@@ -115,7 +115,10 @@ export const DEMO_CASES = [
     ],
     // The agent-written test as it was approved before the review (main at that time).
     test: { path: 'tests/foreman/C5.spec.ts', ref: '0f49c672fee1661371a800a0505d018fb702ba47' },
-    evidence: run('46196544196'),
+    // That same test (blob 3b4151a3) on the agent's FIXED checkout (branch agent/save20-hollow-fixed):
+    // the page reads $80.00, and the test still passes with "$80.00" erased. HOLLOW, and Proof
+    // Replay shows a real difference between the two pages.
+    evidence: run('46676250196'),
   },
   {
     summary: '[Foreman demo] Password reset shows a confirmation',

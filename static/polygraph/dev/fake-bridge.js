@@ -1,6 +1,6 @@
 // Preview only: stands in for @forge/bridge so the strip renders on fixture data in a plain browser.
 // Fixture rows go through the same view model as the real resolver (src/polygraph/view.js).
-import { stripModel, lineFor } from '../../../src/polygraph/view.js';
+import { stripModel, lineFor, blinkOf } from '../../../src/polygraph/view.js';
 import { lifeOf, strengthOf, oneTimeline } from '../../../src/polygraph/life.js';
 import snaps from '../../../src/generated/demoSnaps.js';
 
@@ -64,7 +64,8 @@ const REPLAYS = {
   ] },
 };
 // Checkout screenshots for the coupon criteria only: real run vs the run with the total erased.
-const CHECKOUT = snaps['46197129899:6a562da1156d'] || {};
+// The agent's SAVE20 test on the fixed checkout (HOLLOW, run 46676250196): $80.00 vs erased.
+const CHECKOUT = snaps['46676250196:6a562da1156d'] || {};
 const FRAMES = { C1: { real: CHECKOUT.real, attacked: null }, C2: { real: CHECKOUT.real, attacked: CHECKOUT.sabotaged, reel: CHECKOUT.reel || null }, C3: { real: CHECKOUT.real, attacked: null } };
 const params = new URLSearchParams(location.search);
 if (params.get('theme') === 'dark') { document.documentElement.setAttribute('data-color-mode', 'dark'); document.documentElement.style.background = '#1d2125'; }
@@ -79,7 +80,7 @@ export const invoke = async (name, payload) => {
     const line = lineFor({ ...row, testimony: TESTIMONY[row.id] || null }, REPLAYS[row.id] || null);
     const f = FRAMES[row.id] || null;
     const attackFrames = f?.attacked ? Object.fromEntries(line.attacks.filter((a) => a.kind === 'erase').map((a) => [a.id, f.attacked])) : {};
-    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, timeline: oneTimeline(line, row.id === 'C2' ? lifeOf(row, HISTORY, COMMITS) : null), frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
+    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, timeline: oneTimeline(line, row.id === 'C2' ? lifeOf(row, HISTORY, COMMITS) : null), frames: f, blink: blinkOf({ ...line, runUrl: line.runUrl || 'https://github.com/kd444/foreman-demo-app/actions/runs/46676250196' }, Boolean(f?.real && f?.attacked && f.real !== f.attacked)), framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
   }
   throw new Error(`no fixture for ${name}`);
 };

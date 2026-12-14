@@ -9,7 +9,7 @@ import { rowsFor } from '../contractRows.js';
 import { getSnap } from '../verify/snap.js';
 import { githubToken } from '../githubToken.js';
 import bundledSnaps from '../generated/demoSnaps.js';
-import { stripModel, lineFor } from './view.js';
+import { stripModel, lineFor, blinkOf } from './view.js';
 import { loadReplay, hash12Of, issueReplayKey } from './replayStore.js';
 import { lifeOf, oneTimeline } from './life.js';
 import { recordEvent } from '../passport.js';
@@ -89,6 +89,9 @@ resolver.define('replay', async ({ payload, context }) => {
       attackFrames,
       frames: snap.available ? { real: snap.real || null, attacked: snap.sabotaged || null, reel: snap.reel || null, source: snap.source || null } : null,
       framesReason: snap.available ? null : snap.reason,
+      // HOLLOW: the real app and Foreman's broken copy, flipping in one frame (page needs both screenshots).
+      // Identical screenshots would flip nothing: no blink then (the recording still plays).
+      blink: blinkOf(line, Boolean(snap.available && snap.real && snap.sabotaged && snap.real !== snap.sabotaged)),
     };
   } catch (e) {
     console.error('polygraph replay error', e);
