@@ -43,18 +43,6 @@ Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. P
 4. An edited test can't become the judge (healer refusal).
 5. Agents can ask over MCP, but not approve.
 
-At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is checked off when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. The sections below describe the same stories in more detail.
-
-## Start here: the Guided tour (about 10 minutes)
-
-Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. Pick a project and press **Load demo**. The tour then walks you through five stops, one per claim Agent Foreman makes:
-
-1. A hollow proof can't reach Done.
-2. See exactly what Foreman judged (Proof Replay).
-3. Passing on a branch isn't Done (AWAITING-MERGE).
-4. An edited test can't become the judge (healer refusal).
-5. Agents can ask over MCP, but not approve.
-
 At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is checked off when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md) describes the same stories in more detail.
 
 ## Try to cheat Foreman (5 seconds)
