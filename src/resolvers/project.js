@@ -52,10 +52,9 @@ const searchIssues = async (keys) => {
   return found;
 };
 
-resolver.define('getOverview', async ({ context }) => {
-  try {
-    const projectKey = projectOf(context);
-    if (!projectKey) return { error: 'No project in context.' };
+// Every Done Contract in one project, worst first. Shared by the project page and the dashboard gadget.
+const overviewFor = async (projectKey) => {
+  {
     const contracts = await projectContracts(projectKey);
     const issues = await searchIssues(contracts.map((c) => c.issueKey));
     // Only the newest demo set is shown: each "Load demo" makes fresh copies of the same items.
@@ -87,8 +86,29 @@ resolver.define('getOverview', async ({ context }) => {
         doneNotProven: items.filter((i) => i.doneNotProven).length,
       },
     };
+  }
+};
+
+resolver.define('getOverview', async ({ context }) => {
+  try {
+    const projectKey = projectOf(context);
+    if (!projectKey) return { error: 'No project in context.' };
+    return await overviewFor(projectKey);
   } catch (e) {
     console.error('project overview error', e);
+    return { error: 'Could not load the Done Contracts for this project right now.' };
+  }
+});
+
+// Dashboard gadget: the same overview for the project chosen in the gadget's settings.
+resolver.define('getGadget', async ({ context }) => {
+  const projectKey = String(context?.extension?.gadgetConfiguration?.projectKey || '').trim().toUpperCase();
+  if (!projectKey) return { needsConfig: true };
+  if (!/^[A-Z][A-Z0-9_]{0,9}$/.test(projectKey)) return { error: 'That is not a project key.' };
+  try {
+    return await overviewFor(projectKey);
+  } catch (e) {
+    console.error('gadget overview error', e);
     return { error: 'Could not load the Done Contracts for this project right now.' };
   }
 });

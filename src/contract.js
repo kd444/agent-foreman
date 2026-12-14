@@ -17,6 +17,8 @@ import bundledSnaps from './generated/demoSnaps.js';
 
 export { readiness, isFresh } from './readiness.js';
 
+import { publishProofField } from './proofField.js';
+
 const keyFor = (issueKey) => `contract:${issueKey.toUpperCase()}`;
 
 export const loadContract = async (issueKey) => (await kvs.get(keyFor(issueKey))) || null;
@@ -40,6 +42,8 @@ export const publishSearchState = async (contract) => {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(value),
     });
+    // The Proof field (board cards, columns, exports) follows the property; best effort too.
+    await publishProofField(contract.issueKey, value);
     return res.status === 200 || res.status === 201;
   } catch (e) {
     console.warn('foreman search property not written', contract.issueKey, String(e?.message || e).slice(0, 120));

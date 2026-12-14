@@ -6,3 +6,5 @@ export { contextStatus } from './contextStatus.js';
 export { driftSweep } from './driftSweep.js';
 export { projectHandler } from './resolvers/project.js';
 export { polygraphHandler } from './polygraph/resolver.js';
+export { proofCheck, sendBack } from './automation.js';
+export { proofFieldValue } from './proofField.js';

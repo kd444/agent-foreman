@@ -47,6 +47,36 @@ modules:
         - path: updated
           type: date
           searchAlias: foremanUpdated
+  # "Proof" on board cards, list columns and exports (HOLLOW · C2, PROVEN · 3 of 3). Read-only:
+  # Foreman writes it on every contract save (src/proofField.js) and refreshes it on issue view.
+  jira:customField:
+    - key: foreman-proof
+      name: Proof
+      description: Agent Foreman's verdict on this work item's Done Contract. A test that stayed green while Foreman broke the promise is HOLLOW.
+      type: string
+      readOnly: true
+      value:
+        function: proofFieldValueFn
+  # Dashboard gadget: Done, but not proven, for one project.
+  jira:dashboardGadget:
+    - key: foreman-gadget
+      title: Done, but not proven
+      description: Work items that reached Done without a test that could fail, and the promises Foreman broke while their tests stayed green.
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: gadget
+      render: native
+      resolver:
+        function: projectResolver
+      edit:
+        resource: gadget
+        render: native
+  # Jira Automation: Foreman supplies the facts, the rule decides what to do. Neither action changes
+  # a verdict or approves anything.
+  automation:actionProvider:
+    - key: foreman-automation
+      actions:
+        - foreman-check-proof
+        - foreman-send-back
   # The project's home: every Done Contract at a glance, worst first, plus the guided passport.
   jira:projectPage:
     - key: foreman-project-page
@@ -142,6 +172,77 @@ modules:
         - find-unproven
         - get-attack-report
   action:
+    - key: foreman-check-proof
+      name: Check Foreman proof
+      function: proofCheckFn
+      actionVerb: GET
+      description: Gets the work item's proof state (PROVEN, HOLLOW, STALE...), its hollow criteria, the test approver and the fix line.
+      config:
+        resource: automation-check
+        render: native
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The work item to check, usually {{issue.key}}
+      outputs:
+        state:
+          description: Worst criterion state, e.g. HOLLOW or PROVEN
+          type: string
+          nullable: false
+        label:
+          description: The Proof field text
+          type: string
+          nullable: true
+        hollow:
+          description: Hollow criteria, comma separated
+          type: string
+          nullable: true
+        approver:
+          description: Account id of the person who approved the test
+          type: string
+          nullable: true
+        fix:
+          description: The one-line fix for the first missed attack
+          type: string
+          nullable: true
+        summary:
+          description: One sentence on what Foreman broke
+          type: string
+          nullable: false
+      outputContext:
+        entityName: proof
+        outputType: OBJECT
+        outputDomain: jira
+    - key: foreman-send-back
+      name: Send back with Foreman's counterexample
+      function: sendBackFn
+      actionVerb: UPDATE
+      description: On a HOLLOW work item, comments what Foreman broke and the fix, and assigns the person who approved the test.
+      config:
+        resource: automation-send-back
+        render: native
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The work item to send back, usually {{issue.key}}
+        assignApprover:
+          title: Assign the test approver
+          type: string
+          required: false
+          description: true or false
+      outputs:
+        result:
+          description: What was sent back
+          type: string
+          nullable: false
+      outputContext:
+        entityName: sendBack
+        outputType: OBJECT
+        outputDomain: jira
     - key: get-contract
       name: Get Done Contract
       function: getContractFn
@@ -343,6 +444,12 @@ modules:
       handler: index.findUnproven
     - key: getAttackReportFn
       handler: index.getAttackReport
+    - key: proofCheckFn
+      handler: index.proofCheck
+    - key: sendBackFn
+      handler: index.sendBack
+    - key: proofFieldValueFn
+      handler: index.proofFieldValue
     - key: adminResolver
       handler: index.adminHandler
     - key: projectResolver
@@ -362,6 +469,12 @@ resources:
     path: src/frontend/project.jsx
   - key: polygraph
     path: static/polygraph/build
+  - key: gadget
+    path: src/frontend/gadget.jsx
+  - key: automation-check
+    path: src/frontend/automationCheck.jsx
+  - key: automation-send-back
+    path: src/frontend/automationSendBack.jsx
 permissions:
   scopes:
     - read:jira-work
