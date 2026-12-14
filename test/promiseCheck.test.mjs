@@ -77,3 +77,20 @@ test('demo criteria are all checkable', async () => {
   assert.ok(texts.length >= 3);
   for (const t of texts) assert.equal(promiseCheck(t).checkable, true, t);
 });
+
+// Dead-control promises: a quoted label after click / press / tap is a control, not on-screen text.
+import { clickTargets as _clickTargets, sabotagePhrases as _sab, promiseCheck as _pc, attackLines as _al } from '../src/promiseCheck.js';
+test('a quoted label after click is a control to break, not text to erase', () => {
+  const t = "With Task 1 and Task 3 marked complete, clicking 'Clear completed' removes them from the list and only Task 2 remains.";
+  assert.deepEqual(_clickTargets(t), ['Clear completed']);
+  assert.deepEqual(_sab(t), []);
+  const p = _pc(t);
+  assert.equal(p.checkable, true);
+  assert.equal(p.kind, 'click');
+  assert.match(_al(t)[0], /make 'Clear completed' do nothing/);
+});
+test('click and text together: the label is a control, the rest is text', () => {
+  assert.deepEqual(_clickTargets("Pressing the 'Save' button shows 'Saved'"), ['Save']);
+  assert.deepEqual(_sab("Pressing the 'Save' button shows 'Saved'"), ['Saved']);
+  assert.deepEqual(_clickTargets("the page reads '$80.00'"), []);
+});

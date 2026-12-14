@@ -63,6 +63,7 @@ const job = (name, conclusion, testStep = conclusion, takes = { sabotage: 'succe
       ? [
         { name: 'Counter-take: sabotaged page', conclusion: takes.sabotage },
         ...(takes.api ? [{ name: 'Counter-take: mutated response', conclusion: takes.api }] : []),
+        ...(takes.click ? [{ name: 'Counter-take: dead control', conclusion: takes.click }] : []),
         { name: 'Find base build', conclusion: 'success' },
         { name: 'Counter-take: base build', conclusion: takes.base },
       ]
@@ -451,4 +452,18 @@ test("a brand-new sibling criterion test on the branch doesn't reject this crite
   const { v: v2 } = await check('950002', routes(modified));
   assert.equal(v2.status, 'rejected');
   assert.match(v2.reason, /protected Foreman files vs main: .*C9\.spec\.ts/);
+});
+
+// ---- Dead-control promises: the button the criterion names is made to do nothing ----
+test('test still passes with the promised button doing nothing -> HOLLOW (click)', async () => {
+  const log = "2026-12-14T10:00:00.0000000Z FOREMAN-HOLLOW: C1 click: the test still passed with the \"Clear completed\" button doing nothing\n";
+  const { v } = await check('930001', greenRun(930001, { sabotage: 'skipped', click: 'failure', base: 'skipped' }, { [LOG_URL]: { log } }), criterion(), { githubToken: 't' });
+  assert.equal(v.status, 'rejected');
+  assert.match(v.reason, /^HOLLOW: C1 test still passed with the promised button doing nothing/);
+  assert.deepEqual(v.details.hollow, { mode: 'click', step: 'Counter-take: dead control' });
+});
+test('test fails with the promised button doing nothing -> not hollow', async () => {
+  const { v } = await check('930002', greenRun(930002, { sabotage: 'skipped', click: 'success', base: 'skipped' }), criterion(), { githubToken: 't' });
+  assert.notEqual(v.status, 'rejected');
+  assert.equal(v.details.hollow, undefined);
 });

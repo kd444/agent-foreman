@@ -52,7 +52,7 @@ const canSee = async (token, repo, fetchFn) => {
 // The app's own token is only ever used for the demo repos. Any other repo gets this site's token,
 // or none (public repos can be read without one), so one Jira site can never reach another's repos
 // through the app.
-export const DEMO_REPOS = ['kd444/foreman-demo-app', 'kd444/foreman-demo-api'];
+export const DEMO_REPOS = ['kd444/foreman-demo-app', 'kd444/foreman-demo-api', 'kd444/foreman-todomvc'];
 export const isDemoRepo = (repo) => DEMO_REPOS.includes(String(repo || '').trim().toLowerCase());
 
 /**

@@ -4,7 +4,8 @@
 // Foreman attacks two kinds of promise (the Foreman kit's foreman/criteria.mjs reads them the same way):
 //   quoted on-screen text   ...the page reads '$80.00'           -> erased from the page
 //   an API promise          `POST /api/refund $.refundedCents == 2000` -> changed in the JSON answer
-// A criterion with neither gives Foreman nothing to break. A promise that something is absent
+//   a control to click      ...clicking 'Clear completed' removes them  -> the button does nothing
+// A criterion with none of these gives Foreman nothing to break. A promise that something is absent
 // ("doesn't show 'Delete'") can't be broken by erasing text, so its verdict comes back INCONCLUSIVE.
 
 // Only build-green criteria are attacked; other proof rules are judged another way.
@@ -14,14 +15,31 @@ export const ATTACKED_RULES = ['build-green'];
 const NEGATIVE_RE = /\b(not|never|no longer|without|hidden|cannot|can't|can’t|doesn't|doesn’t|don't|don’t|isn't|isn’t|won't|won’t|nor)\b/i;
 export const negativePromise = (text) => NEGATIVE_RE.test(String(text || ''));
 
-/** Quoted on-screen text the sabotage attack erases. A single quote only counts outside a word, so "user's" is not a quote. */
-export const sabotagePhrases = (text) => {
+// Quoted phrases with the text before each. A single quote only counts outside a word, so "user's" is not a quote.
+const quoted = (text) => {
   const out = [];
+  const src = String(text || '').replace(/`[^`]*`/g, (m) => ' '.repeat(m.length));
   const re = /(?<![\p{L}\p{N}_])'([^']{3,80})'(?![\p{L}\p{N}_])|"([^"]{3,80})"|“([^”]{3,80})”|(?<![\p{L}\p{N}_])‘([^’]{3,80})’(?![\p{L}\p{N}_])/gu;
-  for (const m of String(text || '').replace(/`[^`]*`/g, ' ').matchAll(re)) {
+  for (const m of src.matchAll(re)) {
     const phrase = (m[1] || m[2] || m[3] || m[4]).trim();
-    if (phrase && /[\p{L}\p{N}]/u.test(phrase) && !out.includes(phrase)) out.push(phrase);
+    if (phrase && /[\p{L}\p{N}]/u.test(phrase)) out.push({ phrase, before: src.slice(0, m.index) });
   }
+  return out;
+};
+const CLICK_VERB = /\b(?:click|clicks|clicking|clicked|press|presses|pressing|pressed|tap|taps|tapping|tapped)\s+(?:on\s+)?(?:the\s+)?$/i;
+
+/** Controls the criterion promises work: a quoted label right after click / press / tap ("clicks 'Clear completed'"). The dead-control attack makes it do nothing. */
+export const clickTargets = (text) => {
+  const out = [];
+  for (const { phrase, before } of quoted(text)) if (CLICK_VERB.test(before) && !out.includes(phrase)) out.push(phrase);
+  return out;
+};
+
+/** Quoted on-screen text the sabotage attack erases. A control's label (clickTargets) is not promised text. */
+export const sabotagePhrases = (text) => {
+  const clicks = clickTargets(text);
+  const out = [];
+  for (const { phrase } of quoted(text)) if (!clicks.includes(phrase) && !out.includes(phrase)) out.push(phrase);
   return out;
 };
 
@@ -46,29 +64,30 @@ export const REWRITE_API = '`POST /api/x $.field == value`';
 
 /**
  * What Foreman can break in one criterion. Returns null for proof rules Foreman doesn't attack.
- * { checkable, kind: 'text' | 'api' | 'absent' | 'nothing', phrases, api, warning?, rewriteHint? }
+ * { checkable, kind: 'text' | 'api' | 'click' | 'absent' | 'nothing', phrases, api, clicks, warning?, rewriteHint? }
  */
 export const promiseCheck = (text, proofRule = 'build-green') => {
   if (!ATTACKED_RULES.includes(proofRule)) return null;
   if (!String(text || '').trim()) return null;
   const phrases = sabotagePhrases(text);
   const api = apiTargets(text);
-  if (!phrases.length && !api.length) {
+  const clicks = clickTargets(text);
+  if (!phrases.length && !api.length && !clicks.length) {
     return {
-      checkable: false, kind: 'nothing', phrases, api,
+      checkable: false, kind: 'nothing', phrases, api, clicks,
       warning: "Foreman can't break this promise: it has no quoted text and no API promise.",
       rewriteHint: `Quote what the page shows: ${REWRITE_TEXT}. Or write an API promise in backticks: ${REWRITE_API}.`,
     };
   }
-  // An API promise can still be broken when the text half promises an absence.
-  if (!api.length && negativePromise(text)) {
+  // An API promise or a control can still be broken when the text half promises an absence.
+  if (!api.length && !clicks.length && negativePromise(text)) {
     return {
-      checkable: false, kind: 'absent', phrases, api,
+      checkable: false, kind: 'absent', phrases, api, clicks,
       warning: "This promises something is absent. Erasing text can't break that, so it will come back INCONCLUSIVE.",
       rewriteHint: `Promise what the page does show: ${REWRITE_TEXT}.`,
     };
   }
-  return { checkable: true, kind: api.length ? 'api' : 'text', phrases, api };
+  return { checkable: true, kind: api.length ? 'api' : phrases.length ? 'text' : 'click', phrases, api, clicks };
 };
 
 /** For agent tools: { checkable: false, rewriteHint } when Foreman can't break the promise, else {}. */
@@ -85,5 +104,6 @@ export const attackLines = (text) => {
   return [
     ...p.phrases.map((ph) => `Foreman will erase '${ph}' and this test must fail.`),
     ...p.api.map((a) => `Foreman will change ${a.jsonPath} in the ${a.method} ${a.path} answer (${JSON.stringify(a.value)}) and this test must fail.`),
+    ...p.clicks.map((c) => `Foreman will make '${c}' do nothing and this test must fail.`),
   ];
 };

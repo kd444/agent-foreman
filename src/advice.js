@@ -3,6 +3,7 @@
 // Approving a test is never offered: only a human does that, in the Done Contract panel.
 import { criterionState, activeChallenge, testChangedSince, verificationReason } from './verdicts.js';
 import { lineFor } from './replay/view.js';
+import { clickTargets } from './promiseCheck.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
 // stored counter-takes or the run's replay.json. Deterministic: decided by which attack survived.
@@ -65,6 +66,16 @@ export const adviseCriterion = (criterion, evidence) => {
         ...base,
         reasonCode: 'HOLLOW_API_VALUE_CHANGED',
         fixHint: `Your test passed even when Foreman changed ${field} in the ${api ? `${api.method} ${api.path}` : 'API'} answer${d.apiMutation ? ` to ${d.apiMutation.to}` : ''}. Assert the value itself, e.g. expect((await res.json()).${field}).toBe(${want}). ${HUMAN_APPROVAL}`,
+        allowedNextTools: next('request-rerun', 'rerun-status'),
+        fixes,
+      };
+    }
+    if (d.hollow?.mode === 'click') {
+      const control = clickTargets(criterion?.text)[0];
+      return {
+        ...base,
+        reasonCode: 'HOLLOW_CONTROL_DEAD',
+        fixHint: `Your test passed even when Foreman made ${control ? `'${control}'` : 'the promised button'} do nothing, so it never checked what clicking it does. After the click, assert the result the criterion promises, e.g. that what it removes is hidden: await expect(page.getByText('...')).toBeHidden(). ${HUMAN_APPROVAL}`,
         allowedNextTools: next('request-rerun', 'rerun-status'),
         fixes,
       };

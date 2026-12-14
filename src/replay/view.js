@@ -54,6 +54,8 @@ const ATTACK_LABEL = {
   sabotage: 'Erased the promised text from the page',
   erase: 'Erased the promised text from the page',
   api: "Changed the promised value in the API's answer",
+  click: 'Made the promised button do nothing',
+  deadcontrol: 'Made the promised button do nothing',
   crosswire: "Changed the value in the API's answer",
   lookalike: 'Swapped in a look-alike value',
   wrongline: 'Moved the promised value to another line',
@@ -115,6 +117,8 @@ export const fixFor = (attack, ctx = {}) => {
   switch (attack.kind) {
     case 'erase': case 'page': case 'sabotage':
       return `Assert the promised text is on the page: await expect(${phrase ? `page.getByText(${q(phrase)})` : 'page.getByText(<the promised text>)'}).toBeVisible()`;
+    case 'click': case 'deadcontrol':
+      return `After the click, assert what it promises, e.g. that what it removes is gone: await expect(page.getByText(<removed item>)).toBeHidden()`;
     case 'lookalike':
       return sel
         ? `Assert the exact text of \`${sel}\`: await expect(${loc}).toHaveText(${phrase ? q(phrase) : '<the promised text>'})`
@@ -143,7 +147,7 @@ export const fixFor = (attack, ctx = {}) => {
 //   skip   = the attack did not apply
 //   fail   = the test fails on the real app
 const BEAT_OF = { caught: 'pulse', missed: 'flat', unwitnessed: 'dashed', skipped: 'skip', 'passed-before': 'skip' };
-const SHORT = { erase: 'erase', page: 'erase', sabotage: 'erase', lookalike: 'look-alike', wrongline: 'wrong line', crosswire: 'cross-wire', api: 'API value', base: 'before change', revert: 'revert' };
+const SHORT = { erase: 'erase', page: 'erase', sabotage: 'erase', lookalike: 'look-alike', wrongline: 'wrong line', crosswire: 'cross-wire', api: 'API value', click: 'dead button', base: 'before change', revert: 'revert' };
 
 /** The beats for one line. Every beat is a run that happened; nothing is drawn for decoration. */
 export const beatsOf = (verdict, attacks = [], stability = null) => {

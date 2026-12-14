@@ -13,11 +13,13 @@ export const TEST_STEP_NAME = 'Run criterion test';
 // Last step of Foreman Verify: fails if Foreman's files changed while the job ran.
 export const INTEGRITY_STEP_NAME = 'Integrity check';
 // Counter-take steps in Foreman Verify: each one SUCCEEDS only when the passing test FAILS on purpose
-// (the page with the criterion's promised text removed, or the code from before the test existed).
+// (the page with the criterion's promised text removed, the promised button doing nothing, or the
+// code from before the test existed).
 // A counter-take that FAILS printed FOREMAN-HOLLOW (the test still passed) or FOREMAN-COUNTER-TAKE-ERROR.
 export const COUNTER_TAKES = [
   { step: 'Counter-take: sabotaged page', mode: 'sabotage', label: "with the criterion's promised text removed from the page" },
   { step: 'Counter-take: mutated response', mode: 'api', label: "with the API's promised value changed" },
+  { step: 'Counter-take: dead control', mode: 'click', label: 'with the promised button doing nothing' },
   { step: 'Counter-take: base build', mode: 'base', label: 'on the code from before the test was written' },
 ];
 
