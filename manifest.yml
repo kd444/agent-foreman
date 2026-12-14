@@ -121,6 +121,8 @@ modules:
         - To show a contract, call get-contract.
         - To check readiness, call check-done-ready and repeat its summary exactly.
         - To record proof, call submit-evidence with issueKey, criterionId and evidenceUrl or evidenceText.
+        - When recording proof, also pass claim: one sentence on what break the test catches.
+          Foreman attacks the app to check it. Never claim more than the test checks.
         - To change a criterion, call edit-criterion.
         - Each criterion has a proof rule; submit-evidence returns a verification status
           (verified, rejected with a reason, unverified). Report it exactly.
@@ -128,7 +130,8 @@ modules:
         - To prove a criterion again, call request-rerun, then rerun-status until it is done.
         - When check-done-ready returns advice, relay each fixHint plainly.
         - When a criterion is HOLLOW, call get-attack-report and say what Foreman broke,
-          that the test stayed green, and each fix line exactly.
+          that the test stayed green, and each fix line exactly. If it has a testimony,
+          quote the claim and Foreman's finding.
         - When asked to move or close an item to Done, call move-to-done and report the
           HTTP status and the body text exactly, even if it is an error.
 
@@ -296,6 +299,11 @@ modules:
           type: string
           required: false
           description: Optional self-reported name of the agent submitting the proof (not verified)
+        claim:
+          title: What would make this test fail
+          type: string
+          required: false
+          description: "Your testimony, one sentence: the break this test catches, for example 'the order total is wrong'. Foreman breaks the app and checks whether you were right."
     - key: edit-criterion
       name: Edit criterion
       function: editCriterionFn
@@ -359,6 +367,16 @@ modules:
           type: string
           required: false
           description: Optional branch to run, for example the branch with your fix. Defaults to the proof's own branch.
+        claim:
+          title: What would make this test fail
+          type: string
+          required: false
+          description: "Your testimony, one sentence: the break this test catches, for example 'the order total is wrong'. Foreman breaks the app and checks whether you were right."
+        agentName:
+          title: Agent name
+          type: string
+          required: false
+          description: Optional self-reported name of the agent asking (not verified)
     - key: rerun-status
       name: Re-run status
       function: rerunStatusFn

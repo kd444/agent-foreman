@@ -342,3 +342,52 @@ test('testCommits: oldest first with strength per version, cached, never throws'
   assert.equal(calls.length, 3);
   assert.deepEqual(await testCommits({ repo: 'o/r', path: 'x' }, { get: async () => { throw new Error('down'); } }), []);
 });
+
+// ---------- testimony and cross-examination ----------
+import { claimText, crossExamine, recordOf, agentOf } from '../src/polygraph/testimony.js';
+
+test('testimony: one plain line, short', () => {
+  assert.equal(claimText('  fails if\n the total   is wrong '), 'fails if the total is wrong');
+  assert.equal(claimText(''), null);
+  assert.equal(claimText('x'.repeat(300)).length, 200);
+  assert.equal(agentOf({ selfReportedAgent: 'Claude Code', via: 'mcp' }), 'Claude Code');
+  assert.equal(agentOf({ via: 'rovo' }), 'Rovo agent');
+  assert.equal(agentOf({ accountId: 'u' }), null);
+});
+
+test('cross-examination: contradicted when the named break leaves the test green', () => {
+  const t = { text: 'This test fails if the order total is missing', agent: 'Claude Code' };
+  const line = { verdict: 'HOLLOW', attacks: [{ kind: 'lookalike', label: 'Swapped in a look-alike', result: 'missed' }, { kind: 'erase', label: 'Erased the promised text from the page', result: 'missed' }] };
+  const x = crossExamine(t, line);
+  assert.equal(x.verdict, 'CONTRADICTED');
+  assert.equal(x.direct, true);
+  assert.match(x.text, /that exact break happen \(erased the promised text/);
+  const other = crossExamine({ text: 'fails if the total is missing' }, { verdict: 'HOLLOW', attacks: [{ kind: 'api', label: 'Changed refundedCents', result: 'missed' }] });
+  assert.equal(other.direct, false);
+  assert.match(other.text, /a way the claim didn't name/);
+});
+
+test('cross-examination: upheld only when attacks ran and all were caught; open otherwise', () => {
+  const t = { text: 'fails if the price is wrong' };
+  assert.equal(crossExamine(t, { verdict: 'PROVEN', attacks: [{ kind: 'erase', result: 'caught' }, { kind: 'api', result: 'caught' }] }).verdict, 'UPHELD');
+  assert.equal(crossExamine(t, { verdict: 'PROVEN', attacks: [] }).verdict, 'OPEN');
+  assert.equal(crossExamine(t, { verdict: 'INCONCLUSIVE', attacks: [{ kind: 'erase', result: 'unwitnessed' }] }).verdict, 'OPEN');
+  assert.equal(crossExamine(null, { verdict: 'HOLLOW', attacks: [] }), null);
+});
+
+test('record: per agent, proofs, hollow runs, testimony upheld and contradicted', () => {
+  const cc = { via: 'mcp', selfReportedAgent: 'Claude Code' };
+  const items = [
+    { contract: { history: [
+      { event: 'evidence', actor: cc, criterionId: 'C1', run: { verdict: 'HOLLOW' } },
+      { event: 'evidence', actor: cc, criterionId: 'C2', run: { verdict: 'PROVEN' } },
+      { event: 'evidence', actor: { accountId: 'human' }, criterionId: 'C3' },
+      { event: 'evidence', actor: { via: 'rovo' }, criterionId: 'C3' },
+    ], testimony: { C1: { agent: 'Claude Code' }, C2: { agent: 'Claude Code' } } },
+    rows: [{ id: 'C1', state: 'hollow' }, { id: 'C2', state: 'proven' }, { id: 'C3', state: 'missing' }] },
+  ];
+  assert.deepEqual(recordOf(items), [
+    { agent: 'Claude Code', proofs: 2, hollow: 1, testified: 2, contradicted: 1, upheld: 1 },
+    { agent: 'Rovo agent', proofs: 1, hollow: 0, testified: 0, contradicted: 0, upheld: 0 },
+  ]);
+});

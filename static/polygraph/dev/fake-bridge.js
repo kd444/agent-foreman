@@ -16,6 +16,7 @@ const HISTORY = [
   { at: '2026-12-11T10:12:00Z', actor: { accountId: 'fx-lead' }, event: 'test-approved', criterionId: 'C2', blobSha: '91ac0e2', watchdog: 'caught' },
   { at: '2026-12-11T10:40:00Z', actor: AGENT, event: 'evidence', criterionId: 'C2', verification: 'verified', run: { runId: '46301', headSha: 'b4d2e10aa', verdict: 'PROVEN' } },
   { at: '2026-12-12T14:40:00Z', actor: { accountId: 'fx-lead' }, event: 'test-approved', criterionId: 'C2', blobSha: '5f3e771', watchdog: 'not-attacked' },
+  { at: '2026-12-12T15:03:00Z', actor: AGENT, event: 'testimony', criterionId: 'C2', text: 'This test fails if the order total is wrong or missing' },
   { at: '2026-12-12T15:04:00Z', actor: AGENT, event: 'evidence', criterionId: 'C2', verification: 'rejected', run: { runId: '46348', headSha: SHA, verdict: 'HOLLOW', reason: 'The test still passed when the order total was erased.' } },
 ];
 const STRICT = "await expect(page.locator('#order-total')).toHaveText('$80.00');";
@@ -24,6 +25,10 @@ const COMMITS = [
   { sha: 'a91c2e0f', at: '2026-12-11T10:05:00Z', author: 'claude-agent', message: 'Add C2 test for SAVE20 total', strength: strengthOf(STRICT) },
   { sha: 'c03f9b17', at: '2026-12-12T14:31:00Z', author: 'claude-agent', message: 'Fix flaky C2 locator', strength: strengthOf(LOOSE) },
 ];
+const TESTIMONY = {
+  C1: { text: 'Fails if the plan line shows the wrong plan or price', agent: 'Claude Code', at: '2026-12-12T15:03:00Z' },
+  C2: { text: 'This test fails if the order total is wrong or missing', agent: 'Claude Code', at: '2026-12-12T15:03:00Z' },
+};
 const ROWS = [
   { id: 'C1', text: "The plan line reads 'Acme Annual plan $100.00'", state: 'proven', evidence: vd('verified', { counterTakes: takes('success', 'success'), apiMutation: { jsonPath: '$.total', from: 80, to: 81 } }) },
   { id: 'C2', text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00'", state: 'hollow', ...approved('tests/foreman/C2.spec.ts'), verificationReason: 'HOLLOW: C2 test still passed', evidence: vd('rejected', { counterTakes: takes('failure', null), hollow: { mode: 'page' } }) },
@@ -73,7 +78,7 @@ export const invoke = async (name, payload) => {
   if (name === 'strip') return { issueKey: 'FIXTURE', hasContract: true, ...stripModel(ROWS, REPLAYS) };
   if (name === 'replay') {
     const row = ROWS.find((r) => r.id === payload.criterionId);
-    const line = lineFor(row, REPLAYS[row.id] || null);
+    const line = lineFor({ ...row, testimony: TESTIMONY[row.id] || null }, REPLAYS[row.id] || null);
     const f = FRAMES[row.id] || null;
     const attackFrames = f?.attacked ? Object.fromEntries(line.attacks.filter((a) => a.kind === 'erase').map((a) => [a.id, f.attacked])) : {};
     return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, life: row.id === 'C2' ? lifeOf(row, HISTORY, COMMITS) : null, frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };

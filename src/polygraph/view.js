@@ -1,3 +1,4 @@
+import { crossExamine } from './testimony.js';
 // Proof strip + Proof Replay view model. Pure (no Forge imports) so it is unit-tested with node:test.
 //
 // Input: Done Contract rows (src/contractRows.js) and, when the attack engine produced one, a
@@ -361,6 +362,7 @@ export const attackReport = (row, line) => {
       why: a.why || null,
     })),
     fixes: line.fixes.map((f) => ({ attack: f.attack, fix: f.fix })),
+    testimony: line.testimony ? { claim: line.testimony.claim, verdict: line.testimony.verdict, finding: line.testimony.text } : null,
     chain: line.chain.map(({ kind, at, what, sha, repo, side, files, who }) => ({ kind, at, what, sha: sha || null, repo: repo || null, side: side || null, files: files || null, accountId: who?.accountId || null, via: who?.via || null, agent: who?.agent || null })),
     next,
   };
@@ -395,6 +397,7 @@ export const lineFor = (row, replayRaw = null) => {
     timeline: timelineOf(row, replay),
   };
   line.chain = chainOf(row, line);
+  line.testimony = crossExamine(row.testimony, line);
   return line;
 };
 

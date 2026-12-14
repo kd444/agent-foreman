@@ -240,6 +240,20 @@ const lifeView = (life, people = {}) => {
         e.url ? h('a', { href: e.url, onclick: openUrl(e.url), class: 'small' }, e.kind === 'commit' ? 'See the commit' : 'See the run') : null)))));
 };
 
+// The agent's testimony and Foreman's cross-examination of it, above the evidence.
+const TESTIMONY = { CONTRADICTED: ['Contradicted', 'removed'], UPHELD: ['Upheld', 'success'], OPEN: ['Not yet tested', 'default'] };
+const testimonyView = (t) => {
+  if (!t) return null;
+  const [word, ap] = TESTIMONY[t.verdict] || TESTIMONY.OPEN;
+  return h('div', { class: `testimony tm-${t.verdict.toLowerCase()}` },
+    h('div', { class: 'tm-q' },
+      h('span', { class: 'tm-k' }, `${t.agent || 'The agent'} testified`),
+      h('blockquote', {}, `“${t.claim}”`)),
+    h('div', { class: 'tm-a' },
+      h('span', { class: 'tm-k' }, 'Cross-examination'), lozenge(word, ap, t.verdict === 'CONTRADICTED'),
+      h('span', { class: 'tm-f' }, t.text)));
+};
+
 const replayView = (r) => {
   if (!r?.available) return h('p', { class: 'muted' }, r?.reason || 'Nothing to replay.');
   const { line, frames } = r;
@@ -257,6 +271,7 @@ const replayView = (r) => {
   const show = (a) => frameRow.replaceChild(attackedFig(a), frameRow.lastChild);
   const hasFrames = Boolean(frames?.real || frames?.attacked || Object.keys(shots).length);
   return h('div', { class: 'rp' },
+    testimonyView(line.testimony),
     hasFrames ? frameRow : h('p', { class: 'muted boxed' }, r.framesReason && frames == null ? r.framesReason : 'This proof has no screenshots (an API test), so the replay is the attack record below.'),
     line.fixes?.length ? h('div', { class: 'fixes' },
       h('h4', {}, 'Fix the test'),

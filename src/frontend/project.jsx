@@ -166,6 +166,32 @@ const App = () => {
             })}
             rowsPerPage={15}
           />
+          {data.record?.length ? (
+            <Stack space="space.100">
+              <Heading size="small">Agent testimony record</Heading>
+              <Text>When an agent hands in proof, it can say in one sentence what break its test catches. Foreman breaks the app to check. Agent names are self-reported.</Text>
+              <DynamicTable
+                caption="Agents that sent proof in this project"
+                head={{ cells: [
+                  { key: 'agent', content: 'Agent' },
+                  { key: 'proofs', content: 'Proofs sent' },
+                  { key: 'hollow', content: 'Found hollow' },
+                  { key: 'claims', content: 'Claims checked' },
+                  { key: 'contra', content: 'Contradicted' },
+                ] }}
+                rows={data.record.map((r) => ({
+                  key: r.agent,
+                  cells: [
+                    { key: 'agent', content: <Text><Strong>{r.agent}</Strong></Text> },
+                    { key: 'proofs', content: <Text>{String(r.proofs)}</Text> },
+                    { key: 'hollow', content: r.hollow ? <Lozenge appearance="removed" isBold>{String(r.hollow)}</Lozenge> : <Text>0</Text> },
+                    { key: 'claims', content: <Text>{r.testified ? `${r.upheld} upheld of ${r.testified}` : 'none made'}</Text> },
+                    { key: 'contra', content: r.contradicted ? <Lozenge appearance="removed" isBold>{String(r.contradicted)}</Lozenge> : <Text>0</Text> },
+                  ],
+                }))}
+              />
+            </Stack>
+          ) : null}
           <Inline space="space.100" alignBlock="center">
             <Button appearance="subtle" onClick={load}>Refresh</Button>
             {data.hiddenDemo > 0 && <Text><Em>{data.hiddenDemo} items from earlier demo loads are hidden.</Em></Text>}

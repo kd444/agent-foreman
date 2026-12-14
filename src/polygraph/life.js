@@ -61,6 +61,8 @@ export const lifeOf = (row, history = [], commits = []) => {
       events.push({ ...base, kind: 'approved', title: 'Test approved', detail: WATCHDOG[h.watchdog] || null, sha: sha7(h.blobSha), good: true });
     } else if (h.event === 'test-approval-refused') {
       events.push({ ...base, kind: 'refused', title: 'Approval refused', detail: 'Foreman attacked this version and it stayed green', sha: sha7(h.blobSha), url: h.runUrl || null, bad: true });
+    } else if (h.event === 'testimony') {
+      events.push({ ...base, kind: 'testimony', title: 'Agent testified', detail: `“${h.text}”` });
     } else if (h.event === 'challenged') {
       events.push({ ...base, kind: 'challenged', title: 'Challenged', detail: h.reason || null, bad: true });
     } else if (h.event === 'criterion-edited') {

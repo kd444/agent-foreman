@@ -21,6 +21,7 @@ export const rowsFor = (contract) => (contract?.criteria || []).map((c) => {
     challenge: activeChallenge(c),
     pendingRun: contract.pendingRuns?.[c.id] ? { ref: contract.pendingRuns[c.id].ref, since: contract.pendingRuns[c.id].since } : null,
     trials: trialMenu(c),
+    testimony: contract.testimony?.[c.id] || null,
   };
 });
 

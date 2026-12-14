@@ -178,3 +178,13 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-
 .chain .ch-commit .dot { background: var(--subtlest); border-radius: 2px; }
 .chain .good .dot { background: var(--success-icon); }
 .chain .bad .dot { background: var(--danger-icon); }
+
+/* Testimony and cross-examination */
+.testimony { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border, rgba(9,30,66,.14)); border-left-width: 3px; }
+.testimony.tm-contradicted { border-left-color: var(--danger-icon); }
+.testimony.tm-upheld { border-left-color: var(--success-icon); }
+.tm-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--subtlest, #626f86); margin-bottom: 2px; }
+.testimony blockquote { margin: 0; font-size: 14px; font-style: italic; color: var(--text); }
+.tm-a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.tm-a .tm-k { flex-basis: 100%; }
+.tm-f { color: var(--text); }

@@ -57,7 +57,20 @@ const View = () => {
           ))}
         </Stack>
       ) : <Text><Em>Every Done item in {data.projectKey} has a proof that could have failed.</Em></Text>}
-      <Text><Em>Hollow: Foreman broke the promise and the test stayed green.</Em></Text>
+      {data.record?.length ? (
+        <Stack space="space.075">
+          <Heading size="small">Agent testimony record</Heading>
+          {data.record.slice(0, 6).map((r) => (
+            <Inline key={r.agent} space="space.100" alignBlock="center" shouldWrap>
+              <Text><Strong>{r.agent}</Strong></Text>
+              <Text>{`${r.proofs} ${r.proofs === 1 ? 'proof' : 'proofs'}`}</Text>
+              {r.testified ? <Lozenge appearance={r.contradicted ? 'removed' : 'success'} isBold={r.contradicted > 0}>{`${r.contradicted} of ${r.testified} claims contradicted`}</Lozenge> : <Lozenge>no claims made</Lozenge>}
+              {r.hollow ? <Lozenge appearance="removed">{`${r.hollow} hollow`}</Lozenge> : null}
+            </Inline>
+          ))}
+        </Stack>
+      ) : null}
+      <Text><Em>Hollow: Foreman broke the promise and the test stayed green. A claim is an agent’s own sentence on what its test catches; Foreman checks it by attack.</Em></Text>
     </Stack>
   );
 };

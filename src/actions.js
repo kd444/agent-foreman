@@ -1,5 +1,5 @@
 import api, { route } from '@forge/api';
-import { loadContract, readiness, addEvidence, editCriterion, challengeCriterion, describeActor, rerunCriterion, rerunStatus } from './contract.js';
+import { loadContract, readiness, addEvidence, recordTestimony, editCriterion, challengeCriterion, describeActor, rerunCriterion, rerunStatus } from './contract.js';
 import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
 import { verificationStatus, verificationReason, ruleOf, isFresh, summarize, activeChallenge } from './readiness.js';
@@ -78,7 +78,9 @@ const submitEvidenceImpl = async (payload, context) => {
   if (payload?.agentName) actor.selfReportedAgent = String(payload.agentName).slice(0, 80);
   // Rovo / MCP actions run as the user, so the linked-* rules can read Teamwork Graph here.
   const graph = makeIssueGraph(payload?.context?.cloudId || context?.cloudId, issueKey);
-  return addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor, { graph });
+  const testimony = await recordTestimony(issueKey, criterionId, payload?.claim, actor);
+  const r = await addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor, { graph });
+  return testimony && !r.error ? { ...r, testimony: { recorded: testimony.text, next: 'Foreman will attack the app where the promise is and check this statement. get-attack-report shows the cross-examination.' } } : r;
 };
 
 const checkDoneReadyImpl = async (payload, context) => {
@@ -107,7 +109,10 @@ const requestRerunImpl = async (payload, context) => {
   // approved test file and rejects a branch that changes its protected files.
   const branch = String(payload?.branch || '').trim();
   if (branch && !/^[A-Za-z0-9._/-]{1,100}$/.test(branch)) return { error: 'branch must be a plain git branch name.' };
-  const r = await rerunCriterion(issueKey, criterionId, describeActor(payload, context), branch ? { ref: branch } : {});
+  const actor = describeActor(payload, context);
+  if (payload?.agentName) actor.selfReportedAgent = String(payload.agentName).slice(0, 80);
+  await recordTestimony(issueKey, criterionId, payload?.claim, actor);
+  const r = await rerunCriterion(issueKey, criterionId, actor, branch ? { ref: branch } : {});
   if (r.error) return r;
   return {
     ok: true, issueKey, criterionId, ref: r.ref, actionsUrl: r.actionsUrl,

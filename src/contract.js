@@ -19,6 +19,7 @@ export { readiness, isFresh } from './readiness.js';
 
 import { publishProofField } from './proofField.js';
 import { runNote } from './polygraph/life.js';
+import { claimText, agentOf } from './polygraph/testimony.js';
 
 const keyFor = (issueKey) => `contract:${issueKey.toUpperCase()}`;
 
@@ -95,6 +96,20 @@ const repoOfUrl = (url) => (String(url || '').match(/github\.com\/([\w.-]+\/[\w.
 // opts.graph: Teamwork Graph reader, only passed from user-context callers (see src/graph.js).
 const runCheck = async (criterion, { url, text }, opts = {}) =>
   verifyEvidence(ruleOf(criterion), { url, text }, { fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, { criterion });
+
+// An agent's testimony: one sentence on what break its test catches. Kept per criterion (latest wins)
+// and in the history; Foreman cross-examines it against the attacks (src/polygraph/testimony.js).
+export const recordTestimony = async (issueKey, criterionId, raw, actor) => {
+  const text = claimText(raw);
+  if (!text) return null;
+  const contract = await loadContract(issueKey);
+  if (!contract || !contract.criteria.some((c) => c.id === criterionId)) return null;
+  const t = { text, at: new Date().toISOString(), agent: agentOf(actor) || 'Agent', accountId: actor?.accountId || null };
+  contract.testimony = { ...(contract.testimony || {}), [criterionId]: t };
+  contract.history.push({ at: t.at, actor, event: 'testimony', criterionId, text });
+  await saveContract(contract);
+  return t;
+};
 
 export const addEvidence = async (issueKey, criterionId, { url, text }, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
