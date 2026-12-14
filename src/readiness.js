@@ -6,12 +6,19 @@ export const URL_LESS_RULES = ['linked-pr-merged', 'linked-build-green'];
 
 // Bump a rule's version when its checker gets stricter: older "verified" results stop counting.
 // build-green v3 (2026-11-28): a pass only counts if a counter-take also made the test fail.
-export const CHECKER_VERSIONS = { 'build-green': 3 };
+// build-green v4 (2026-12-13): a pass only counts on a commit that is on the default branch
+// (otherwise AWAITING-MERGE), and an attack the witness couldn't confirm is INCONCLUSIVE.
+export const CHECKER_VERSIONS = { 'build-green': 4 };
 const OUTDATED_REASON = 'Checked by an older, weaker checker; re-check this proof';
 const isOutdated = (rule, v) => v?.status === 'verified' && (v.checkerVersion || 1) < (CHECKER_VERSIONS[rule] || 1);
 
 // Older (spike) criteria have no proofRule; they behave like "any".
 export const ruleOf = (criterion) => (PROOF_RULES.includes(criterion?.proofRule) ? criterion.proofRule : 'any');
+
+// A NEW criterion without a rule gets the strict one: proven by an attacked test. "any" must be
+// chosen on purpose, because a contract of "any" rules is a rubber stamp.
+export const DEFAULT_RULE = 'build-green';
+export const newRuleOf = (item) => (PROOF_RULES.includes(item?.proofRule) ? item.proofRule : DEFAULT_RULE);
 
 // A build-green verdict was checked against one approved test blob. If a human has since
 // approved a different test for this criterion version, that verdict no longer counts.
@@ -54,7 +61,14 @@ export const activeChallenge = (criterion) =>
 export const isHollow = (criterion, evidence) =>
   verificationStatus(criterion, evidence) === 'rejected' && Boolean(evidence?.verification?.details?.hollow);
 
-// Per-criterion state: 'challenged' | 'missing' | 'stale' | 'hollow' | 'rejected' | 'unverified' | 'proven'.
+// The test passed every attack, on a commit that isn't on the default branch yet.
+export const isAwaitingMerge = (criterion, evidence) => verificationStatus(criterion, evidence) === 'awaiting-merge';
+// An attack ran but its breakage couldn't be confirmed (or couldn't run): neither HOLLOW nor PROVEN.
+export const isInconclusive = (criterion, evidence) =>
+  verificationStatus(criterion, evidence) === 'unverified' && Boolean(evidence?.verification?.details?.inconclusive);
+
+// Per-criterion state: 'challenged' | 'missing' | 'stale' | 'hollow' | 'rejected' | 'awaiting-merge'
+// | 'inconclusive' | 'unverified' | 'proven'.
 export const criterionState = (criterion, evidence) => {
   if (activeChallenge(criterion)) return 'challenged';
   if (!evidence) return 'missing';
@@ -62,6 +76,8 @@ export const criterionState = (criterion, evidence) => {
   const s = verificationStatus(criterion, evidence);
   if (s === 'verified' || s === 'not-required') return 'proven';
   if (isHollow(criterion, evidence)) return 'hollow';
+  if (s === 'awaiting-merge') return 'awaiting-merge';
+  if (isInconclusive(criterion, evidence)) return 'inconclusive';
   return s === 'rejected' ? 'rejected' : 'unverified';
 };
 
@@ -72,7 +88,7 @@ export const readiness = (contract) => {
   if (!contract) {
     return {
       hasContract: false, ready: true, verified: false, total: 0, proven: 0,
-      missing: [], stale: [], rejected: [], hollow: [], unverified: [], challenged: [],
+      missing: [], stale: [], rejected: [], hollow: [], unverified: [], challenged: [], awaitingMerge: [], inconclusive: [],
     };
   }
   const missing = [];
@@ -81,6 +97,8 @@ export const readiness = (contract) => {
   const hollow = [];
   const unverified = [];
   const challenged = [];
+  const awaitingMerge = [];
+  const inconclusive = [];
   for (const c of contract.criteria) {
     const ch = activeChallenge(c);
     if (ch) {
@@ -96,10 +114,13 @@ export const readiness = (contract) => {
       const s = verificationStatus(c, ev);
       if (isHollow(c, ev)) hollow.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
       else if (s === 'rejected') rejected.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
+      else if (s === 'awaiting-merge') awaitingMerge.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
+      else if (isInconclusive(c, ev)) inconclusive.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
       else if (s !== 'verified' && s !== 'not-required') unverified.push({ id: c.id, text: c.text, reason: verificationReason(c, ev) });
     }
   }
-  const blocked = missing.length + stale.length + rejected.length + hollow.length + unverified.length + challenged.length;
+  const blocked = missing.length + stale.length + rejected.length + hollow.length + unverified.length + challenged.length
+    + awaitingMerge.length + inconclusive.length;
   return {
     hasContract: true,
     ready: blocked === 0,
@@ -113,6 +134,8 @@ export const readiness = (contract) => {
     hollow,
     unverified,
     challenged,
+    awaitingMerge,
+    inconclusive,
   };
 };
 
@@ -125,6 +148,8 @@ export const summarize = (issueKey, r) => {
     `${r.stale.length} stale`,
     `${r.rejected.length} rejected`,
     ...((r.hollow || []).length ? [`${r.hollow.length} hollow`] : []),
+    ...((r.awaitingMerge || []).length ? [`${r.awaitingMerge.length} awaiting merge`] : []),
+    ...((r.inconclusive || []).length ? [`${r.inconclusive.length} inconclusive`] : []),
     `${r.unverified.length} unverified`,
     `${(r.challenged || []).length} challenged`,
   ];
@@ -138,6 +163,8 @@ export const gateMessage = (r, maxLen = 150) => {
     ...r.stale.map((c) => `${c.id} (stale)`),
     ...(r.hollow || []).map((c) => `${c.id} (hollow proof)`),
     ...r.rejected.map((c) => `${c.id} (rejected)`),
+    ...(r.awaitingMerge || []).map((c) => `${c.id} (not merged)`),
+    ...(r.inconclusive || []).map((c) => `${c.id} (inconclusive)`),
     ...r.unverified.map((c) => `${c.id} (unverified)`),
     ...(r.challenged || []).map((c) => `${c.id} (challenged)`),
   ];
@@ -154,15 +181,18 @@ export const gateMessage = (r, maxLen = 150) => {
 
 export const GATE_STORAGE_ERROR = 'Agent Foreman could not read the Done Contract. Please try again.';
 export const GATE_ISSUE_ERROR = 'Agent Foreman could not read this work item. Please try again.';
+export const GATE_NO_CONTRACT = 'Blocked by Agent Foreman: this project is protected and this work item has no Done Contract. Add one in the Done Contract panel.';
 
 // Build a contract record from [{text, proofRule}] (or plain strings, as the spike seeding used).
 export const buildContract = (issueKey, criteria, actor, event = 'created', now = new Date().toISOString()) => ({
   issueKey: issueKey.toUpperCase(),
   version: 1,
   criteria: criteria.map((c, i) => {
-    const item = typeof c === 'string' ? { text: c } : c;
+    // A bare string is the old spike seeding format and keeps its old meaning ("any"). A criterion
+    // object without a rule gets the strict default.
+    const item = typeof c === 'string' ? { text: c, proofRule: 'any' } : c;
     return {
-      id: `C${i + 1}`, text: String(item.text).trim(), proofRule: ruleOf(item), version: 1, editedAt: now,
+      id: `C${i + 1}`, text: String(item.text).trim(), proofRule: newRuleOf(item), version: 1, editedAt: now,
       ...(Array.isArray(item.dependsOn) && item.dependsOn.length ? { dependsOn: item.dependsOn } : {}),
     };
   }),
@@ -177,7 +207,7 @@ export const nextCriterionId = (contract) => {
 
 // One overall state per work item, for JQL (`foremanState = HOLLOW`), gadgets and filters.
 // The most serious open problem wins; PROVEN only when every criterion is proven.
-const SEVERITY = ['hollow', 'rejected', 'stale', 'challenged', 'unverified', 'missing'];
+const SEVERITY = ['hollow', 'rejected', 'stale', 'challenged', 'inconclusive', 'awaiting-merge', 'unverified', 'missing'];
 export const searchState = (contract) => {
   if (!contract || !contract.criteria?.length) return null;
   const r = readiness(contract);

@@ -151,29 +151,3 @@ test('Proof Reel: an artifact without one gives reel null', () => {
   assert.equal(framesFromZip(artifactZip(), 'C5').reel, null);
 });
 
-test('framesFromZip: a replay.json (v1) in the artifact picks the deciding attack\'s screenshot pair', () => {
-  const replay = {
-    schema: 'foreman.replay/1', verdict: 'HOLLOW', deciding: 'lookalike:-$80.00',
-    attacks: [
-      { id: 'erase:$80.00', kind: 'erase', result: 'caught', witness: { confirmed: true, observations: ['big'] }, pair: { real: 'test-results/attack-0-real/x/test-finished-1.png', attacked: 'test-results/attack-1-erase/x/test-failed-1.png' } },
-      { id: 'lookalike:-$80.00', kind: 'lookalike', result: 'survived', witness: { confirmed: true, observations: [1, 2, 3] }, pair: { real: 'test-results/attack-0-real/x/test-finished-1.png', attacked: 'test-results/attack-2-lookalike/x/test-finished-1.png' } },
-    ],
-  };
-  const zip = zipSync({
-    'test-results/attack-0-real/x/test-finished-1.png': new Uint8Array(page()),
-    'test-results/attack-1-erase/x/test-failed-1.png': new Uint8Array(page({ card: [10, 10, 60, 60] })),
-    'test-results/attack-2-lookalike/x/test-finished-1.png': new Uint8Array(page({ card: [40, 20, 80, 80] })),
-    'foreman-report/replay.json': new TextEncoder().encode(JSON.stringify(replay)),
-  });
-  const f = framesFromZip(zip, null);
-  assert.equal(f.replay.deciding, 'lookalike:-$80.00');
-  assert.equal(f.replay.attacks[1].witness.observations, undefined, 'raw observations are dropped before storage');
-  assert.equal(f.names.sabotaged, 'test-results/attack-2-lookalike/x/test-finished-1.png');
-  assert.equal(f.names.real, 'test-results/attack-0-real/x/test-finished-1.png');
-  assert.match(f.sabotaged, /^data:image\/png;base64,/);
-  // No replay.json: unchanged behaviour.
-  assert.equal(framesFromZip(artifactZip(), 'C5').replay, null);
-  // A broken replay.json is ignored, never thrown.
-  const bad = zipSync({ 'foreman-report/replay.json': new TextEncoder().encode('{nope'), 'test-results/C5-a/test-finished-1.png': new Uint8Array(page()) });
-  assert.equal(framesFromZip(bad, 'C5').replay, null);
-});

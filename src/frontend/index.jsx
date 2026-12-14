@@ -336,7 +336,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
               {row.jobUrl && <Text><Link href={row.jobUrl} openNewTab>Open the CI job (log, screenshots and video)</Link></Text>}
               {buildGreen && <Text><Em>Test: {row.approvedTest ? `${row.approvedTest.repo}/${row.approvedTest.path} @ ${row.approvedTest.ref}, blob ${row.approvedTest.blobSha.slice(0, 7)}` : 'not approved for this version'} · criterion hash {row.hash12}</Em></Text>}
               {row.dependsOn?.length > 0 && <Text><Em>Depends on: {row.dependsOn.map((d) => `${d.repo} (${(d.paths || ['all files']).join(', ')})`).join('; ')}{row.evidence?.verification?.details?.depends?.length ? `. Proven against ${row.evidence.verification.details.depends.map((d) => `${d.repo}@${d.sha.slice(0, 7)}`).join(', ')}` : ''}.</Em></Text>}
-              {row.challenge && <Text><Em>Challenged {ago(row.challenge.at)}: {row.challenge.reason}. New verified proof clears it.</Em></Text>}
+              {row.challenge && <Text><Em>Challenged {ago(row.challenge.at)}: {row.challenge.reason}. {row.proofRule === 'build-green' ? 'Cleared only by verified proof from a test the reviewer approves again.' : 'New verified proof clears it.'}</Em></Text>}
             </Stack>
           </Box>
         )}
@@ -365,7 +365,7 @@ const CriteriaEditor = ({ rows, setRows }) => (
         <Button appearance="subtle" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</Button>
       </Inline>
     ))}
-    <Inline><Button onClick={() => setRows([...rows, { text: '', proofRule: 'any', key: `n${Date.now()}` }])}>Add criterion</Button></Inline>
+    <Inline><Button onClick={() => setRows([...rows, { text: '', proofRule: 'build-green', key: `n${Date.now()}` }])}>Add criterion</Button></Inline>
   </Stack>
 );
 
@@ -374,7 +374,7 @@ const CreateContract = ({ data, reload }) => {
   const toOption = (t) => ({ label: `${t.name}${t.issueType ? ` (${t.issueType})` : ''}`, value: t.id });
   const initial = templates.find((t) => t.id === data.suggestedTemplateId) || templates[0];
   const [tpl, setTpl] = useState(initial ? toOption(initial) : null);
-  const [rows, setRows] = useState(initial ? initial.criteria.map((c, i) => ({ ...c, key: `${initial.id}-${i}` })) : [{ text: '', proofRule: 'any', key: 'n0' }]);
+  const [rows, setRows] = useState(initial ? initial.criteria.map((c, i) => ({ ...c, key: `${initial.id}-${i}` })) : [{ text: '', proofRule: 'build-green', key: 'n0' }]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const pick = (o) => {
@@ -451,7 +451,7 @@ const EditForm = ({ rows, onDone }) => {
     setCrit(o);
     const r = rows.find((x) => x.id === o.value);
     setText(r ? r.text : '');
-    setRule(ruleOption(r ? r.proofRule : 'any'));
+    setRule(ruleOption(r ? r.proofRule : 'build-green'));
     setGen((g) => g + 1);
   };
   const save = async () => {

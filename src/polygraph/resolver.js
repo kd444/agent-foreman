@@ -6,7 +6,7 @@ import { kvs } from '@forge/kvs';
 import { fetch as forgeFetch } from '@forge/api';
 import { loadContract } from '../contract.js';
 import { rowsFor } from '../contractRows.js';
-import { getSnap, snapKey } from '../verify/snap.js';
+import { getSnap, replayKey as snapReplayKey } from '../verify/snap.js';
 import { criterionHash } from '../verify/hash.js';
 import { githubToken } from '../githubToken.js';
 import bundledSnaps from '../generated/demoSnaps.js';
@@ -18,19 +18,18 @@ const issueKeyOf = (context) => context?.extension?.issue?.key || null;
 
 // replay.json (attack engine output, workstream A) for one criterion, when Foreman has one: stored
 // with the verdict (details.replay), saved beside it under replay:<issue>:<criterion>, or read out
-// of the run's CI artifact by Proof Snap (cached under snap:<run>:<hash12>). No network here.
-export const replayKey = (issueKey, criterionId) => `replay:${issueKey}:${criterionId}`;
+// of the run's CI artifact by Proof Snap / the hourly sweep (snap:<run>:<hash12>:replay). No network.
+export const issueReplayKey = (issueKey, criterionId) => `replay:${issueKey}:${criterionId}`;
 const hash12Of = (row) => row?.evidence?.verification?.details?.criterionHash12 || criterionHash(row.text).slice(0, 12);
 const loadReplay = async (issueKey, row) => {
   const d = row?.evidence?.verification?.details || {};
   if (d.replay) return d.replay;
-  const saved = await kvs.get(replayKey(issueKey, row.id)).catch(() => null);
+  const saved = await kvs.get(issueReplayKey(issueKey, row.id)).catch(() => null);
   if (saved) return saved;
   if (!d.runId) return null;
   const bundled = bundledSnaps[`${d.runId}:${hash12Of(row)}`];
   if (bundled) return bundled.replay || null;
-  const cached = await kvs.get(snapKey(String(d.runId), hash12Of(row))).catch(() => null);
-  return cached?.replay || null;
+  return (await kvs.get(snapReplayKey(String(d.runId), hash12Of(row))).catch(() => null)) || null;
 };
 
 resolver.define('strip', async ({ context }) => {
@@ -66,9 +65,12 @@ resolver.define('replay', async ({ payload, context }) => {
       );
     }
     const line = lineFor(row, (await loadReplay(issueKey, row)) || snap.replay || null);
+    // Per-attack screenshots (replay.json pairs, saved by Proof Snap), keyed by attack id.
+    const attackFrames = Object.fromEntries((snap.attacks || []).filter((a) => a?.id && a.frame).map((a) => [a.id, a.frame]));
     return {
       available: true,
       line,
+      attackFrames,
       frames: snap.available ? { real: snap.real || null, attacked: snap.sabotaged || null, reel: snap.reel || null, source: snap.source || null } : null,
       framesReason: snap.available ? null : snap.reason,
     };

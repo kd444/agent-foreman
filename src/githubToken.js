@@ -5,9 +5,29 @@
 // the app's own token, and only for the demo repos; public repos can be read either way.
 // The token is only ever sent to api.github.com.
 import { kvs, WhereConditions } from '@forge/kvs';
+import { installationToken, appConfig } from './githubApp.js';
 
 const SECRET_KEY = 'github-token';
-const appToken = () => process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null;
+const patToken = () => process.env.GITHUB_TOKEN || process.env.GITHUB_PAT || null;
+
+// Installation tokens are secrets: cached in KVS's encrypted secret store.
+const secretCache = { get: (k) => kvs.getSecret(k), set: (k, v) => kvs.setSecret(k, v) };
+
+/**
+ * The app's own token for `repo` (the demo repos only, see pickToken). With the GitHub App flag on
+ * (src/githubApp.js) it is a one-hour installation token scoped to that repo; if the App isn't
+ * configured, isn't installed there, or GitHub fails, it falls back to the personal token.
+ * Exported for tests: deps = { env, fetch, cache, log }.
+ */
+export const appTokenFor = async (repo, fetchFn, deps = {}) => {
+  const env = deps.env || process.env;
+  const pat = env.GITHUB_TOKEN || env.GITHUB_PAT || null;
+  if (!appConfig(env) || !fetchFn || !repo) return pat;
+  const r = await installationToken(repo, { fetch: fetchFn, cache: deps.cache || secretCache, env });
+  if (r.token) return r.token;
+  (deps.log || console.warn)('github app token unavailable, using the personal token', String(r.error || '').slice(0, 120));
+  return pat;
+};
 
 export const siteToken = async () => {
   try {
@@ -52,7 +72,8 @@ export const pickToken = ({ site, app, repo, siteSees }) => {
  */
 export const githubToken = async (repo = null, fetchFn = null) => {
   const site = await siteToken();
-  const app = appToken();
+  // The app's own credential only ever serves the demo repos, so only mint App tokens for them.
+  const app = isDemoRepo(repo) ? await appTokenFor(String(repo).toLowerCase(), fetchFn) : patToken();
   if (!site || !isDemoRepo(repo) || !app || !fetchFn) return pickToken({ site, app, repo });
   const cached = await kvs.get(seesKey(repo)).catch(() => null);
   if (cached && Date.now() - cached.at < 60 * 60 * 1000) return pickToken({ site, app, repo, siteSees: cached.site });

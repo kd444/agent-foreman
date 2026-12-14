@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
 import { rowsFor } from '../src/contractRows.js';
+import { CHECKER_VERSIONS } from '../src/readiness.js';
+
+const CV = CHECKER_VERSIONS['build-green'];
 
 const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const SHA2 = 'deadbeefcafe0718293a4b5c6d7e8f9012345678';
@@ -107,8 +110,8 @@ test('stripModel on real Done Contract rows: criterion order, worst verdict, Don
   const c = contract(
     [{ id: 'C2', text: "Shows 'Total: $80.00'" }, { id: 'C1', text: 'Applies SAVE20' }, { id: 'C10', text: 'Ten' }],
     {
-      C1: ev({ status: 'verified', checkerVersion: 3, details: { runId: 1, repo: 'o/r', headSha: SHA, counterTakes: [{ mode: 'page', conclusion: 'success' }] } }),
-      C2: ev({ status: 'rejected', reason: 'HOLLOW: C2 test still passed', checkerVersion: 3, details: { runId: 2, repo: 'o/r', headSha: SHA, hollow: { mode: 'page' }, counterTakes: [{ mode: 'page', conclusion: 'failure' }] } }),
+      C1: ev({ status: 'verified', checkerVersion: CV, details: { runId: 1, repo: 'o/r', headSha: SHA, counterTakes: [{ mode: 'page', conclusion: 'success' }] } }),
+      C2: ev({ status: 'rejected', reason: 'HOLLOW: C2 test still passed', checkerVersion: CV, details: { runId: 2, repo: 'o/r', headSha: SHA, hollow: { mode: 'page' }, counterTakes: [{ mode: 'page', conclusion: 'failure' }] } }),
     },
   );
   const m = stripModel(rowsFor(c));
@@ -126,7 +129,7 @@ test('stripModel on real Done Contract rows: criterion order, worst verdict, Don
 });
 
 test('a replay.json for a criterion overrides stored attacks and commit', () => {
-  const rows = rowsFor(contract([{ id: 'C1', text: 'x' }], { C1: ev({ status: 'verified', checkerVersion: 3, details: { headSha: SHA } }) }));
+  const rows = rowsFor(contract([{ id: 'C1', text: 'x' }], { C1: ev({ status: 'verified', checkerVersion: CV, details: { headSha: SHA } }) }));
   const m = stripModel(rows, { C1: { commit: { sha: SHA2 }, attacks: [{ kind: 'wrongline', result: 'caught' }], traceUrl: 'https://t' } });
   assert.equal(m.lines[0].commit, 'deadbee');
   assert.equal(m.lines[0].attacks[0].kind, 'wrongline');

@@ -161,7 +161,7 @@ test('settings defaults, merge, templates, public view', () => {
   assert.equal(templateForIssueType(DEFAULT_TEMPLATES, 'Task'), null);
   const bad = mergeSettings(s, { templates: [{ name: 'x', criteria: [{ text: 'a', proofRule: 'nope' }] }, { name: 'empty', criteria: [] }] });
   assert.equal(bad.templates.length, 1);
-  assert.equal(bad.templates[0].criteria[0].proofRule, 'any');
+  assert.equal(bad.templates[0].criteria[0].proofRule, 'build-green'); // an unknown rule falls back to the strict default (2026-12-13)
   const pub = publicSettings(m);
   assert.deepEqual(Object.keys(pub).sort(), ['policy', 'proofRules', 'voice']);
   assert.equal(pub.policy.agentAccountIds, undefined);
@@ -170,7 +170,7 @@ test('settings defaults, merge, templates, public view', () => {
 test('hollow proof: gate message and summary name it', async () => {
   const { gateMessage: gm, summarize: sz, readiness: rd, buildContract: bc, criterionState: cs } = await import('../src/readiness.js');
   const c = bc('X-9', [{ text: "sees 'Done' text", proofRule: 'build-green' }], { accountId: 'a' });
-  c.evidence.C1 = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, reason: 'HOLLOW: x', details: { hollow: { mode: 'sabotage' } } } };
+  c.evidence.C1 = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, reason: 'HOLLOW: x', details: { hollow: { mode: 'sabotage' } } } };
   assert.equal(cs(c.criteria[0], c.evidence.C1), 'hollow');
   const r = rd(c);
   assert.equal(gm(r), 'Blocked by Agent Foreman: C1 (hollow proof). See Done Contract panel.');
@@ -182,10 +182,10 @@ test('sidebar status: worst open criterion first, READY when proven, nothing wit
   const { statusFor } = await import('../src/contextStatus.js').catch(() => ({}));
   if (!statusFor) return; // contextStatus imports Forge storage; covered by the pure copy below
   const c = bc('X-1', [{ text: 'a', proofRule: 'any' }, { text: "sees 'b'", proofRule: 'build-green' }], { accountId: 'a' });
-  c.evidence.C2 = { criterionVersion: 1, verification: { status: 'rejected', checkerVersion: 3, details: { hollow: { mode: 'sabotage' } } } };
+  c.evidence.C2 = { criterionVersion: 1, verification: { status: 'rejected', checkerVersion: 4, details: { hollow: { mode: 'sabotage' } } } };
   assert.deepEqual(statusFor(null), {});
   assert.equal(statusFor(c).status.value.label, 'BLOCKED · C2 HOLLOW');
-  c.evidence.C1 = { criterionVersion: 1 }; c.evidence.C2.verification = { status: 'verified', checkerVersion: 3 };
+  c.evidence.C1 = { criterionVersion: 1 }; c.evidence.C2.verification = { status: 'verified', checkerVersion: 4 };
   assert.equal(statusFor(c).status.value.label, 'READY 2/2');
 });
 
@@ -193,7 +193,7 @@ test('re-approving a different test makes a proven build-green verdict stale', a
   const { buildContract: bc, criterionState: cs, readiness: rd } = await import('../src/readiness.js');
   const c = bc('X-2', [{ text: "total reads '$80.00'", proofRule: 'build-green' }], { accountId: 'a' });
   c.criteria[0].approvedTest = { blobSha: 'aaa', criterionVersion: 1 };
-  c.evidence.C1 = { criterionVersion: 1, verification: { status: 'verified', checkerVersion: 3, details: { approvedTestHash: 'aaa' } } };
+  c.evidence.C1 = { criterionVersion: 1, verification: { status: 'verified', checkerVersion: 4, details: { approvedTestHash: 'aaa' } } };
   assert.equal(cs(c.criteria[0], c.evidence.C1), 'proven');
   c.criteria[0].approvedTest = { blobSha: 'bbb', criterionVersion: 1 };
   assert.equal(cs(c.criteria[0], c.evidence.C1), 'stale');
@@ -223,7 +223,7 @@ test('searchState: the most serious open problem wins; PROVEN only when all prov
 test('advice: reason codes, fix hints and next tools; never an approve tool', async () => {
   const { adviseCriterion, adviseContract } = await import('../src/advice.js');
   const crit = (text, extra = {}) => ({ id: 'C1', text, version: 1, proofRule: 'build-green', approvedTest: { repo: 'o/r', path: 't.spec.ts', blobSha: 'b', criterionVersion: 1 }, ...extra });
-  const hollow = (details) => ({ criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b', ...details } } });
+  const hollow = (details) => ({ criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, details: { approvedTestHash: 'b', ...details } } });
 
   const page = adviseCriterion(crit("the order total reads '$80.00'"), hollow({ hollow: { mode: 'sabotage' } }));
   assert.equal(page.reasonCode, 'HOLLOW_PAGE_TEXT_ERASED');
@@ -236,19 +236,19 @@ test('advice: reason codes, fix hints and next tools; never an approve tool', as
   assert.match(api.fixHint, /refundedCents in the POST \/api\/refund answer to 4001/);
   assert.match(api.fixHint, /\.refundedCents\)\.toBe\(2000\)/);
 
-  const failed = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b', failure: { summary: "'$80.00' didn't appear within 2 seconds" } } } });
+  const failed = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, details: { approvedTestHash: 'b', failure: { summary: "'$80.00' didn't appear within 2 seconds" } } } });
   assert.equal(failed.reasonCode, 'TEST_FAILED');
   assert.match(failed.fixHint, /Fix the code \(not the test\)/);
   assert.deepEqual(failed.allowedNextTools, ['request-rerun', 'rerun-status']);
 
-  const rej = (reason) => adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, reason, details: { approvedTestHash: 'b' } } });
+  const rej = (reason) => adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, reason, details: { approvedTestHash: 'b' } } });
   const notApproved = rej("Test file at the run's commit differs from the approved test");
   assert.equal(notApproved.reasonCode, 'TEST_NOT_APPROVED');
   assert.match(notApproved.fixHint, /A person approves this version/);
   assert.ok(!notApproved.allowedNextTools.includes('request-rerun'), 'a re-run cannot fix a missing approval');
   assert.equal(rej("Run's commit changes protected Foreman files vs main: playwright.config.ts").reasonCode, 'PROTECTED_FILES_CHANGED');
 
-  const drift = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, drift: { repo: 'kd444/foreman-demo-api', files: ['server.js'] }, verification: { status: 'verified', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b' } } });
+  const drift = adviseCriterion(crit("total reads '$80.00'"), { criterionVersion: 1, drift: { repo: 'kd444/foreman-demo-api', files: ['server.js'] }, verification: { status: 'verified', checker: 'build-green', checkerVersion: 4, details: { approvedTestHash: 'b' } } });
   assert.equal(drift.reasonCode, 'DEPENDENCY_CHANGED');
 
   const none = adviseCriterion(crit('x', { approvedTest: null }), null);
@@ -256,14 +256,14 @@ test('advice: reason codes, fix hints and next tools; never an approve tool', as
   assert.ok(!none.allowedNextTools.includes('request-rerun'), 'no re-run without an approved test');
 
   for (const a of [page, api, failed, drift, none]) assert.ok(!a.allowedNextTools.some((t) => /approve/.test(t)));
-  const c = { criteria: [crit("total reads '$80.00'")], evidence: { C1: { criterionVersion: 1, verification: { status: 'verified', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b' } } } } };
+  const c = { criteria: [crit("total reads '$80.00'")], evidence: { C1: { criterionVersion: 1, verification: { status: 'verified', checker: 'build-green', checkerVersion: 4, details: { approvedTestHash: 'b' } } } } };
   assert.deepEqual(adviseContract(c), [], 'proven criteria get no advice');
 });
 
 test('advice: a skipped test gets HOLLOW_TEST_SKIPPED and is told not to skip', async () => {
   const { adviseCriterion } = await import('../src/advice.js');
   const crit = { id: 'C1', text: "the user sees 'Check your inbox'", version: 1, proofRule: 'build-green', approvedTest: { repo: 'o/r', path: 't.spec.ts', blobSha: 'b', criterionVersion: 1 } };
-  const ev = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 3, details: { approvedTestHash: 'b', hollow: { mode: 'sabotage', skipped: true } } } };
+  const ev = { criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, details: { approvedTestHash: 'b', hollow: { mode: 'sabotage', skipped: true } } } };
   const a = adviseCriterion(crit, ev);
   assert.equal(a.reasonCode, 'HOLLOW_TEST_SKIPPED');
   assert.match(a.fixHint, /remove the skip/);

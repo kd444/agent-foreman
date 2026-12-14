@@ -9,10 +9,14 @@ export const STATE = {
   hollow: { label: 'HOLLOW', appearance: 'removed' },
   unverified: { label: 'UNVERIFIED', appearance: 'moved' },
   challenged: { label: 'CHALLENGED', appearance: 'removed' },
+  // Proven on a commit that isn't on the default branch yet: it proves code that doesn't ship.
+  'awaiting-merge': { label: 'AWAITING-MERGE', appearance: 'inprogress' },
+  // An attack's breakage couldn't be confirmed: neither hollow nor proven.
+  inconclusive: { label: 'INCONCLUSIVE', appearance: 'moved' },
 };
 
 // The colour of the verdict box for each state (SectionMessage appearance).
-export const BOX = { proven: 'success', hollow: 'error', rejected: 'error', challenged: 'error', stale: 'warning', unverified: 'warning', missing: 'information' };
+export const BOX = { proven: 'success', hollow: 'error', rejected: 'error', challenged: 'error', stale: 'warning', unverified: 'warning', missing: 'information', 'awaiting-merge': 'information', inconclusive: 'warning' };
 
 export const quotedPhrase = (text) => {
   const m = String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|\u201c([^\u201d]{3,80})\u201d/);
@@ -51,6 +55,12 @@ export const headline = (row) => {
       return 'No proof yet.';
     case 'challenged':
       return `A reviewer challenged this proof: ${row.challenge?.reason || 'no reason given'}.`;
+    case 'awaiting-merge': {
+      const d = row.evidence?.verification?.details || {};
+      return `Passed every attack on ${String(d.headSha || '').slice(0, 7) || 'its commit'}, but that commit isn't on ${d.defaultBranch || 'the default branch'} yet, so it proves code that doesn't ship.`;
+    }
+    case 'inconclusive':
+      return `Foreman couldn't confirm its attack really broke the page, so this run proves nothing either way. ${row.verificationReason || ''}`.trim();
     default:
       return `Foreman couldn't check this proof: ${row.verificationReason || 'no reason recorded'}.`;
   }
@@ -65,6 +75,8 @@ export const nextStep = (row) => {
     case 'stale': return bg && row.approvedTest ? 'Re-run to prove it again.' : 'add fresh proof.';
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
     case 'challenged': return 'add new proof that answers the challenge.';
+    case 'awaiting-merge': return 'merge the change, then Re-run on the default branch.';
+    case 'inconclusive': return 'Re-run; if it stays inconclusive, quote a promise Foreman can visibly break.';
     case 'unverified': return 'Re-check, or Re-run for a fresh run.';
     default: return null;
   }

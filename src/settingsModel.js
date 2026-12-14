@@ -1,6 +1,6 @@
 // Pure settings model: defaults + validation. Stored in KVS at `settings:site` by src/settings.js.
 import { DEFAULT_POLICY, normalizePolicy } from './policy.js';
-import { PROOF_RULES } from './readiness.js';
+import { PROOF_RULES, DEFAULT_RULE } from './readiness.js';
 
 export const DEFAULT_TEMPLATES = [
   {
@@ -52,7 +52,7 @@ export const normalizeTemplates = (list) => {
       name: str(t?.name, `Template ${i + 1}`, 80),
       issueType: str(t?.issueType, '', 60),
       criteria: (Array.isArray(t?.criteria) ? t.criteria : [])
-        .map((c) => ({ text: str(c?.text, '', 300), proofRule: PROOF_RULES.includes(c?.proofRule) ? c.proofRule : 'any' }))
+        .map((c) => ({ text: str(c?.text, '', 300), proofRule: PROOF_RULES.includes(c?.proofRule) ? c.proofRule : DEFAULT_RULE }))
         .filter((c) => c.text),
     }))
     .filter((t) => t.criteria.length > 0)

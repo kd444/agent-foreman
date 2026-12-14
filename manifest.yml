@@ -68,6 +68,19 @@ modules:
       description: Blocks the transition unless every Done Contract criterion has fresh evidence.
       function: gateFn
       projectTypes: ['company-managed', 'team-managed']
+  # Done hidden until proven: the UX layer. Reads the issue property "foreman" (mirrored from KVS by
+  # src/contract.js), so it costs no function call. Anyone who can write issue properties can spoof
+  # it, which is why foreman-done-gate above stays the enforcement layer on every route.
+  # config is set by src/workflows.js from the site policy: in agents-only mode, work that isn't
+  # labelled as agent work keeps its Done transition.
+  jira:workflowCondition:
+    - key: foreman-done-visible
+      name: Agent Foreman hides Done until proven
+      description: Shows the transition only when every Done Contract criterion is PROVEN.
+      expression: >-
+        (issue.properties['foreman'] != null && issue.properties['foreman'].state == 'PROVEN')
+        || (config != null && config['agentsOnly'] == true && !issue.labels.includes(config['agentLabel']))
+      projectTypes: ['company-managed', 'team-managed']
   rovo:agent:
     - key: foreman-agent
       name: Agent Foreman

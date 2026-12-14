@@ -13,7 +13,7 @@ const criteriaToLines = (criteria) => criteria.map((c) => `${c.proofRule}: ${c.t
 const linesToCriteria = (lines) =>
   String(lines || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
     const m = l.match(/^(any|pr-merged|build-green|doc-link|text|linked-pr-merged|linked-build-green)\s*:\s*(.+)$/i);
-    return m ? { proofRule: m[1].toLowerCase(), text: m[2].trim() } : { proofRule: 'any', text: l };
+    return m ? { proofRule: m[1].toLowerCase(), text: m[2].trim() } : { proofRule: 'build-green', text: l };
   });
 
 const Result = ({ msg }) => {
@@ -71,7 +71,7 @@ const ProjectsTab = ({ data, onChanged }) => {
     <Stack space="space.200">
       <Text>
         Protecting a project attaches the Done gate to every transition into a Done-category status in its workflows.
-        Work items without a Done Contract are never blocked. A workflow shared with other projects is gated for them too.
+        It also hides Done until every criterion is PROVEN. In a protected project, a work item without a Done Contract can't reach Done (policy blockWithoutContract). A workflow shared with other projects is gated for them too, but only protected projects block items without a contract.
       </Text>
       <Text>Protected (per Foreman's records): {data.protectedKeys.length ? data.protectedKeys.join(', ') : 'none'}</Text>
       <Box>

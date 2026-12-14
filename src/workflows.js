@@ -1,23 +1,24 @@
 // Attach / detach / inspect the Done gate on a project's workflows, as the app
 // (scope manage:jira-configuration). Same rule shape the spike proved in evidence/g1/install-gate.log.
 import api, { route, getAppContext } from '@forge/api';
-import { saveProjectSettings } from './settings.js';
-
-const GATE_MODULE = 'foreman-done-gate';
+import { saveProjectSettings, loadSettings } from './settings.js';
+import { GATE_MODULE, CONDITION_MODULE, extensionKey, patchTransition, describeTransition, conditionConfig } from './workflowRules.js';
 
 // ari:cloud:ecosystem::extension/<appId>/<envId>/static/foreman-done-gate
 export const gateExtensionKey = () => {
   const { appAri, environmentAri } = getAppContext();
-  const appId = String(appAri).split('/').pop();
-  const envId = String(environmentAri).split('/').pop();
-  return `ari:cloud:ecosystem::extension/${appId}/${envId}/static/${GATE_MODULE}`;
+  return extensionKey(appAri, environmentAri, GATE_MODULE);
+};
+// The hidden-Done condition (foreman-done-visible) of this environment.
+export const conditionExtensionKey = () => {
+  const { appAri, environmentAri } = getAppContext();
+  return extensionKey(appAri, environmentAri, CONDITION_MODULE);
 };
 
 // Match only THIS environment's validator. Each environment (development, production) has its own
 // storage, so another environment's gate on the same site checks other contracts: it must not count
 // as "attached" here, and detaching here must leave it alone. (Found 2026-11-28: with the development
 // gate on a project, production's attach was skipped and production contracts were never enforced.)
-const isOurValidator = (v) => (v?.parameters?.key || '') === gateExtensionKey();
 
 const asAppJson = async (path, init = {}) => {
   const res = await api.asApp().requestJira(path, {
@@ -51,18 +52,21 @@ const readProjectWorkflows = async (projectKey) => {
   return { project: p.body, statuses: w.body.statuses || [], workflows: w.body.workflows || [], doneRefs };
 };
 
-const describe = (wf, doneRefs) => {
+const describe = (wf, doneRefs, keys) => {
   const done = wf.transitions.filter((t) => doneRefs.has(t.toStatusReference));
   return {
     name: wf.name,
     editable: wf.isEditable !== false,
-    doneTransitions: done.map((t) => ({ id: t.id, name: t.name, gated: (t.validators || []).some(isOurValidator) })),
+    doneTransitions: done.map((t) => describeTransition(t, keys)),
   };
 };
 
+// Read-only. `ungated` lists every transition into Done that has no Foreman validator, for example a
+// "Ship it" transition someone added after the project was protected: that is a way around the gate.
 export const gateStatus = async (projectKey) => {
   const { project, workflows, doneRefs } = await readProjectWorkflows(projectKey);
-  const list = workflows.map((wf) => describe(wf, doneRefs));
+  const keys = { validatorKey: gateExtensionKey(), conditionKey: conditionExtensionKey() };
+  const list = workflows.map((wf) => describe(wf, doneRefs, keys));
   const all = list.flatMap((w) => w.doneTransitions);
   return {
     projectKey: project.key,
@@ -70,6 +74,8 @@ export const gateStatus = async (projectKey) => {
     workflows: list,
     attached: all.length > 0 && all.every((t) => t.gated),
     partial: all.some((t) => t.gated) && !all.every((t) => t.gated),
+    hidden: all.length > 0 && all.every((t) => t.hidden),
+    ungated: list.flatMap((w) => w.doneTransitions.filter((t) => !t.gated).map((t) => ({ workflow: w.name, id: t.id, name: t.name }))),
   };
 };
 
@@ -77,27 +83,22 @@ export const gateStatus = async (projectKey) => {
 // mode "detach": remove it from every transition.
 const patchWorkflows = async (projectKey, mode) => {
   const { statuses, workflows, doneRefs } = await readProjectWorkflows(projectKey);
-  const key = gateExtensionKey();
+  const settings = await loadSettings();
+  const opts = {
+    mode,
+    validatorKey: gateExtensionKey(),
+    conditionKey: conditionExtensionKey(),
+    config: conditionConfig(settings.policy),
+    newId: () => crypto.randomUUID(),
+  };
   const skipped = [];
   const changed = [];
   for (const wf of workflows) {
     let touched = 0;
     const transitions = wf.transitions.map((t) => {
-      const ours = (t.validators || []).filter(isOurValidator);
-      if (mode === 'detach') {
-        if (!ours.length) return t;
-        touched += 1;
-        return { ...t, validators: t.validators.filter((v) => !isOurValidator(v)) };
-      }
-      if (!doneRefs.has(t.toStatusReference) || ours.length) return t;
-      touched += 1;
-      return {
-        ...t,
-        validators: [
-          ...(t.validators || []),
-          { ruleKey: 'forge:expression-validator', parameters: { key, config: '{}', id: crypto.randomUUID(), disabled: 'false', tag: '' } },
-        ],
-      };
+      const r = patchTransition(t, { ...opts, isDone: doneRefs.has(t.toStatusReference) });
+      touched += r.touched;
+      return r.transition;
     });
     if (!touched) continue;
     if (wf.isEditable === false) {

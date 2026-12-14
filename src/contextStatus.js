@@ -6,8 +6,8 @@ import { loadContract } from './contract.js';
 import { readiness, criterionState } from './readiness.js';
 
 // Lozenge types Jira accepts: default, inprogress, moved, new, removed, success.
-const WORD = { hollow: 'HOLLOW', rejected: 'REJECTED', stale: 'STALE', missing: 'NO PROOF', unverified: 'UNVERIFIED', challenged: 'CHALLENGED' };
-const ORDER = ['hollow', 'rejected', 'challenged', 'unverified', 'stale', 'missing'];
+const WORD = { hollow: 'HOLLOW', rejected: 'REJECTED', stale: 'STALE', missing: 'NO PROOF', unverified: 'UNVERIFIED', challenged: 'CHALLENGED', 'awaiting-merge': 'AWAITING-MERGE', inconclusive: 'INCONCLUSIVE' };
+const ORDER = ['hollow', 'rejected', 'challenged', 'inconclusive', 'unverified', 'stale', 'awaiting-merge', 'missing'];
 
 // Pure: builds the status object from a stored contract (unit-tested).
 export const statusFor = (contract) => {

@@ -205,13 +205,17 @@ const timelineView = (line) => {
 const replayView = (r) => {
   if (!r?.available) return h('p', { class: 'dim' }, r?.reason || 'Nothing to replay.');
   const { line, frames } = r;
+  const shots = r.attackFrames || {};
   const deciding = line.attacks.filter((a) => !a.supporting);
+  // Show the attack that decided the verdict first (a survivor when HOLLOW), else the first attack.
+  const lead = deciding.find((a) => a.result === 'missed' && shots[a.id]) || deciding.find((a) => shots[a.id]) || deciding.find((a) => a.result === 'missed') || deciding[0];
   const traceHref = line.traceUrl || line.runUrl;
+  const real = frame(frames?.real, 'Real run', 'real');
+  const attackedFig = (a) => frame(shots[a?.id] || frames?.attacked, a ? `Attacked: ${a.label.toLowerCase()}` : 'Attacked run', `attacked ${a?.result === 'missed' ? 'still-green' : ''}`);
+  const frameRow = h('div', { class: 'rp-frames' }, real, h('div', { class: 'versus', 'aria-hidden': 'true' }, 'vs'), attackedFig(lead));
+  const show = (a) => frameRow.replaceChild(attackedFig(a), frameRow.lastChild);
   return h('div', { class: 'rp' },
-    h('div', { class: 'rp-frames' },
-      frame(frames?.real, 'Real run', 'real'),
-      h('div', { class: 'versus', 'aria-hidden': 'true' }, 'vs'),
-      frame(frames?.attacked, deciding.length ? `Attacked: ${deciding[0].label.toLowerCase()}` : 'Attacked run', `attacked ${line.verdict === 'HOLLOW' ? 'still-green' : ''}`)),
+    frameRow,
     !frames ? h('p', { class: 'dim small' }, r.framesReason || '') : null,
     h('div', { class: 'rp-grid' },
       h('div', {},
@@ -220,7 +224,8 @@ const replayView = (r) => {
           ? h('ul', { class: 'ledger', role: 'list' }, line.attacks.map((a) => {
             const [word, gloss, t] = RESULT[a.result] || RESULT.skipped;
             return h('li', { class: `t-${t}` }, h('b', {}, word), h('span', {}, a.label, a.detail ? h('code', {}, ` ${a.detail}`) : null, h('em', {}, ` — ${a.why || gloss}`),
-              a.witness ? h('span', { class: 'wit' }, a.witness.ok ? ` · witness: break confirmed${a.witness.detail ? ` (${a.witness.detail})` : ''}` : ' · witness: break not visible') : null));
+              a.witness ? h('span', { class: 'wit' }, a.witness.ok ? ` · witness: break confirmed${a.witness.detail ? ` (${a.witness.detail})` : ''}` : ' · witness: break not visible') : null,
+              shots[a.id] ? h('button', { class: 'see', type: 'button', onclick: () => show(a), 'aria-label': `Show the screenshot of: ${a.label}` }, 'see frame') : null));
           }))
           : h('p', { class: 'dim' }, 'No attack has run on this proof yet.')),
       h('div', {},

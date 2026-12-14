@@ -7,6 +7,12 @@ export const DEFAULT_POLICY = {
   agentLabel: 'ai-agent',
   // Optional extra account ids treated as agents (e.g. a dedicated bot user that is not an app account).
   agentAccountIds: [],
+  // Safe defaults (2026-12-13). In a protected project, a work item with no Done Contract can't
+  // reach Done: otherwise deleting or never writing the contract is the way around the gate.
+  blockWithoutContract: true,
+  // The person approving a test can't be the one whose proof (their own, or their agent's, since
+  // Rovo and MCP calls run as the signed-in human) is the latest on that criterion.
+  separateApprover: true,
 };
 
 export const POLICY_MODES = ['everyone', 'agents-only'];
@@ -17,6 +23,8 @@ export const normalizePolicy = (p = {}) => ({
   agentAccountIds: Array.isArray(p.agentAccountIds)
     ? p.agentAccountIds.map((s) => String(s).trim()).filter(Boolean)
     : [],
+  blockWithoutContract: p.blockWithoutContract !== false,
+  separateApprover: p.separateApprover !== false,
 });
 
 // Rovo and MCP actions run as the signed-in human, so the caller can't tell us it's an agent.

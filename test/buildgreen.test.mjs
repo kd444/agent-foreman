@@ -87,7 +87,7 @@ test('REAL blocked run (billing lock, tests never ran) -> unverified, not reject
     });
     assert.equal(v.status, 'unverified', id);
     assert.match(v.reason, /never ran.*infrastructure/);
-    assert.equal(v.checkerVersion, 3);
+    assert.equal(v.checkerVersion, 4);
   }
 });
 

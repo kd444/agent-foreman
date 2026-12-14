@@ -193,7 +193,7 @@ export const moveToDone = logged('move-to-done', moveToDoneImpl);
 // ---- find-unproven: the project-wide view for agents ------------------------------------------
 // Searches as the calling user (Jira decides what they can see), using the foremanState property
 // Foreman keeps on every work item with a Done Contract. Items already Done come first.
-const STATE_RANK = { HOLLOW: 0, REJECTED: 1, CHALLENGED: 2, STALE: 3, UNVERIFIED: 4, MISSING: 5 };
+const STATE_RANK = { HOLLOW: 0, REJECTED: 1, CHALLENGED: 2, STALE: 3, INCONCLUSIVE: 4, 'AWAITING-MERGE': 5, UNVERIFIED: 6, MISSING: 7 };
 const NEXT = {
   HOLLOW: 'Strengthen the test so it checks the promise; a person approves it; then request-rerun.',
   REJECTED: 'Fix the code, push, then request-rerun.',
@@ -201,6 +201,8 @@ const NEXT = {
   CHALLENGED: 'A reviewer challenged it: read get-contract and answer the challenge in Jira.',
   UNVERIFIED: 'request-rerun; if it repeats, read the reason in check-done-ready.',
   MISSING: 'Run the approved test in CI, then submit-evidence or request-rerun.',
+  'AWAITING-MERGE': 'Merge the change, then request-rerun on the default branch.',
+  INCONCLUSIVE: 'request-rerun; Foreman could not confirm its attack broke the app.',
 };
 export const findUnproven = async (payload, context) => {
   logCall('find-unproven', payload, context);
