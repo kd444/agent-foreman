@@ -230,9 +230,9 @@ const replayView = (r) => {
   const attackedFig = (a) => frame(shots[a?.id] || frames?.attacked, a ? `Attacked: ${a.label.toLowerCase()}` : 'Attacked run', `attacked ${a?.result === 'missed' ? 'still-green' : ''}`);
   const frameRow = h('div', { class: 'rp-frames' }, real, h('div', { class: 'versus', 'aria-hidden': 'true' }, 'vs'), attackedFig(lead));
   const show = (a) => frameRow.replaceChild(attackedFig(a), frameRow.lastChild);
+  const hasFrames = Boolean(frames?.real || frames?.attacked || Object.keys(shots).length);
   return h('div', { class: 'rp' },
-    frameRow,
-    !frames ? h('p', { class: 'dim small' }, r.framesReason || '') : null,
+    hasFrames ? frameRow : h('p', { class: 'dim small noshots' }, r.framesReason && frames == null ? r.framesReason : 'This proof has no screenshots (an API test), so the replay is the attack record below.'),
     h('div', { class: 'rp-grid' },
       h('div', {},
         h('h4', {}, 'Attacks'),
