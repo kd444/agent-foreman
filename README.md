@@ -56,7 +56,7 @@ Run it from Jira settings → Apps → Agent Foreman → **Guided tour** → **R
 
 ## Agents over Atlassian MCP
 
-Agent Foreman exposes six tools through Atlassian's MCP server: `find-unproven`, `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun` and `rerun-status`. There is no tool to approve a test, change a proof rule or override the gate.
+Agent Foreman exposes seven tools through Atlassian's MCP server: `find-unproven`, `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun`, `rerun-status` and `get-attack-report`. There is no tool to approve a test, change a proof rule or override the gate.
 
 **[Read a real session](docs/transcripts/mcp-agent-fmn57.md):** Claude Code, given only these tools, takes the SAVE20 ticket from HOLLOW to PROVEN. It finds the bug the weak test hid, fixes it, proposes a stronger test, and stops for a person to approve it. When the approval hadn't actually gone through, Foreman refused the unapproved test and the agent stopped again. A real `check-done-ready` answer on the hollow demo item:
 
