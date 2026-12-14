@@ -6,7 +6,7 @@ import { kvs } from '@forge/kvs';
 import { fetch as forgeFetch } from '@forge/api';
 import { loadContract } from '../contract.js';
 import { rowsFor } from '../contractRows.js';
-import { getSnap } from '../verify/snap.js';
+import { getSnap, snapKey } from '../verify/snap.js';
 import { criterionHash } from '../verify/hash.js';
 import { githubToken } from '../githubToken.js';
 import bundledSnaps from '../generated/demoSnaps.js';
@@ -17,10 +17,21 @@ const resolver = new Resolver();
 const issueKeyOf = (context) => context?.extension?.issue?.key || null;
 
 // replay.json (attack engine output, workstream A) for one criterion, when Foreman has one: stored
-// with the verdict (details.replay) or saved beside it under replay:<issue>:<criterion>.
+// with the verdict (details.replay), saved beside it under replay:<issue>:<criterion>, or read out
+// of the run's CI artifact by Proof Snap (cached under snap:<run>:<hash12>). No network here.
 export const replayKey = (issueKey, criterionId) => `replay:${issueKey}:${criterionId}`;
-const loadReplay = async (issueKey, row) =>
-  row?.evidence?.verification?.details?.replay || (await kvs.get(replayKey(issueKey, row.id)).catch(() => null)) || null;
+const hash12Of = (row) => row?.evidence?.verification?.details?.criterionHash12 || criterionHash(row.text).slice(0, 12);
+const loadReplay = async (issueKey, row) => {
+  const d = row?.evidence?.verification?.details || {};
+  if (d.replay) return d.replay;
+  const saved = await kvs.get(replayKey(issueKey, row.id)).catch(() => null);
+  if (saved) return saved;
+  if (!d.runId) return null;
+  const bundled = bundledSnaps[`${d.runId}:${hash12Of(row)}`];
+  if (bundled) return bundled.replay || null;
+  const cached = await kvs.get(snapKey(String(d.runId), hash12Of(row))).catch(() => null);
+  return cached?.replay || null;
+};
 
 resolver.define('strip', async ({ context }) => {
   const issueKey = issueKeyOf(context);
@@ -46,15 +57,15 @@ resolver.define('replay', async ({ payload, context }) => {
     const contract = issueKey ? await loadContract(issueKey) : null;
     const row = contract ? rowsFor(contract).find((r) => r.id === payload?.criterionId) : null;
     if (!row) return { available: false, reason: 'No such criterion.' };
-    const line = lineFor(row, await loadReplay(issueKey, row));
     const d = row.evidence?.verification?.details || {};
     let snap = { available: false, reason: 'No Foreman Verify run is attached to this criterion.' };
     if (d.runId) {
       snap = await getSnap(
-        { runId: String(d.runId), repo: d.repo, hash12: d.criterionHash12 || criterionHash(row.text).slice(0, 12) },
+        { runId: String(d.runId), repo: d.repo, hash12: hash12Of(row) },
         { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken(d.repo, forgeFetch) },
       );
     }
+    const line = lineFor(row, (await loadReplay(issueKey, row)) || snap.replay || null);
     return {
       available: true,
       line,

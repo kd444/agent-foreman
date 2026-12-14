@@ -273,3 +273,4 @@ code { font-family: 'Foreman Mono', ui-monospace, monospace; }
   *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
   .nib { display: none; }
 }
+.cmd { display: block; word-break: break-all; font-size: 10px; }

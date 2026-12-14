@@ -219,7 +219,7 @@ const replayView = (r) => {
         line.attacks.length
           ? h('ul', { class: 'ledger', role: 'list' }, line.attacks.map((a) => {
             const [word, gloss, t] = RESULT[a.result] || RESULT.skipped;
-            return h('li', { class: `t-${t}` }, h('b', {}, word), h('span', {}, a.label, a.detail ? h('code', {}, ` ${a.detail}`) : null, h('em', {}, ` — ${gloss}`),
+            return h('li', { class: `t-${t}` }, h('b', {}, word), h('span', {}, a.label, a.detail ? h('code', {}, ` ${a.detail}`) : null, h('em', {}, ` — ${a.why || gloss}`),
               a.witness ? h('span', { class: 'wit' }, a.witness.ok ? ` · witness: break confirmed${a.witness.detail ? ` (${a.witness.detail})` : ''}` : ' · witness: break not visible') : null));
           }))
           : h('p', { class: 'dim' }, 'No attack has run on this proof yet.')),
@@ -228,7 +228,8 @@ const replayView = (r) => {
         timelineView(line),
         h('div', { class: 'links' },
           traceHref ? h('a', { href: traceHref, onclick: openUrl(traceHref) }, line.traceUrl ? 'Open the Playwright trace ↗' : 'Open the run and its Playwright trace ↗') : null,
-          line.trace ? h('span', { class: 'dim small' }, `artifact ${line.trace}`) : null))));
+          line.artifact ? h('span', { class: 'dim small' }, `artifact ${line.artifact}`) : null,
+          line.trace ? h('code', { class: 'dim small cmd', title: 'Open locally after downloading the artifact' }, `npx playwright show-trace ${line.trace}`) : null))));
 };
 
 async function toggleReplay(line, btn) {

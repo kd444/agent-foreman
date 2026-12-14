@@ -15,6 +15,28 @@ const MAX_FRAME_BYTES = 200 * 1024; // per frame, before base64
 const REEL_PATH = 'foreman-report/proof-reel.webp';
 const MAX_REEL_BYTES = 170 * 1024;
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
+// replay.json (attack engine, schema foreman.replay/1): the attacks, their verdicts, witnesses and
+// screenshot pairs. Kept slim (no raw witness observations) so it fits beside the frames.
+const REPLAY_PATH = 'foreman-report/replay.json';
+const MAX_REPLAY_BYTES = 512 * 1024;
+
+/** Parses and slims a replay.json; null when absent or unreadable. */
+export const slimReplay = (bytes) => {
+  if (!bytes) return null;
+  try {
+    const r = JSON.parse(new TextDecoder().decode(bytes));
+    if (!r || typeof r !== 'object' || !Array.isArray(r.attacks)) return null;
+    const attacks = r.attacks.slice(0, 20).map((a) => {
+      const { observations, ...witness } = a?.witness || {}; // eslint-disable-line no-unused-vars
+      const change = a?.change ? { ...a.change, detail: typeof a.change.detail === 'string' ? a.change.detail.slice(0, 600) : null } : null;
+      return { ...a, change, witness: a?.witness ? witness : null };
+    });
+    const out = { ...r, attacks };
+    return JSON.stringify(out).length <= 40 * 1024 ? out : { ...out, attacks: attacks.map(({ run, ...a }) => a) }; // eslint-disable-line no-unused-vars
+  } catch {
+    return null;
+  }
+};
 const PAD = 14;
 
 /**
@@ -81,16 +103,22 @@ const dataUri = (buf) => (buf ? `data:image/png;base64,${Buffer.from(buf).toStri
 export const framesFromZip = (zip, testId = null) => {
   const files = unzipSync(zip instanceof Uint8Array ? zip : new Uint8Array(zip), {
     filter: (f) => (f.name.startsWith('test-results/') && f.name.endsWith('.png') && f.originalSize <= 4 * 1024 * 1024)
-      || (f.name === REEL_PATH && f.originalSize <= MAX_REEL_BYTES),
+      || (f.name === REEL_PATH && f.originalSize <= MAX_REEL_BYTES)
+      || (f.name === REPLAY_PATH && f.originalSize <= MAX_REPLAY_BYTES),
   });
-  const { real, sabotaged } = pickFrames(files, testId);
+  const replay = slimReplay(files[REPLAY_PATH]);
+  // With a replay.json, show the pair of the attack that decided the verdict (else the first with a pair).
+  const decider = replay && (replay.attacks.find((a) => a.id === replay.deciding && a.pair) || replay.attacks.find((a) => a.pair?.attacked));
+  const picked = pickFrames(files, testId);
+  const real = (decider?.pair?.real && files[decider.pair.real]) ? decider.pair.real : picked.real;
+  const sabotaged = (decider?.pair?.attacked && files[decider.pair.attacked]) ? decider.pair.attacked : picked.sabotaged;
   const frame = (name) => {
     if (!name) return null;
     const cropped = cropToContent(files[name]);
     return cropped.length <= MAX_FRAME_BYTES ? dataUri(cropped) : null;
   };
   const reel = files[REEL_PATH] ? `data:image/webp;base64,${Buffer.from(files[REEL_PATH]).toString('base64')}` : null;
-  return { real: frame(real), sabotaged: frame(sabotaged), reel, names: { real, sabotaged } };
+  return { real: frame(real), sabotaged: frame(sabotaged), reel, replay, names: { real, sabotaged } };
 };
 
 /**
@@ -146,7 +174,7 @@ export const getSnap = async ({ runId, repo, hash12 }, { storage, bundled = {}, 
     return { available: false, reason };
   }
   if (!got.real) return { available: false, reason: 'The artifact has no screenshot of the test run.' };
-  const value = { real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact', hasReel: Boolean(got.reel) };
+  const value = { real: got.real, sabotaged: got.sabotaged, artifact: got.artifact, runId, repo, savedAt: now(), source: 'CI artifact', hasReel: Boolean(got.reel), replay: got.replay || null };
   if (JSON.stringify(value).length < 230 * 1024) {
     if (got.reel) await storage.set(reelKey(runId, hash12), got.reel);
     await storage.set(key, value);
