@@ -185,10 +185,10 @@ test('fixes: one deterministic line per missed attack, none for caught ones', ()
 test('witness box: kept only when complete, so Proof Replay never rings a guessed spot', () => {
   const r = normalizeReplay({ attacks: [
     { kind: 'erase', result: 'survived', witness: { confirmed: true, selector: '#t', box: { x: 1, y: 2, w: 3, h: 4, vw: 100, vh: 50 } } },
-    { kind: 'erase', result: 'survived', witness: { confirmed: true, box: { x: 1, y: 2, w: 0, h: 4, vw: 100, vh: 50 } } },
+    { kind: 'erase', result: 'survived', witness: { confirmed: true, box: { x: 1, y: 2, w: 3, h: 4, vw: 0, vh: 50 } } },
     { kind: 'erase', result: 'survived', witness: { confirmed: true } },
   ] });
-  assert.deepEqual(r.attacks[0].witness.box, { x: 1, y: 2, w: 3, h: 4, vw: 100, vh: 50 });
+  assert.deepEqual(r.attacks[0].witness.box, { x: -19.5, y: -7, w: 44, h: 22, vw: 100, vh: 50 }, 'small boxes are padded');
   assert.equal(r.attacks[0].witness.selector, '#t');
   assert.equal(r.attacks[1].witness.box, null);
   assert.equal(r.attacks[2].witness.box, null);
@@ -205,4 +205,16 @@ test('stored HOLLOW (dev data): flatline on erase, and the same fix reaches MCP 
   assert.match(line.fixes[0].fix, /getByText\('\$80\.00'\)\)\.toBeVisible/);
   const adv = adviseContract(c).find((a) => a.id === 'C1');
   assert.deepEqual(adv.fixes, [{ attack: 'erase', fix: line.fixes[0].fix }]);
+});
+
+test("A's real samples: erased promise (w=0) still gets a visible box; no box when the attack never landed", async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../../../../../foreman-demo-app/.claude/worktrees/build-attack-engine-3958d9/foreman/fixtures/attack/samples/', import.meta.url);
+  if (!fs.existsSync(dir)) return; // the sibling checkout is only on the build machine
+  const r = normalizeReplay(JSON.parse(fs.readFileSync(new URL('hollow-anywhere.json', dir), 'utf8')));
+  const boxed = r.attacks.filter((a) => a.witness?.box);
+  assert.ok(boxed.length > 0);
+  for (const a of boxed) assert.ok(a.witness.box.w >= 44 && a.witness.box.h >= 22 && a.witness.selector, a.id);
+  const noop = normalizeReplay(JSON.parse(fs.readFileSync(new URL('witness-noop.json', dir), 'utf8')));
+  assert.ok(noop.attacks.filter((a) => a.kind !== 'crosswire').every((a) => !a.witness?.box));
 });

@@ -83,8 +83,12 @@ const imgRef = (v) => (typeof v === 'string' && v ? v : null);
 const boxOf = (b) => {
   if (!b || typeof b !== 'object') return null;
   const n = ['x', 'y', 'w', 'h', 'vw', 'vh'].map((k) => Number(b[k]));
-  if (n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0 || n[4] <= 0 || n[5] <= 0) return null;
-  const [x, y, w, h, vw, vh] = n;
+  if (n.some((v) => !Number.isFinite(v)) || n[2] < 0 || n[3] < 0 || n[4] <= 0 || n[5] <= 0) return null;
+  // An erased promise leaves a zero-width box: pad it to something a reader can see (min 44×22 px).
+  let [x, y, w, h] = n;
+  const [, , , , vw, vh] = n;
+  if (w < 44) { x -= (44 - w) / 2; w = 44; }
+  if (h < 22) { y -= (22 - h) / 2; h = 22; }
   return { x, y, w, h, vw, vh };
 };
 
