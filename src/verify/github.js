@@ -297,7 +297,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       }
       const proof = `${criterionId} passed in ${at}, and failed ${applied.map((t) => t.label).join(' and ')}${baseNote}`;
       if (!details.onDefaultBranch) {
-        return done('awaiting-merge', `AWAITING-MERGE: ${proof}, but ${run.head_sha.slice(0, 7)} is not on ${defaultBranch}. Merge it, then re-run ${criterionId} on ${defaultBranch}`);
+        // Kept short: verdict reasons are cut at 200 characters.
+        return done('awaiting-merge', `AWAITING-MERGE: ${criterionId} passed and failed under attack on ${run.head_sha.slice(0, 7)}, which is not on ${defaultBranch}. Merge it, then re-run ${criterionId} on ${defaultBranch}`);
       }
       return done('verified', proof);
     }
