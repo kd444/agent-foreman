@@ -25,6 +25,9 @@ export const normalizePolicy = (p = {}) => ({
     : [],
   blockWithoutContract: p.blockWithoutContract !== false,
   separateApprover: p.separateApprover !== false,
+  // Off by default (2026-12-14): with Done visible, Jira says why it refuses ("Blocked by Agent
+  // Foreman: C1 (hollow proof)"). Hidden, people just see Done missing and don't know why.
+  hideDone: p.hideDone === true,
 });
 
 // Rovo and MCP actions run as the signed-in human, so the caller can't tell us it's an agent.

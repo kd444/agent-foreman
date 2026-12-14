@@ -60,7 +60,7 @@ Foreman reruns it with "$80.00" erased from the page. It still passes, so it nev
 
 ## Try to cheat Foreman
 
-Twelve ways a coding agent could try to get past Foreman, run through the app's own checks against real CI runs. They include a test that never checks the promise, swapping or skipping the approved test, borrowing another repo's green run, approving its own test, and **rewriting Foreman's own attack so it always says "caught"**, which really did fool CI into going green. All twelve are blocked. We wrote both the attacks and the defences, so treat it as a regression suite you can rerun, not an outside audit: Jira settings → Apps → Agent Foreman → Guided tour → **Run the attack suite** (5 seconds, changes nothing), or `npm run attacks` with a GitHub token. The suite is [`src/attacks.js`](src/attacks.js).
+Twelve ways a coding agent could try to get past Foreman, run through the app's own checks against real CI runs. They include a test that never checks the promise, swapping or skipping the approved test, borrowing another repo's green run, approving its own test, and **rewriting Foreman's own attack so it always says "caught"**, which really did fool CI into going green. All twelve are blocked. We wrote both the attacks and the defences, so treat it as a regression suite you can rerun, not an outside audit: Jira settings → Marketplace apps → Agent Foreman → Guided tour → **Run the attack suite** (5 seconds, changes nothing), or `npm run attacks` with a GitHub token. The suite is [`src/attacks.js`](src/attacks.js).
 
 ## Agents can ask, never approve
 

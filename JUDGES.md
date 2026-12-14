@@ -5,7 +5,7 @@
 ## The 2-minute path
 
 1. **Install** with the [link below](#install).
-2. Jira settings (gear) → **Apps** → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**.
+2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** (left sidebar, under Apps) → **Guided tour** → pick a project → **Load demo**.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 4. **Drag it to Done.** Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)`.
 5. Under the title, click the hexagon **View app actions** → **Proof Replay** → select **C1**. One picture flips once a second between the real checkout, which reads $80.00, and the same checkout with "$80.00" erased. Pinned above it: the agent's test PASSED, with the run number. It passed on both, so it never checked the price: **HOLLOW**. **Play the recording** shows the CI video. The timeline below lists every run, test version and approval behind that verdict.
@@ -16,7 +16,7 @@ That is the whole idea. Below: install, the guided tour, and the attack suite. E
 
 - **You need:** a Jira Cloud site where you are a site admin (a free site works for everything except the Rovo agent, which needs a plan that includes Rovo). Team-managed and company-managed projects both work.
 - **Uninstalling:** Load demo adds Foreman's Done gate to the demo project's workflow. When you uninstall, Foreman takes the gate back out of every workflow it added it to. If Done is still blocked afterwards, remove the Agent Foreman validator and condition from that workflow's Done transition (or, before uninstalling, use admin page → **Protected projects** → **Remove gate**).
-- **Admin page:** Jira settings (gear) → **Apps** → **Agent Foreman**. It opens on the **Guided tour** tab.
+- **Admin page:** Jira settings (gear) → **Marketplace apps** → **Agent Foreman** (left sidebar, under Apps). It opens on the **Guided tour** tab.
 - **Where to look on a work item:**
   - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
   - **Done Contract panel:** click the hexagon **View app actions** button under the issue title → **Done Contract**. It shows each criterion's verdict and one button for the next step; everything else is under **More**.
@@ -35,7 +35,7 @@ Why each permission is needed is [below](#why-agent-foreman-asks-for-these-permi
 
 ## Start here: the Guided tour (about 10 minutes)
 
-Jira settings → Apps → **Agent Foreman** opens on the **Guided tour** tab. Pick a project and press **Load demo**. The tour then walks you through five stops, one per claim Agent Foreman makes:
+Jira settings → Marketplace apps → **Agent Foreman** opens on the **Guided tour** tab. Pick a project and press **Load demo**. The tour then walks you through five stops, one per claim Agent Foreman makes:
 
 1. A hollow proof can't reach Done.
 2. See exactly what Foreman judged (Proof Replay).

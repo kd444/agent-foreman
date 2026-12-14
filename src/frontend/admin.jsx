@@ -117,11 +117,9 @@ const DemoLoader = ({ options, site, onLoaded }) => {
     <Stack space="space.100">
       <Heading size="small">Load the Foreman demo</Heading>
       <Text>
-        Attaches the Done gate to the project and creates five work items bound to real Playwright tests and real CI runs:
-        SAVE20, whose agent-written test is HOLLOW (it passes even with '$80.00' removed from the page); a password reset whose test failed;
-        a SAVE20 item already Done whose discount API lives in another repo that has changed since (press Check for changes);
-        a refund API whose agent-written test is HOLLOW (it passes even when Foreman changes the refunded amount);
-        and the password reset again after Playwright's own test healer marked the failing test fixme so CI went green (approve branch agent/reset-fixme to see Foreman refuse it).
+        Adds Foreman's Done gate to the project's workflow and creates five work items, each bound to a real Playwright test and a real CI run.
+        The tour below then walks through them: a hollow test that can't reach Done, a failing test, a proof on a branch that isn't merged,
+        an API promise, and a test Playwright's own healer skipped. Takes about 20 seconds. Uninstalling removes the gate.
       </Text>
       <Box>
         <Label labelFor="dproject">Project (team-managed or company-managed)</Label>

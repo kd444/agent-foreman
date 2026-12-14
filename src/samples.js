@@ -107,9 +107,17 @@ export const openPanel = async (issueKey, now = Date.now()) => {
   }
 };
 
+// A Jira description in Atlassian Document Format: one paragraph per string.
+const adfParagraphs = (lines) => ({
+  type: 'doc',
+  version: 1,
+  content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })),
+});
+
 export const DEMO_CASES = [
   {
     summary: '[Foreman demo] Apply discount code SAVE20 at checkout',
+    story: ["A customer enters SAVE20 on a $100.00 cart and should pay $80.00. A coding agent fixed the checkout and wrote the test; CI is green.", "Try it: drag this item to Done. Then open View app actions, Proof Replay, C1 to see why Foreman refuses."],
     criteria: [
       // Must match the test file header exactly (Foreman checks the criterion hash).
       { text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'", proofRule: 'build-green' },
@@ -123,6 +131,7 @@ export const DEMO_CASES = [
   },
   {
     summary: '[Foreman demo] Password reset shows a confirmation',
+    story: ["After asking for a reset link, the user must see 'Check your inbox' within 2 seconds. The approved test ran on the current code and failed.", "Try it: open the Done Contract. C1 is REJECTED with the failing CI run; C2 needs a reviewer's note."],
     criteria: [
       { text: "After entering an email and clicking Send reset link, the user sees 'Check your inbox' within 2 seconds", proofRule: 'build-green' },
       { text: 'Support has reviewed the reset email wording', proofRule: 'text' },
@@ -136,6 +145,7 @@ export const DEMO_CASES = [
     // another repo. The test passed and every attack failed it, but split-api isn't merged to main,
     // so the verdict is AWAITING-MERGE and the gate refuses Done (tour stop 3).
     summary: '[Foreman demo] SAVE20 total, with the discount API in its own repo',
+    story: ["The same SAVE20 promise, with the discount API in its own repo. The test passed, and failed when Foreman broke the page, but that run was on branch split-api, which is not merged to main.", "Try it: drag this item to Done. Foreman waits until the proof is on main: AWAITING-MERGE."],
     criteria: [
       {
         text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'",
@@ -152,6 +162,7 @@ export const DEMO_CASES = [
     // checked that the refund API answered 200; Foreman changed refundedCents 2000 -> 4001 in the
     // answer and the test still passed -> HOLLOW. The reviewer's test (main) fails on that change.
     summary: '[Foreman demo] Refund API returns the full amount',
+    story: ["Refunding order A100 must give the customer back $20.00. The agent's test only checks that the refund API answered 200.", "Try it: drag this item to Done. Foreman changed refundedCents in the API's answer and the test still passed: HOLLOW."],
     criteria: [
       { text: 'Refunding order A100 gives the customer back $20.00: `POST /api/refund $.refundedCents == 2000`', proofRule: 'build-green' },
     ],
@@ -165,6 +176,7 @@ export const DEMO_CASES = [
     // Foreman Verify calls a skipped test HOLLOW (run 46419231363), so approving it is refused.
     // agent/reset-healed is a second, hand-written example that weakens the assertion instead.
     summary: '[Foreman demo] Password reset, after a healer agent edited the test',
+    story: ["The honest password-reset test failed. Asked to fix it, Playwright's own test healer marked it test.fixme, so CI went green.", "Try it: More, Approve test, branch agent/reset-fixme. Foreman refuses: a skipped test passes whatever the app does."],
     criteria: [
       { text: "After entering an email and clicking Send reset link, the user sees 'Check your inbox' within 2 seconds", proofRule: 'build-green' },
     ],
@@ -194,7 +206,10 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
   // resolver may run (25 s).
   const keys = [];
   for (const demo of DEMO_CASES) {
-    const r = await createIssue(client, { project: { id: project.id }, issuetype: { id: type.id }, summary: demo.summary });
+    const base = { project: { id: project.id }, issuetype: { id: type.id }, summary: demo.summary };
+    let r = await createIssue(client, demo.story ? { ...base, description: adfParagraphs(demo.story) } : base);
+    // Some issue types have no Description field on their create screen: create without it.
+    if (r.status === 400 && demo.story) r = await createIssue(client, base);
     if (r.status !== 201) {
       const msg = [...(r.body?.errorMessages || []), ...Object.values(r.body?.errors || {})].join(' ') || `HTTP ${r.status}`;
       return { ok: false, steps, keys, error: `Creating "${demo.summary}" failed: ${msg.slice(0, 160)}` };

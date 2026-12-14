@@ -55,8 +55,10 @@ const withOurs = (root, rule) => {
  * One transition, attached or detached. Returns { transition, touched }.
  * opts: { mode: 'attach'|'detach', isDone, validatorKey, conditionKey, config, newId }
  * With conditionKey null only the validator is managed (older callers).
+ * hideDone false: attach removes our condition instead of adding it, so Done stays visible and the
+ * validator's refusal message is what people see.
  */
-export const patchTransition = (t, { mode, isDone, validatorKey, conditionKey = null, config = {}, newId = () => 'id' }) => {
+export const patchTransition = (t, { mode, isDone, validatorKey, conditionKey = null, config = {}, newId = () => 'id', hideDone = true }) => {
   const validators = t.validators || [];
   const hasValidator = validators.some((v) => keyOf(v) === validatorKey);
   const conds = conditionKey ? allConditions(t.conditions).filter((c) => keyOf(c) === conditionKey) : [];
@@ -77,7 +79,12 @@ export const patchTransition = (t, { mode, isDone, validatorKey, conditionKey = 
     };
     touched = 1;
   }
-  if (conditionKey) {
+  if (conditionKey && !hideDone) {
+    if (conds.length) {
+      next = { ...next, conditions: withoutOurs(t.conditions, conditionKey) };
+      touched = 1;
+    }
+  } else if (conditionKey) {
     const current = ourConditions(t.conditions, conditionKey);
     const upToDate = current.length === 1 && conds.length === 1 && current[0].parameters?.config === cfg;
     if (!upToDate) {

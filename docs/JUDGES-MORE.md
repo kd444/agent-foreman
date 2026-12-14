@@ -18,7 +18,7 @@ Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.co
 
 ## Load demo
 
-Jira settings → Apps → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**. In one click it:
+Jira settings → Marketplace apps → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
 - creates five work items:
@@ -123,7 +123,7 @@ On branch `agent/reset-fixme`, Playwright's own test healer (`npx playwright ini
 
 None of these is needed for the 2-minute path. They put the same verdict where teams already look.
 
-- **JQL fields.** Jira settings → Apps → Agent Foreman → **Search** lists ready-made queries. The headline one: `status = Done AND foremanState != PROVEN` finds Done work whose proof no longer holds, for example the cross-repo demo item once its API repo has changed. Fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria` (e.g. `"C1:HOLLOW"`) and `foremanUpdated`.
+- **JQL fields.** Jira settings → Marketplace apps → Agent Foreman → **Search** lists ready-made queries. The headline one: `status = Done AND foremanState != PROVEN` finds Done work whose proof no longer holds, for example the cross-repo demo item once its API repo has changed. Fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria` (e.g. `"C1:HOLLOW"`) and `foremanUpdated`.
 - **Proof field.** A read-only **Proof** custom field with the work item's verdict, for boards and filters.
 - **Dashboard gadget.** **Done, but not proven**: one project's Done items without a test that could fail.
 - **Jira Automation.** Two actions: **check proof** (verdict, hollow criteria, the test approver, the fix line) and **send back** (comments what Foreman broke and the fix on a HOLLOW item, and can assign the test approver). The rule decides what to do; neither action changes a verdict.

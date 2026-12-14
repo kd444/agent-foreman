@@ -89,6 +89,7 @@ const patchWorkflows = async (projectKey, mode) => {
     validatorKey: gateExtensionKey(),
     conditionKey: conditionExtensionKey(),
     config: conditionConfig(settings.policy),
+    hideDone: settings.policy?.hideDone === true,
     newId: () => crypto.randomUUID(),
   };
   const skipped = [];

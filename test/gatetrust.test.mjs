@@ -421,3 +421,12 @@ test('gate: a failing restore never changes the verdict, and a ready item is not
   assert.equal(ok.result, true);
   assert.equal(called, false);
 });
+
+test('hideDone off: attach keeps Done visible and removes a condition left from before', () => {
+  const t = { id: '31', name: 'Done', validators: [], conditions: { operation: 'ALL', conditions: [{ ruleKey: 'forge:expression-condition', parameters: { key: C, config: '{}', id: 'old' } }], conditionGroups: [] } };
+  const r = patchTransition(t, { ...keys, mode: 'attach', isDone: true, hideDone: false });
+  assert.equal(r.touched, 1);
+  assert.deepEqual(describeTransition(r.transition, keys), { id: '31', name: 'Done', gated: true, hidden: false });
+  const again = patchTransition(r.transition, { ...keys, mode: 'attach', isDone: true, hideDone: false });
+  assert.equal(again.touched, 0);
+});

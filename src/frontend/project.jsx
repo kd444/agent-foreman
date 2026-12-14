@@ -51,7 +51,7 @@ const Tour = ({ passport, site }) => {
             {current.url && <Text><Link href={current.url}>Open {current.ticket}</Link></Text>}
           </Stack>
         ) : (
-          <Text>Every claim checked. Each one also lists how to verify it without trusting Foreman: Jira settings → Apps → Agent Foreman → Guided tour.</Text>
+          <Text>Every claim checked. Each one also lists how to verify it without trusting Foreman: Jira settings → Marketplace apps → Agent Foreman → Guided tour.</Text>
         )}
         {passport.stops.find((s) => s.id === 'fool') && (
           <Text>Want to play the cheating agent? <Link href={`${site}/browse/${passport.stops.find((s) => s.id === 'fool').ticket}`}>Try to fool Foreman</Link> on the SAVE20 item.</Text>
@@ -126,7 +126,7 @@ const App = () => {
       {data.items.length === 0 ? (
         <EmptyState
           header="No Done Contracts in this project yet"
-          description="Open any work item and create its Done Contract from the Agent Foreman panel, or load the demo: Jira settings → Apps → Agent Foreman → Guided tour → Load demo."
+          description="Open any work item and create its Done Contract from the Agent Foreman panel, or load the demo: Jira settings → Marketplace apps → Agent Foreman → Guided tour → Load demo."
         />
       ) : (
         <Stack space="space.300">
