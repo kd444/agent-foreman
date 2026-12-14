@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
+import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, beatsOf, fixFor, promiseOf, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
+import { adviseContract } from '../src/advice.js';
 import { rowsFor } from '../src/contractRows.js';
 import { CHECKER_VERSIONS } from '../src/readiness.js';
 
@@ -143,4 +144,65 @@ test('empty contract: nothing allowed, no crash', () => {
   assert.equal(m.total, 0);
   assert.equal(m.doneAllowed, false);
   assert.equal(m.worst, null);
+});
+
+// ---------- heartbeat + fixes ----------
+
+const STABLE = { runs: 3, outcomes: ['passed', 'passed', 'passed'], stable: true };
+
+test('heartbeat: stability runs then one beat per attack, shaped by its result', () => {
+  const r = normalizeReplay({ stability: { runs: 3, outcomes: ['passed', 'failed', 'passed'] }, attacks: [
+    { id: 'erase:x', kind: 'erase', result: 'caught' },
+    { id: 'lookalike:x', kind: 'lookalike', result: 'survived' },
+    { id: 'wrongline:x', kind: 'wrongline', result: 'inconclusive' },
+    { id: 'crosswire:x', kind: 'crosswire', result: 'skipped' },
+  ] });
+  const b = beatsOf('HOLLOW', r.attacks, r.stability);
+  assert.deepEqual(b.map((x) => x.kind), ['rest', 'flip', 'rest', 'pulse', 'flat', 'dashed', 'skip']);
+  assert.deepEqual(b.slice(3).map((x) => x.label), ['erase', 'look-alike', 'wrong line', 'cross-wire']);
+});
+
+test('heartbeat: nothing is drawn without runs; a failing test gets its one real beat', () => {
+  assert.deepEqual(beatsOf('NO PROOF', [], null), []);
+  assert.deepEqual(beatsOf('FAILING', [], null).map((x) => x.kind), ['fail']);
+  const proven = beatsOf('PROVEN', normalizeReplay({ stability: STABLE, attacks: [{ kind: 'erase', result: 'caught' }, { kind: 'lookalike', result: 'caught' }] }).attacks, STABLE);
+  assert.ok(proven.every((x) => x.kind === 'rest' || x.kind === 'pulse'), 'PROVEN is a pulse at every attack');
+});
+
+test('fixes: one deterministic line per missed attack, none for caught ones', () => {
+  const missed = (kind, extra = {}) => ({ kind, result: 'missed', ...extra });
+  assert.equal(fixFor({ kind: 'lookalike', result: 'caught' }), null);
+  assert.equal(fixFor({ kind: 'erase', result: 'unwitnessed' }), null);
+  assert.match(fixFor(missed('lookalike', { witness: { selector: '#order-total' } }), { phrase: '$80.00' }), /exact text of `#order-total`.*toHaveText\('\$80\.00'\)/);
+  assert.match(fixFor(missed('lookalike'), { phrase: '$80.00' }), /exact: true/);
+  assert.match(fixFor(missed('wrongline'), { phrase: '$80.00' }), /^Scope the locator to the line/);
+  assert.match(fixFor(missed('crosswire')), /comes from the API, not a hard-coded string/);
+  assert.match(fixFor(missed('erase'), { phrase: "it's" }), /getByText\('it\\'s'\)/);
+  assert.match(fixFor(missed('api'), { field: 'refundedCents', want: '2000' }), /\.refundedCents\)\.toBe\(2000\)/);
+  assert.equal(promiseOf("Total reads '$80.00' after `x 'y'`"), '$80.00');
+});
+
+test('witness box: kept only when complete, so Proof Replay never rings a guessed spot', () => {
+  const r = normalizeReplay({ attacks: [
+    { kind: 'erase', result: 'survived', witness: { confirmed: true, selector: '#t', box: { x: 1, y: 2, w: 3, h: 4, vw: 100, vh: 50 } } },
+    { kind: 'erase', result: 'survived', witness: { confirmed: true, box: { x: 1, y: 2, w: 0, h: 4, vw: 100, vh: 50 } } },
+    { kind: 'erase', result: 'survived', witness: { confirmed: true } },
+  ] });
+  assert.deepEqual(r.attacks[0].witness.box, { x: 1, y: 2, w: 3, h: 4, vw: 100, vh: 50 });
+  assert.equal(r.attacks[0].witness.selector, '#t');
+  assert.equal(r.attacks[1].witness.box, null);
+  assert.equal(r.attacks[2].witness.box, null);
+});
+
+test('stored HOLLOW (dev data): flatline on erase, and the same fix reaches MCP advice', () => {
+  const c = contract([{ id: 'C1', text: "The order total reads '$80.00'" }], {
+    C1: ev({ status: 'rejected', reason: 'HOLLOW: C1 test still passed', checkerVersion: CV, details: { runId: 9, repo: 'o/r', headSha: SHA, hollow: { mode: 'sabotage' }, counterTakes: [{ mode: 'sabotage', conclusion: 'failure' }, { mode: 'api', conclusion: null }] } }),
+  });
+  const line = stripModel(rowsFor(c)).lines[0];
+  assert.equal(line.verdict, 'HOLLOW');
+  assert.deepEqual(line.beats.map((b) => b.kind), ['flat', 'skip']);
+  assert.equal(line.fixes.length, 1);
+  assert.match(line.fixes[0].fix, /getByText\('\$80\.00'\)\)\.toBeVisible/);
+  const adv = adviseContract(c).find((a) => a.id === 'C1');
+  assert.deepEqual(adv.fixes, [{ attack: 'erase', fix: line.fixes[0].fix }]);
 });

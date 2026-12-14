@@ -2,6 +2,18 @@
 // proven (reasonCode), what would fix it (fixHint), and which Foreman tools may help next.
 // Approving a test is never offered: only a human does that, in the Done Contract panel.
 import { criterionState, activeChallenge, testChangedSince, verificationReason } from './readiness.js';
+import { lineFor } from './polygraph/view.js';
+
+// One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
+// stored counter-takes or the run's replay.json. Deterministic: decided by which attack survived.
+const attackFixes = (criterion, evidence) => {
+  try {
+    return lineFor({ id: criterion.id, text: criterion.text, state: 'hollow', evidence }, evidence?.verification?.details?.replay || null)
+      .fixes.map((f) => ({ attack: f.attack, fix: f.fix }));
+  } catch {
+    return [];
+  }
+};
 
 const quoted = (text) => {
   const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/'([^']{3,80})'|"([^"]{3,80})"|“([^”]{3,80})”/);
@@ -42,6 +54,7 @@ export const adviseCriterion = (criterion, evidence) => {
     return { ...base, reasonCode: 'CRITERION_CHANGED', fixHint: 'The criterion text changed after the proof. The test must match the new text, and a human must approve it.', allowedNextTools: next('submit-evidence') };
   }
   if (state === 'hollow') {
+    const fixes = attackFixes(criterion, evidence);
     if (d.hollow?.skipped) {
       return { ...base, reasonCode: 'HOLLOW_TEST_SKIPPED', fixHint: `The test is skipped (test.skip or test.fixme), so it passes whatever the app does. Fix the app so the test can run and pass, and remove the skip; don't skip a failing test. ${HUMAN_APPROVAL}`, allowedNextTools: next('request-rerun', 'rerun-status') };
     }
@@ -53,6 +66,7 @@ export const adviseCriterion = (criterion, evidence) => {
         reasonCode: 'HOLLOW_API_VALUE_CHANGED',
         fixHint: `Your test passed even when Foreman changed ${field} in the ${api ? `${api.method} ${api.path}` : 'API'} answer${d.apiMutation ? ` to ${d.apiMutation.to}` : ''}. Assert the value itself, e.g. expect((await res.json()).${field}).toBe(${want}). ${HUMAN_APPROVAL}`,
         allowedNextTools: next('request-rerun', 'rerun-status'),
+        fixes,
       };
     }
     return {
@@ -60,6 +74,7 @@ export const adviseCriterion = (criterion, evidence) => {
       reasonCode: 'HOLLOW_PAGE_TEXT_ERASED',
       fixHint: `Your test passed even with ${phrase ? `'${phrase}'` : "the criterion's promised text"} erased from the page, so it never checked what the user sees. Assert it on the page, e.g. await expect(page.getByText(${JSON.stringify(phrase || '...')})).toBeVisible(). ${HUMAN_APPROVAL}`,
       allowedNextTools: next('request-rerun', 'rerun-status'),
+      fixes,
     };
   }
   if (state === 'rejected') {

@@ -78,6 +78,84 @@ const resultOf = (a) => {
 // (replay.json v1 "pair") are kept as paths for the resolver to swap for the extracted frames.
 const imgRef = (v) => (typeof v === 'string' && v ? v : null);
 
+// Where the attack changed the page, in CSS px of the screenshot's viewport (witness.box). Only a
+// complete, positive box counts: Proof Replay draws nothing rather than guess.
+const boxOf = (b) => {
+  if (!b || typeof b !== 'object') return null;
+  const n = ['x', 'y', 'w', 'h', 'vw', 'vh'].map((k) => Number(b[k]));
+  if (n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0 || n[4] <= 0 || n[5] <= 0) return null;
+  const [x, y, w, h, vw, vh] = n;
+  return { x, y, w, h, vw, vh };
+};
+
+/** The first quoted promise in a criterion ('$80.00', "3 items", “…”), outside `code`. */
+export const promiseOf = (text) => {
+  const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/'([^']{2,80})'|"([^"]{2,80})"|“([^”]{2,80})”/);
+  return m ? m[1] || m[2] || m[3] : null;
+};
+const q = (v) => `'${String(v).replace(/'/g, "\\'")}'`;
+
+/**
+ * One-line fix for an attack the test missed, decided only by which attack survived (no AI).
+ * ctx: { phrase, selector, field, want }. Null for an attack that was caught, skipped or unwitnessed.
+ */
+export const fixFor = (attack, ctx = {}) => {
+  if (!attack || attack.result !== 'missed') return null;
+  const phrase = ctx.phrase || attack.target || null;
+  const sel = attack.witness?.selector || ctx.selector || null;
+  const loc = sel ? `page.locator(${q(sel)})` : null;
+  switch (attack.kind) {
+    case 'erase': case 'page': case 'sabotage':
+      return `Assert the promised text is on the page: await expect(${phrase ? `page.getByText(${q(phrase)})` : 'page.getByText(<the promised text>)'}).toBeVisible()`;
+    case 'lookalike':
+      return sel
+        ? `Assert the exact text of \`${sel}\`: await expect(${loc}).toHaveText(${phrase ? q(phrase) : '<the promised text>'})`
+        : `Assert the exact text, not a substring: await expect(page.getByText(${phrase ? q(phrase) : '<the promised text>'}, { exact: true })).toBeVisible()`;
+    case 'wrongline':
+      return `Scope the locator to the line that should hold it: await expect(${loc || 'page.locator(<that line>)'}).toContainText(${phrase ? q(phrase) : '<the promised text>'}), not getByText anywhere on the page`;
+    case 'crosswire':
+      return "Assert the value comes from the API, not a hard-coded string: read the API's answer in the test and expect the page to show that value";
+    case 'api': {
+      const field = ctx.field || 'the promised field';
+      return `Assert the field's exact value: expect((await res.json()).${field}).toBe(${ctx.want ?? '<the promised value>'})`;
+    }
+    case 'revert':
+      return 'The test still passes with the fix removed: make it exercise the bug the fix closed';
+    default:
+      return null;
+  }
+};
+
+// Heartbeat: one beat per real run on the x-axis, in the order they ran.
+//   rest   = stability run: the real app, untouched, and the test passed
+//   flip   = stability run that did not pass (the test is unstable)
+//   pulse  = Foreman broke the app and the test failed: the test is alive
+//   flat   = Foreman broke the app and the test stayed green: flatline
+//   dashed = the break could not be confirmed, so the beat proves nothing
+//   skip   = the attack did not apply
+//   fail   = the test fails on the real app
+const BEAT_OF = { caught: 'pulse', missed: 'flat', unwitnessed: 'dashed', skipped: 'skip', 'passed-before': 'skip' };
+const SHORT = { erase: 'erase', page: 'erase', sabotage: 'erase', lookalike: 'look-alike', wrongline: 'wrong line', crosswire: 'cross-wire', api: 'API value', base: 'before change', revert: 'revert' };
+
+/** The beats for one line. Every beat is a run that happened; nothing is drawn for decoration. */
+export const beatsOf = (verdict, attacks = [], stability = null) => {
+  const beats = (stability?.outcomes || []).map((o, i) => ({
+    kind: o === 'passed' ? 'rest' : 'flip', group: 'stability', label: `run ${i + 1}`,
+    title: `Run ${i + 1} on the real app: test ${o}`,
+  }));
+  for (const a of attacks) {
+    const kind = BEAT_OF[a.result] || 'skip';
+    beats.push({
+      kind, group: 'attack', id: a.id, label: SHORT[a.kind] || a.kind,
+      title: `${a.label}${a.detail ? ` (${a.detail})` : ''}: ${kind === 'pulse' ? 'test failed, alive' : kind === 'flat' ? 'test stayed green, flatline' : kind === 'dashed' ? "couldn't confirm the break" : 'did not apply'}`,
+    });
+  }
+  if (verdict === 'FAILING' && !beats.some((b) => b.kind === 'pulse' || b.kind === 'flat')) {
+    beats.push({ kind: 'fail', group: 'real', label: 'real app', title: 'The test fails on the real app' });
+  }
+  return beats;
+};
+
 /**
  * Normalises a replay.json (schema foreman.replay/1, notes/build-A-results.md). Unknown fields are
  * ignored, as the schema asks. Returns null when there is nothing usable.
@@ -96,10 +174,11 @@ export const normalizeReplay = (raw) => {
       id: String(a?.id || `A${i + 1}`),
       kind,
       label: ATTACK_LABEL[kind] || a?.label || kind,
-      detail: from != null && to != null ? `${from} → ${to}` : (ch.detail || a?.detail || null),
+      detail: from != null && to != null && to !== '' ? `${from} → ${to}` : (ch.detail || a?.detail || null),
       result: resultOf(a),
       why: a?.why || null,
-      witness: w ? { ok: w.confirmed !== false && w.ok !== false, detail: w.detail || null, kind: w.kind || null } : null,
+      witness: w ? { ok: w.confirmed !== false && w.ok !== false, detail: w.detail || null, kind: w.kind || null, selector: w.selector || null, box: boxOf(w.box) } : null,
+      target: a?.target ?? from ?? null,
       frames: { real: imgRef(pair.real), attacked: imgRef(pair.attacked) },
       trace: a?.run?.artifacts?.trace || null,
     };
@@ -115,6 +194,8 @@ export const normalizeReplay = (raw) => {
     runUrl: raw.runUrl || null,
     traceUrl: raw.traceUrl || null,
     trace: raw.real?.artifacts?.trace || null,
+    phrase: raw.criterion?.phrases?.[0] || null,
+    stability: Array.isArray(raw.stability?.outcomes) ? { outcomes: raw.stability.outcomes.map((o) => String(o)), stable: raw.stability.stable !== false } : null,
     attacks,
   };
 };
@@ -198,6 +279,9 @@ export const lineFor = (row, replayRaw = null) => {
   const d = row?.evidence?.verification?.details || {};
   const verdict = verdictOf(row, replay);
   const attacks = replay?.attacks?.length ? replay.attacks : attacksFromDetails(d);
+  const phrase = replay?.phrase || promiseOf(row.text);
+  const api = d.apiMutation ? { field: String(d.apiMutation.jsonPath || d.apiMutation.path || '').replace(/^\$\./, '') || null, want: d.apiMutation.from != null ? JSON.stringify(d.apiMutation.from) : null } : {};
+  const fixes = attacks.map((a) => ({ id: a.id, attack: SHORT[a.kind] || a.kind, fix: fixFor(a, { phrase, ...api }) })).filter((f) => f.fix);
   return {
     id: row.id,
     text: row.text,
@@ -213,6 +297,8 @@ export const lineFor = (row, replayRaw = null) => {
     artifact: replay?.artifact || (d.runId && row.hash12 ? `foreman-${d.testCriterionId || row.id}-${row.hash12}` : null),
     hasRun: Boolean(d.runId),
     attacks,
+    fixes,
+    beats: beatsOf(verdict, attacks, replay?.stability || null),
     timeline: timelineOf(row, replay),
   };
 };
