@@ -1,6 +1,7 @@
 // Preview only: stands in for @forge/bridge so the strip renders on fixture data in a plain browser.
 // Fixture rows go through the same view model as the real resolver (src/polygraph/view.js).
 import { stripModel, lineFor } from '../../../src/polygraph/view.js';
+import { lifeOf, strengthOf } from '../../../src/polygraph/life.js';
 import snaps from '../../../src/generated/demoSnaps.js';
 
 const SHA = '7c41e9a2b0d35f6e8a1c2d3e4f5a6b7c8d9e0f12';
@@ -8,6 +9,21 @@ const SHA2 = 'e3f0a91c4d2b5e6f7a8b9c0d1e2f3a4b5c6d7e8f';
 const vd = (status, details, reason) => ({ criterionVersion: 1, at: '2026-12-12T15:04:00Z', actor: { accountId: 'fx-agent', via: 'mcp', selfReportedAgent: 'Claude Code' }, verification: { status, reason, checkedAt: '2026-12-12T15:09:00Z', details: { runId: 46348199975, repo: 'demo/checkout', headSha: SHA, branch: 'main', startedAt: '2026-12-12T15:04:00Z', ...details } } });
 const takes = (page, api) => [{ mode: 'page', conclusion: page }, { mode: 'api', conclusion: api }, { mode: 'base', conclusion: 'failure' }];
 const approved = (path) => ({ approvedTest: { repo: 'demo/checkout', path, ref: 'agent/save20', approvedBy: 'fx-lead', via: 'jira', at: '2026-12-12T14:40:00Z' } });
+// The whole life of C2 (fixture): the agent writes a strict test, loosens it, a run finds it hollow.
+const AGENT = { accountId: 'fx-agent', via: 'mcp', selfReportedAgent: 'Claude Code' };
+const HISTORY = [
+  { at: '2026-12-10T09:00:00Z', actor: { accountId: 'fx-lead' }, event: 'criterion-added', criterionId: 'C2' },
+  { at: '2026-12-11T10:12:00Z', actor: { accountId: 'fx-lead' }, event: 'test-approved', criterionId: 'C2', blobSha: '91ac0e2', watchdog: 'caught' },
+  { at: '2026-12-11T10:40:00Z', actor: AGENT, event: 'evidence', criterionId: 'C2', verification: 'verified', run: { runId: '46301', headSha: 'b4d2e10aa', verdict: 'PROVEN' } },
+  { at: '2026-12-12T14:40:00Z', actor: { accountId: 'fx-lead' }, event: 'test-approved', criterionId: 'C2', blobSha: '5f3e771', watchdog: 'not-attacked' },
+  { at: '2026-12-12T15:04:00Z', actor: AGENT, event: 'evidence', criterionId: 'C2', verification: 'rejected', run: { runId: '46348', headSha: SHA, verdict: 'HOLLOW', reason: 'The test still passed when the order total was erased.' } },
+];
+const STRICT = "await expect(page.locator('#order-total')).toHaveText('$80.00');";
+const LOOSE = "await expect(page.getByText('Order total')).toBeVisible();";
+const COMMITS = [
+  { sha: 'a91c2e0f', at: '2026-12-11T10:05:00Z', author: 'claude-agent', message: 'Add C2 test for SAVE20 total', strength: strengthOf(STRICT) },
+  { sha: 'c03f9b17', at: '2026-12-12T14:31:00Z', author: 'claude-agent', message: 'Fix flaky C2 locator', strength: strengthOf(LOOSE) },
+];
 const ROWS = [
   { id: 'C1', text: "The plan line reads 'Acme Annual plan $100.00'", state: 'proven', evidence: vd('verified', { counterTakes: takes('success', 'success'), apiMutation: { jsonPath: '$.total', from: 80, to: 81 } }) },
   { id: 'C2', text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00'", state: 'hollow', ...approved('tests/foreman/C2.spec.ts'), verificationReason: 'HOLLOW: C2 test still passed', evidence: vd('rejected', { counterTakes: takes('failure', null), hollow: { mode: 'page' } }) },
@@ -48,6 +64,8 @@ const FRAMES = { C1: { real: CHECKOUT.real, attacked: null }, C2: { real: CHECKO
 const params = new URLSearchParams(location.search);
 if (params.get('theme') === 'dark') { document.documentElement.setAttribute('data-color-mode', 'dark'); document.documentElement.style.background = '#1d2125'; }
 // Preview at a real issue-panel width with ?w=320 (Jira's right column is about 300–400 px).
+// ?life opens the promise timelines once they render (for screenshots).
+if (params.has('life')) setInterval(() => document.querySelectorAll('details.life:not([open])').forEach((d) => { d.open = true; }), 200);
 if (params.get('w')) document.body.style.maxWidth = `${Number(params.get('w'))}px`;
 
 export const invoke = async (name, payload) => {
@@ -58,7 +76,7 @@ export const invoke = async (name, payload) => {
     const line = lineFor(row, REPLAYS[row.id] || null);
     const f = FRAMES[row.id] || null;
     const attackFrames = f?.attacked ? Object.fromEntries(line.attacks.filter((a) => a.kind === 'erase').map((a) => [a.id, f.attacked])) : {};
-    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
+    return { available: true, line, attackFrames, people: { 'fx-agent': 'Coding agent (fixture)', 'fx-lead': 'Team lead (fixture)' }, life: row.id === 'C2' ? lifeOf(row, HISTORY, COMMITS) : null, frames: f, framesReason: row.evidence ? null : 'No Foreman Verify run is attached to this criterion.' };
   }
   throw new Error(`no fixture for ${name}`);
 };

@@ -11,6 +11,9 @@ import { githubToken } from '../githubToken.js';
 import bundledSnaps from '../generated/demoSnaps.js';
 import { stripModel, lineFor } from './view.js';
 import { loadReplay, hash12Of, issueReplayKey } from './replayStore.js';
+import { lifeOf } from './life.js';
+import { testCommits } from './lifeFetch.js';
+import { makeGh } from '../verify/gh.js';
 
 export { issueReplayKey };
 import { jwtProbe } from './jwtProbe.js';
@@ -65,12 +68,21 @@ resolver.define('replay', async ({ payload, context }) => {
       );
     }
     const line = lineFor(row, (await loadReplay(issueKey, row)) || snap.replay || null);
+    // The promise's whole life: stored history plus the approved test's git history (cached).
+    const t = row.approvedTest;
+    let commits = [];
+    if (t?.repo && t?.path) {
+      const gh = makeGh({ fetch: forgeFetch, cache: kvs, token: await githubToken(t.repo, forgeFetch) });
+      commits = await testCommits({ repo: t.repo, path: t.path, ref: t.ref || null }, { get: (path) => gh.get(path), cache: kvs });
+    }
+    const life = lifeOf(row, contract.history || [], commits);
     // Per-attack screenshots (replay.json pairs, saved by Proof Snap), keyed by attack id.
     const attackFrames = Object.fromEntries((snap.attacks || []).filter((a) => a?.id && a.frame).map((a) => [a.id, a.frame]));
     return {
       available: true,
       line,
-      people: await namesFor(line.chain || []),
+      people: await namesFor([...(line.chain || []), ...life.events]),
+      life,
       attackFrames,
       frames: snap.available ? { real: snap.real || null, attacked: snap.sabotaged || null, reel: snap.reel || null, source: snap.source || null } : null,
       framesReason: snap.available ? null : snap.reason,

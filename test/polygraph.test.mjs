@@ -278,3 +278,67 @@ test('attack report for agents: counterexamples, fixes, next step; never an appr
   assert.match(rep.next, /agents cannot/);
   assert.doesNotMatch(JSON.stringify(rep), /approve-test|approveTest/);
 });
+
+// ---------- whole life of a promise ----------
+import { strengthOf, weakenedBy, lifeOf, runNote } from '../src/polygraph/life.js';
+import { testCommits } from '../src/polygraph/lifeFetch.js';
+
+test('test strength: exact checks, vague checks, skips', () => {
+  const strict = strengthOf("await expect(page.locator('#t')).toHaveText('$80.00'); expect(body.cents).toBe(2000);");
+  assert.deepEqual(strict, { expects: 2, strong: 2, weak: 0, skips: 0 });
+  const loose = strengthOf("await expect(page.getByText('Total')).toBeVisible(); test.skip('later', () => {});");
+  assert.deepEqual(loose, { expects: 1, strong: 0, weak: 1, skips: 1 });
+  assert.deepEqual(weakenedBy(strict, loose), ['a test was skipped', 'exact checks went from 2 to 0', 'assertions went from 2 to 1', 'a vaguer check was added']);
+  assert.deepEqual(weakenedBy(loose, strict), []);
+  assert.deepEqual(weakenedBy(null, strict), []);
+});
+
+test('life: runs, approvals and test versions, newest first, weakening flagged', () => {
+  const history = [
+    { at: '2026-12-11T10:00:00Z', actor: { accountId: 'lead' }, event: 'test-approved', criterionId: 'C2', blobSha: 'abc1234def', watchdog: 'caught' },
+    { at: '2026-12-11T11:00:00Z', actor: { accountId: 'agent', via: 'mcp' }, event: 'evidence', criterionId: 'C2', verification: 'verified', run: { verdict: 'PROVEN', runId: '1' } },
+    { at: '2026-12-12T11:00:00Z', actor: { accountId: 'agent', via: 'mcp' }, event: 'evidence', criterionId: 'C2', verification: 'rejected', run: { verdict: 'HOLLOW', runId: '2', reason: 'erased' } },
+    { at: '2026-12-12T12:00:00Z', event: 'evidence', criterionId: 'C9', verification: 'verified' },
+  ];
+  const commits = [
+    { sha: 'aaaaaaa1', at: '2026-12-11T09:00:00Z', author: 'bot', message: 'add', strength: { expects: 1, strong: 1, weak: 0, skips: 0 } },
+    { sha: 'bbbbbbb2', at: '2026-12-12T09:00:00Z', author: 'bot', message: 'loosen', strength: { expects: 1, strong: 0, weak: 1, skips: 0 } },
+  ];
+  const life = lifeOf({ id: 'C2' }, history, commits);
+  assert.deepEqual(life.counts, { runs: 2, hollow: 1, versions: 2, weakened: 1, approvals: 1 });
+  assert.deepEqual(life.events.map((e) => e.title), ['Tested: HOLLOW', 'Test weakened', 'Tested: PROVEN', 'Test approved', 'Test written']);
+  const weak = life.events.find((e) => e.title === 'Test weakened');
+  assert.equal(weak.bad, true);
+  assert.match(weak.detail, /loosen · exact checks went from 1 to 0/);
+  assert.equal(life.events[0].bad, true);
+  assert.equal(life.events.find((e) => e.title === 'Test approved').sha, 'abc1234');
+});
+
+test('runNote keeps the verdict of a run, short', () => {
+  assert.deepEqual(runNote({ status: 'rejected', reason: 'HOLLOW', details: { runId: 5, headSha: 'f'.repeat(40), hollow: { mode: 'page' } } }), { runId: '5', headSha: 'f'.repeat(40), verdict: 'HOLLOW', reason: 'HOLLOW' });
+  assert.equal(runNote({ status: 'verified', details: { runId: 6 } }).verdict, 'PROVEN');
+  assert.equal(runNote({ status: 'verified', details: {} }), null);
+});
+
+test('testCommits: oldest first with strength per version, cached, never throws', async () => {
+  const src = (code) => ({ status: 200, body: { content: Buffer.from(code).toString('base64') } });
+  const calls = [];
+  const get = async (path) => {
+    calls.push(path);
+    if (path.includes('/commits?')) return { status: 200, body: [
+      { sha: 'new', html_url: 'u2', commit: { message: 'loosen\nbody', author: { date: '2026-12-12T00:00:00Z', name: 'B' } } },
+      { sha: 'old', html_url: 'u1', author: { login: 'a' }, commit: { message: 'add', author: { date: '2026-12-11T00:00:00Z' } } },
+    ] };
+    return path.endsWith('ref=old') ? src("expect(x).toBe(1)") : src("expect(x).toBeTruthy()");
+  };
+  const store = new Map();
+  const cache = { get: async (k) => store.get(k), set: async (k, v) => store.set(k, v) };
+  const out = await testCommits({ repo: 'o/r', path: 'tests/foreman/C2.spec.ts', ref: 'main' }, { get, cache, now: () => 1000 });
+  assert.deepEqual(out.map((c) => [c.sha, c.author, c.message, c.strength.strong]), [['old', 'a', 'add', 1], ['new', 'B', 'loosen', 0]]);
+  assert.match(calls[0], /commits\?path=tests%2Fforeman%2FC2\.spec\.ts&sha=main&per_page=8/);
+  assert.match(calls[1], /contents\/tests\/foreman\/C2\.spec\.ts\?ref=old/);
+  const again = await testCommits({ repo: 'o/r', path: 'tests/foreman/C2.spec.ts', ref: 'main' }, { get, cache, now: () => 2000 });
+  assert.equal(again.length, 2);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(await testCommits({ repo: 'o/r', path: 'x' }, { get: async () => { throw new Error('down'); } }), []);
+});

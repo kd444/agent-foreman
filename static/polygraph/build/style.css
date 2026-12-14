@@ -169,3 +169,12 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-
 .ch-what { color: var(--subtle); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
 .chain .bad .ch-what { color: var(--danger); }
 .chain a { color: var(--link); text-decoration: none; justify-self: start; }
+
+/* Whole life of a promise */
+.life { margin-top: 4px; }
+.life summary { cursor: pointer; padding: 6px 0; color: var(--text); font-weight: 600; list-style-position: inside; }
+.life summary .muted { font-weight: 400; }
+.life[open] summary { margin-bottom: 6px; }
+.chain .ch-commit .dot { background: var(--subtlest); border-radius: 2px; }
+.chain .good .dot { background: var(--success-icon); }
+.chain .bad .dot { background: var(--danger-icon); }

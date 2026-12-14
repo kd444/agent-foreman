@@ -217,6 +217,29 @@ const chainView = (line, people = {}) => {
       c.url ? h('a', { href: c.url, onclick: openUrl(c.url), class: 'small' }, 'See the change') : null))));
 };
 
+// The promise's whole life: every test run, every version of its test (weakening flagged), every
+// approval, challenge and change, newest first. Closed by default, with the counts as its summary.
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const lifeView = (life, people = {}) => {
+  if (!life?.events?.length) return null;
+  const c = life.counts;
+  const bits = [
+    c.runs ? `tested ${plural(c.runs, 'time', 'times')}${c.hollow ? `, ${c.hollow} hollow` : ''}` : null,
+    c.versions ? `${plural(c.versions, 'test version', 'test versions')}${c.weakened ? `, ${c.weakened} weakened` : ''}` : null,
+    c.approvals ? `approved ${plural(c.approvals, 'time', 'times')}` : null,
+  ].filter(Boolean);
+  const name = (w) => (w?.name || (w?.accountId && people[w.accountId]) || (w?.agent ? w.agent : null));
+  return h('details', { class: 'life' },
+    h('summary', {}, h('span', {}, 'Whole life of this promise'), bits.length ? h('span', { class: 'muted' }, ` · ${bits.join(' · ')}`) : null),
+    h('ol', { class: 'chain', role: 'list' }, life.events.map((e) => h('li', { class: `ch-${e.kind}${e.bad ? ' bad' : ''}${e.good ? ' good' : ''}` },
+      h('span', { class: 'dot', 'aria-hidden': 'true' }),
+      h('span', { class: 'ch-body' },
+        h('span', { class: 'ch-top' }, h('b', {}, e.title), name(e.who) ? h('span', { class: 'who' }, name(e.who)) : null,
+          e.sha ? h('code', {}, e.sha) : null, e.at ? h('time', { datetime: e.at, class: 'muted' }, when(e.at)) : null),
+        e.detail ? h('span', { class: 'ch-what' }, e.detail) : null,
+        e.url ? h('a', { href: e.url, onclick: openUrl(e.url), class: 'small' }, e.kind === 'commit' ? 'See the commit' : 'See the run') : null)))));
+};
+
 const replayView = (r) => {
   if (!r?.available) return h('p', { class: 'muted' }, r?.reason || 'Nothing to replay.');
   const { line, frames } = r;
@@ -252,6 +275,7 @@ const replayView = (r) => {
       : h('p', { class: 'muted' }, 'No attack has run on this proof yet.'),
     h('h4', {}, 'History'),
     chainView(line, r.people),
+    lifeView(r.life, r.people),
     h('div', { class: 'links' },
       traceHref ? h('a', { href: traceHref, onclick: openUrl(traceHref) }, line.traceUrl ? 'Open the Playwright trace' : 'Open the run and its Playwright trace') : null,
       line.artifact ? h('span', { class: 'muted small' }, `Artifact ${line.artifact}`) : null,

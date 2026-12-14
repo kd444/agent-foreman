@@ -18,6 +18,7 @@ import bundledSnaps from './generated/demoSnaps.js';
 export { readiness, isFresh } from './readiness.js';
 
 import { publishProofField } from './proofField.js';
+import { runNote } from './polygraph/life.js';
 
 const keyFor = (issueKey) => `contract:${issueKey.toUpperCase()}`;
 
@@ -115,7 +116,7 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   // build-green criterion, verified proof from a test the reviewer approved after challenging.
   const cleared = challengeClear(criterion, verification, actor, now);
   if (cleared) criterion.challenge = { ...criterion.challenge, ...cleared };
-  contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version, verification: verification.status });
+  contract.history.push({ at: now, actor, event: 'evidence', criterionId, criterionVersion: criterion.version, verification: verification.status, run: runNote(verification) });
   await saveContract(contract);
   // A proof on its own repo goes STALE when that repo's default branch moves on: the hourly sweep
   // has to know about it.
@@ -227,7 +228,7 @@ export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) 
   if (!criterion || !ev) return { error: `No evidence on ${criterionId} to re-check.` };
   const verification = await runCheck(criterion, ev, opts);
   ev.verification = verification;
-  contract.history.push({ at: verification.checkedAt, actor, event: 'reverified', criterionId, verification: verification.status });
+  contract.history.push({ at: verification.checkedAt, actor, event: 'reverified', criterionId, verification: verification.status, run: runNote(verification) });
   await saveContract(contract);
   return { ok: true, criterionId, verification, readiness: readiness(contract) };
 };
