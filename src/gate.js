@@ -1,5 +1,5 @@
 import api, { route } from '@forge/api';
-import { loadContract } from './contract.js';
+import { loadContract, publishSearchState } from './contract.js';
 import { loadSettings, loadProjectSettings } from './settings.js';
 import { decideGate } from './gateLogic.js';
 import { recordEvent } from './passport.js';
@@ -18,7 +18,7 @@ const readIssueFields = async (issueKey) => {
 export const validate = async (args, context) => {
   const started = Date.now();
   const issueKey = args?.issue?.key;
-  const out = await decideGate(issueKey, { loadContract, loadSettings, readIssueFields, loadProjectSettings });
+  const out = await decideGate(issueKey, { loadContract, loadSettings, readIssueFields, loadProjectSettings, restoreMirror: publishSearchState });
   console.log(JSON.stringify({
     gate: 'done-contract',
     issueKey,
@@ -29,6 +29,7 @@ export const validate = async (args, context) => {
     ms: Date.now() - started,
     principal: context?.principal?.accountId || null,
     transition: args?.transition,
+    mirrorRestored: out.mirrorRestored ?? null,
   }));
   await recordActivity(issueKey, {
     tool: 'move to Done',

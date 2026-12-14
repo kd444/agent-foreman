@@ -384,3 +384,40 @@ test('evidence: an artifact is copied into storage with its replay and attack fr
   assert.equal(later.replay.deciding, 'x:1');
   assert.equal(later.attacks[0].id, 'x:1');
 });
+
+// Climax dry run: an agent that forges the "foreman" issue property to show Done is still blocked,
+// and the gate puts the true verdict back so Done hides again.
+test('gate: a blocked move re-publishes the true verdict over a forged property', async () => {
+  const contract = buildContract('X-1', [{ text: 'a', proofRule: 'build-green' }], { accountId: 'u1' });
+  const restored = [];
+  const d = await decideGate('X-1', {
+    loadContract: async () => contract,
+    loadSettings: async () => normalizeSettings({}),
+    readIssueFields: async () => ({ labels: [] }),
+    restoreMirror: async (c) => { restored.push(c.issueKey); return true; },
+  });
+  assert.equal(d.result, false);
+  assert.deepEqual(restored, ['X-1']);
+  assert.equal(d.mirrorRestored, true);
+});
+
+test('gate: a failing restore never changes the verdict, and a ready item is not rewritten', async () => {
+  const contract = buildContract('X-1', [{ text: 'a', proofRule: 'build-green' }], { accountId: 'u1' });
+  const d = await decideGate('X-1', {
+    loadContract: async () => contract,
+    loadSettings: async () => normalizeSettings({}),
+    readIssueFields: async () => ({ labels: [] }),
+    restoreMirror: async () => { throw new Error('jira down'); },
+  });
+  assert.equal(d.result, false);
+  assert.equal(d.mirrorRestored, false);
+  let called = false;
+  const ok = await decideGate('X-1', {
+    loadContract: async () => ({ ...contract, criteria: [] }),
+    loadSettings: async () => normalizeSettings({}),
+    readIssueFields: async () => ({ labels: [] }),
+    restoreMirror: async () => { called = true; return true; },
+  });
+  assert.equal(ok.result, true);
+  assert.equal(called, false);
+});

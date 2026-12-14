@@ -5,7 +5,23 @@ import { needsIssueFields, shouldEnforce, normalizePolicy } from './policy.js';
 const projectOf = (issueKey) => String(issueKey).split('-')[0].toUpperCase();
 
 // loadProjectSettings(projectKey) -> { protected } (src/settings.js); optional for older callers.
-export const decideGate = async (issueKey, { loadContract, loadSettings, readIssueFields, loadProjectSettings = null }) => {
+// restoreMirror(contract) -> bool: rewrites the issue property "foreman" from storage. The hidden-Done
+// condition reads that property, which anyone who can edit the item can forge; when the gate blocks,
+// it puts the true verdict back so Done hides again. Best effort: never changes the verdict.
+export const decideGate = async (issueKey, deps) => {
+  const out = await decide(issueKey, deps);
+  if (out.result || !out.contract || !deps.restoreMirror) return strip(out);
+  let restored = false;
+  try {
+    restored = Boolean(await deps.restoreMirror(out.contract));
+  } catch {
+    restored = false;
+  }
+  return { ...strip(out), mirrorRestored: restored };
+};
+const strip = ({ contract: _contract, ...rest }) => rest;
+
+const decide = async (issueKey, { loadContract, loadSettings, readIssueFields, loadProjectSettings = null }) => {
   if (!issueKey) return { result: false, why: 'no issue key', errorMessage: GATE_ISSUE_ERROR };
   let contract;
   let settings;
@@ -33,11 +49,11 @@ export const decideGate = async (issueKey, { loadContract, loadSettings, readIss
     try {
       fields = await readIssueFields(issueKey);
     } catch (e) {
-      return { result: false, why: `issue read error: ${e?.message || e}`, errorMessage: GATE_ISSUE_ERROR, readiness: r };
+      return { result: false, why: `issue read error: ${e?.message || e}`, errorMessage: GATE_ISSUE_ERROR, readiness: r, contract };
     }
   }
   const p = shouldEnforce(settings.policy, fields);
   if (!p.enforce) return { result: true, why: `not enforced: ${p.why}`, readiness: r };
   if (!r) return { result: false, why: `enforced: no contract in a protected project; ${p.why}`, errorMessage: GATE_NO_CONTRACT };
-  return { result: false, why: `enforced: ${p.why}`, errorMessage: gateMessage(r), readiness: r };
+  return { result: false, why: `enforced: ${p.why}`, errorMessage: gateMessage(r), readiness: r, contract };
 };
