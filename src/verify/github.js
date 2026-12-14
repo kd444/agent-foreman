@@ -208,7 +208,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const repoRes = await gh.get(base, { ttlSec: 3600, pick: (r) => ({ default_branch: r.default_branch }) });
   if (repoRes.status !== 200) return { ...ghTrouble(repoRes.status, 'repository'), details };
   const defaultBranch = repoRes.body.default_branch;
-  const cmpRes = await gh.get(`${base}/compare/${defaultBranch}...${run.head_sha}`, { pick: pickCompare });
+  // Never cached: the default branch moves, and a merge right after a check must not read as AWAITING-MERGE.
+  const cmpRes = await gh.get(`${base}/compare/${defaultBranch}...${run.head_sha}`, { pick: pickCompare, noCache: true });
   if (cmpRes.status !== 200) return { ...ghTrouble(cmpRes.status, 'commit comparison'), details };
   const cmp = cmpRes.body;
   if (cmp.files.length >= 300) return done('unverified', 'Diff too large to inspect through the public API');

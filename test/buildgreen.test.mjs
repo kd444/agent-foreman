@@ -212,7 +212,7 @@ test('in progress, rate limit, network error -> unverified', async () => {
   assert.equal(c.status, 'unverified');
 });
 
-test('cache: second check makes no GitHub calls', async () => {
+test('cache: second check asks GitHub only whether the commit is on main', async () => {
   const store = new Map();
   const cache = { get: async (k) => store.get(k), set: async (k, v) => { store.set(k, v); } };
   const routes = {
@@ -223,7 +223,8 @@ test('cache: second check makes no GitHub calls', async () => {
   assert.equal(first.calls.length, 5);
   const second = await check('900012', routes, criterion(), { cache });
   assert.equal(second.v.status, 'verified');
-  assert.equal(second.calls.length, 0);
+  assert.equal(second.calls.length, 1);
+  assert.match(second.calls[0], /\/compare\//);
   const expired = await check('900012', routes, criterion(), { cache, nowMs: () => Date.now() + 3601 * 1000 });
   assert.equal(expired.calls.length, 5);
 });
