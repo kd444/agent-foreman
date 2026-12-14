@@ -230,9 +230,14 @@ test('cache: second check makes no GitHub calls', async () => {
 test('approval reads the REAL main test file and pins its blob; wrong criterion text is refused', async () => {
   const r = router({ [REPO]: fx('repo.json'), [`${REPO}/contents/tests/foreman/C3.spec.ts?ref=main`]: fx(`contents-C3-${MAIN}.json`) });
   const ok = await fetchTestForApproval({ repo: 'kd444/foreman-demo-app', path: 'tests/foreman/C3.spec.ts' }, { text: TEXT }, { fetch: r.fetch });
-  assert.deepEqual(ok, { blobSha: APPROVED_BLOB, ref: 'main' });
+  assert.equal(ok.blobSha, APPROVED_BLOB);
+  assert.equal(ok.ref, 'main');
+  // The approve screen shows exactly this file: the source of the blob being pinned.
+  assert.match(ok.source, /^\/\/ foreman-criterion-hash: [0-9a-f]{64}/m);
+  assert.equal(ok.error, undefined);
   const bad = await fetchTestForApproval({ repo: 'kd444/foreman-demo-app', path: 'tests/foreman/C3.spec.ts' }, { text: 'Something else' }, { fetch: r.fetch });
   assert.match(bad.error, /different criterion text/);
+  assert.equal(bad.source, ok.source);
 });
 
 test('readiness: build-green verified by the old (v1) checker no longer counts', () => {

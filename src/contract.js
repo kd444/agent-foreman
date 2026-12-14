@@ -15,6 +15,7 @@ import { approverConflict, challengeClear } from './trust.js';
 import { loadSettings } from './settings.js';
 import { getSnap } from './verify/snap.js';
 import { criterionHash } from './verify/hash.js';
+import { attackLines } from './promiseCheck.js';
 import bundledSnaps from './generated/demoSnaps.js';
 
 export { readiness, isFresh } from './verdicts.js';
@@ -302,6 +303,29 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   contract.history.push({ at: now, actor, event: 'test-approved', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, watchdog: watch?.state || null });
   await saveContract(contract);
   return { ok: true, criterionId, approvedTest: criterion.approvedTest, watchdog: watch, readiness: readiness(contract) };
+};
+
+// The approve screen: the one test file a reviewer is about to pin (read the same way approval reads
+// it, so the blob shown is the blob pinned) and the attacks it must survive. Read-only.
+const PREVIEW_MAX = 20000;
+export const previewTest = async (issueKey, criterionId, { repo, path, ref }) => {
+  const contract = await loadContract(issueKey);
+  const criterion = contract?.criteria.find((c) => c.id === criterionId);
+  if (!criterion) return { error: `Criterion ${criterionId} not found.` };
+  const attacks = attackLines(criterion.text);
+  const cleanRepo = String(repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+  const cleanPath = String(path || `tests/foreman/${criterionId}.spec.ts`).trim();
+  if (!REPO_RE.test(cleanRepo)) return { attacks, error: 'Repository must look like owner/repo.' };
+  if (!PATH_RE.test(cleanPath)) return { attacks, error: 'Test path looks invalid.' };
+  const sf = storedRunsFetch();
+  const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
+  const source = typeof got.source === 'string' ? got.source : null;
+  return {
+    attacks,
+    repo: cleanRepo, path: cleanPath, ref: got.ref || null, blobSha: got.blobSha || null,
+    source: source && source.length > PREVIEW_MAX ? `${source.slice(0, PREVIEW_MAX)}\n// … (cut at ${PREVIEW_MAX} characters)` : source,
+    ...(got.error ? { error: got.error } : {}),
+  };
 };
 
 // Change text and/or proof rule. Any real change bumps the version, so old evidence goes stale.

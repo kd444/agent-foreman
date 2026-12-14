@@ -17,6 +17,7 @@ const verdictOffline = async (demo) => {
   const c = { id: 'C1', text: demo.criteria[0].text, version: 1, proofRule: 'build-green' };
   const got = await fetchTestForApproval({ repo: REPO, path: demo.test.path, ref: demo.test.ref }, c, deps);
   assert.ok(!got.error, got.error);
+  assert.match(got.source, /foreman-criterion-hash/);
   c.approvedTest = { repo: REPO, path: demo.test.path, ref: got.ref, blobSha: got.blobSha, criterionVersion: 1 };
   const v = await checkBuildGreen({ url: demo.evidence }, deps, { criterion: c });
   return { v, stored: sf.stored() };

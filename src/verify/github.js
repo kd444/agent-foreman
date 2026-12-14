@@ -353,10 +353,11 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
   if (f.status !== 200) return { error: ghTrouble(f.status, 'test file').reason };
   const source = Buffer.from(f.body.content || '', 'base64').toString('utf8');
   const headerHash = (source.match(HEADER_RE) || [])[1];
+  // `source` lets the approve screen show the reviewer exactly the file being pinned.
   if (headerHash !== criterionHash(criterion.text)) {
-    return { error: 'That test was generated for different criterion text (header hash does not match). Regenerate it or fix the criterion.' };
+    return { error: 'That test was generated for different criterion text (header hash does not match). Regenerate it or fix the criterion.', source, blobSha: f.body.sha, ref: useRef };
   }
-  return { blobSha: f.body.sha, ref: useRef };
+  return { blobSha: f.body.sha, ref: useRef, source };
 };
 
 // Before a human approves a test, look up the latest Foreman Verify run on the commit the test

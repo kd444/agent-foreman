@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, ProgressBar, Heading, Strike,
+  Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, CodeBlock, ProgressBar, Heading, Strike,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
-import { promiseCheck } from '../promiseCheck.js';
+import { promiseCheck, attackLines } from '../promiseCheck.js';
 
 const RULES = [
   { value: 'any', label: 'Any proof' },
@@ -47,6 +47,18 @@ const ApproveTest = ({ row, onDone, onClose }) => {
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  // The one file being approved, read the way approval reads it, and the attacks it must survive.
+  const [file, setFile] = useState(null);
+  const [reading, setReading] = useState(false);
+  const attacks = attackLines(row.text);
+  const read = async () => {
+    if (!repo.trim()) return;
+    setReading(true);
+    const r = await invoke('previewTest', { criterionId: row.id, repo, path, ref }).catch((e) => ({ error: String(e?.message || e) }));
+    setReading(false);
+    setFile(r);
+  };
+  useEffect(() => { read(); }, []);
   const approve = async () => {
     setBusy(true);
     const r = await invoke('approveTest', { criterionId: row.id, repo, path, ref });
@@ -60,8 +72,9 @@ const ApproveTest = ({ row, onDone, onClose }) => {
   return (
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
-        <Text><Strong>Approve the test that judges {row.id}</Strong>. Foreman pins this exact file, and refuses it if Foreman Verify has already shown it can't fail.</Text>
-        {!row.approvedTest && (
+        <Text><Strong>Approve the test that judges {row.id}</Strong>. Read this one file. Foreman pins it, and refuses it if Foreman Verify has already shown it can&apos;t fail.</Text>
+        {attacks.map((a) => <Text key={a}><Strong>Attack:</Strong> {a}</Text>)}
+        {!row.approvedTest && !repo && (
           <Text>
             <Em>No test yet? In a repo with the Foreman kit, start one with </Em>
             <Code>{`node foreman/new-test.mjs ${JSON.stringify(row.text)}`}</Code>
@@ -70,8 +83,16 @@ const ApproveTest = ({ row, onDone, onClose }) => {
         <Textfield defaultValue={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
         <Textfield defaultValue={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
         <Textfield defaultValue={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
+        {file?.source && (
+          <Stack space="space.050">
+            <Text><Em>{`${file.repo}/${file.path} @ ${file.ref}${file.blobSha ? `, file ${file.blobSha.slice(0, 7)}` : ''}`}</Em></Text>
+            <CodeBlock text={file.source} language="typescript" showLineNumbers />
+          </Stack>
+        )}
+        {file?.error && <SectionMessage appearance="warning"><Text>{file.error}</Text></SectionMessage>}
         <Inline space="space.100">
           <Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button>
+          <Button appearance="default" onClick={read} isDisabled={reading || !repo.trim()}>{reading ? 'Reading...' : 'Show the test'}</Button>
           <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Close</Button>
         </Inline>
         <Result msg={msg} />
