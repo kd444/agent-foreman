@@ -74,7 +74,7 @@ resolver.define('getProofSnap', async ({ payload, context }) => {
     return snap;
   } catch (e) {
     console.error('getProofSnap error', e);
-    return { available: false, reason: 'Frames could not be loaded right now.' };
+    return { available: false, reason: 'Screenshots could not be loaded right now.' };
   }
 });
 
@@ -117,7 +117,7 @@ resolver.define('getTrialReel', async ({ payload, context }) => {
     );
   } catch (e) {
     console.error('getTrialReel error', e);
-    return { available: false, reason: 'The reel could not be loaded right now.' };
+    return { available: false, reason: 'The recording could not be loaded right now.' };
   }
 });
 

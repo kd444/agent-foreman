@@ -1,6 +1,6 @@
 // Preview only: stands in for @forge/bridge so the Sworn spec renders on the proof strip's fixture
 // data in a plain browser, through the same model as the real resolver (src/spec/model.js).
-import { invoke as stripInvoke } from '../../polygraph/dev/fake-bridge.js';
+import { invoke as stripInvoke } from '../../replay/dev/fake-bridge.js';
 import { specModel } from '../../../src/spec/model.js';
 
 export const invoke = async (name) => {

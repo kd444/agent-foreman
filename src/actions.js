@@ -8,8 +8,8 @@ import { recordEvent, loadPassport } from './passport.js';
 import { guard } from './access.js';
 import { recordActivity, outcomeOf, loadActivity } from './activity.js';
 import { rowsFor } from './contractRows.js';
-import { lineFor, attackReport } from './polygraph/view.js';
-import { loadReplay } from './polygraph/replayStore.js';
+import { lineFor, attackReport } from './replay/view.js';
+import { loadReplay } from './replay/replayStore.js';
 
 const keyFrom = (payload) => (payload?.issueKey || payload?.context?.jira?.issueKey || '').trim().toUpperCase();
 
@@ -80,7 +80,7 @@ const submitEvidenceImpl = async (payload, context) => {
   const graph = makeIssueGraph(payload?.context?.cloudId || context?.cloudId, issueKey);
   const testimony = await recordTestimony(issueKey, criterionId, payload?.claim, actor);
   const r = await addEvidence(issueKey, criterionId, { url: payload?.evidenceUrl, text: payload?.evidenceText }, actor, { graph });
-  return testimony && !r.error ? { ...r, testimony: { recorded: testimony.text, next: 'Foreman will attack the app where the promise is and check this statement. get-attack-report shows the cross-examination.' } } : r;
+  return testimony && !r.error ? { ...r, testimony: { recorded: testimony.text, next: 'Foreman will attack the app where the promise is and check this statement. get-attack-report shows each attack and whether your test noticed.' } } : r;
 };
 
 const checkDoneReadyImpl = async (payload, context) => {

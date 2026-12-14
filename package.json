@@ -8,7 +8,8 @@
     "lint": "eslint 'src/**/*.{js,jsx}'",
     "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/*.test.mjs",
     "attacks": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/attacks.mjs",
-    "build:strip": "node scripts/build-polygraph.mjs && node scripts/build-polygraph.mjs --preview && node scripts/build-polygraph.mjs --app spec && node scripts/build-polygraph.mjs --app spec --preview"
+    "build:strip": "node scripts/build-replay.mjs && node scripts/build-replay.mjs --app spec",
+    "build:preview": "node scripts/build-replay.mjs --preview && node scripts/build-replay.mjs --app spec --preview"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

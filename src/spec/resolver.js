@@ -1,11 +1,11 @@
-// Resolver for the Sworn spec Confluence macro. Read-only. A reader sees a work item's promises only
+// Resolver for the Promise spec Confluence macro. Read-only. A reader sees a work item's promises only
 // if Jira lets them see the work item: the check runs as the reader (asUser), before anything is read.
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { loadContract } from '../contract.js';
 import { rowsFor } from '../contractRows.js';
-import { stripModel } from '../polygraph/view.js';
-import { loadReplay } from '../polygraph/replayStore.js';
+import { stripModel } from '../replay/view.js';
+import { loadReplay } from '../replay/replayStore.js';
 import { specModel, keysFrom } from './model.js';
 
 const resolver = new Resolver();

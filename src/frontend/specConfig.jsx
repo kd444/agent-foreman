@@ -1,4 +1,4 @@
-// Settings for the Sworn spec Confluence macro: which Jira work items it reads.
+// Settings for the Promise spec Confluence macro: which Jira work items it reads.
 import React, { useEffect, useState } from 'react';
 import { view } from '@forge/bridge';
 import ForgeReconciler, { Button, Form, HelperMessage, Label, Stack, Textfield, useForm } from '@forge/react';

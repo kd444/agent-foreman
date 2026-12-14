@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blinkOf } from '../src/polygraph/view.js';
+import { blinkOf } from '../src/replay/view.js';
 
 const run = 'https://github.com/kd444/foreman-demo-app/actions/runs/46676250196';
 const page = { verdict: 'HOLLOW', runUrl: run, phrase: '$80.00', attacks: [{ kind: 'sabotage', result: 'missed' }, { kind: 'base', supporting: true, result: 'skipped' }] };

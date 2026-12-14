@@ -7,11 +7,11 @@ modules:
       render: native
       title: Done Contract
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
-    # Proof Replay (Custom UI, static/polygraph): one row per criterion, each opening to its replay. Read-only.
-    - key: polygraph-strip-spike
-      resource: polygraph
+    # Proof Replay (Custom UI, static/replay): one row per criterion, each opening to its replay. Read-only.
+    - key: proof-replay
+      resource: replay
       resolver:
-        function: polygraphResolver
+        function: replayResolver
       title: Proof Replay
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   # Always-visible sidebar item with a live lozenge (e.g. "BLOCKED · C1 HOLLOW"), so people see the
@@ -304,7 +304,7 @@ modules:
           title: What would make this test fail
           type: string
           required: false
-          description: "Your sworn claim, one sentence: the break this test catches, for example 'the order total is wrong'. Foreman breaks the app and checks whether you were right."
+          description: "Your claim, one sentence: the break this test catches, for example 'the order total is wrong'. Foreman breaks the app and checks whether you were right."
     - key: edit-criterion
       name: Edit criterion
       function: editCriterionFn
@@ -372,7 +372,7 @@ modules:
           title: What would make this test fail
           type: string
           required: false
-          description: "Your sworn claim, one sentence: the break this test catches, for example 'the order total is wrong'. Foreman breaks the app and checks whether you were right."
+          description: "Your claim, one sentence: the break this test catches, for example 'the order total is wrong'. Foreman breaks the app and checks whether you were right."
         agentName:
           title: Agent name
           type: string
@@ -440,20 +440,20 @@ modules:
     - key: foreman-dependency-sweep
       function: driftSweepFn
       interval: hour
-  # Sworn spec: a Confluence page reads a Jira item's promises as a living document, each sentence
-  # with Foreman's ruling, its attacks and the agent's sworn claim.
+  # Promise spec: a Confluence page reads a Jira item's promises as a living document, each sentence
+  # with Foreman's verdict, its attacks and the agent's claim.
   macro:
     - key: foreman-sworn-spec
       resource: spec
       resolver:
         function: specResolverFn
-      title: Foreman sworn spec
+      title: Foreman promise spec
       description: Shows a Jira work item's promises as a living spec, with the proof Foreman found for each.
       layout: block
       config:
         resource: spec-config
         render: native
-        title: Sworn spec
+        title: Promise spec
 
   function:
     - key: resolver
@@ -496,8 +496,8 @@ modules:
       handler: index.driftSweep
     - key: preUninstallFn
       handler: index.preUninstall
-    - key: polygraphResolver
-      handler: index.polygraphHandler
+    - key: replayResolver
+      handler: index.replayHandler
     - key: specResolverFn
       handler: index.specHandler
 resources:
@@ -509,8 +509,8 @@ resources:
     path: src/frontend/context.jsx
   - key: project
     path: src/frontend/project.jsx
-  - key: polygraph
-    path: static/polygraph/build
+  - key: replay
+    path: static/replay/build
   - key: spec
     path: static/spec/build
   - key: spec-config
@@ -538,7 +538,7 @@ permissions:
         # GitHub Actions job logs and artifacts redirect here (failure detail, Proof Replay screenshots).
         - address: '*.blob.core.windows.net'
 app:
-  # Jira is required; Confluence is optional and only adds the Sworn spec macro.
+  # Jira is required; Confluence is optional and only adds the Promise spec macro.
   compatibility:
     jira:
       required: true

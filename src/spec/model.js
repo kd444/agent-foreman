@@ -1,6 +1,6 @@
-// Sworn spec (Confluence macro): a Jira work item's promises, read as a document. Each sentence
+// Promise spec (Confluence macro): a Jira work item's promises, read as a document. Each sentence
 // carries its verdict, the attacks Foreman ran on it, and the agent's testimony with Foreman's
-// ruling. Pure: the same lines (src/polygraph/view.js lineFor) the Jira panel shows.
+// ruling. Pure: the same lines (src/replay/view.js lineFor) the Jira panel shows.
 
 // The text a promise quotes ('$80.00'): what Foreman erased or changed on the page.
 export const quotedPhrase = (text) => (String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|`([^`]{3,120})`/) || []).slice(1).find(Boolean) || null;

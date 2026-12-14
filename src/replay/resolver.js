@@ -1,4 +1,4 @@
-// Resolver for the Proof Replay panel (Custom UI, static/polygraph). Read-only: it never changes a
+// Resolver for the Proof Replay panel (Custom UI, static/replay). Read-only: it never changes a
 // verdict. `strip` gives one line per criterion from the stored Done Contract; `replay` adds the
 // recording, screenshots and one timeline behind one criterion's verdict.
 import Resolver from '@forge/resolver';
@@ -17,7 +17,6 @@ import { testCommits } from './lifeFetch.js';
 import { makeGh } from '../verify/gh.js';
 
 export { issueReplayKey };
-import { jwtProbe } from './jwtProbe.js';
 
 const resolver = new Resolver();
 const issueKeyOf = (context) => context?.extension?.issue?.key || null;
@@ -35,7 +34,7 @@ resolver.define('strip', async ({ context }) => {
     }
     return { issueKey, hasContract: true, ...stripModel(rows, replays) };
   } catch (e) {
-    console.error('polygraph strip error', e);
+    console.error('replay strip error', e);
     return { issueKey, error: 'Proof Replay could not be loaded right now.' };
   }
 });
@@ -94,12 +93,11 @@ resolver.define('replay', async ({ payload, context }) => {
       blink: blinkOf(line, Boolean(snap.available && snap.real && snap.sabotaged && snap.real !== snap.sabotaged)),
     };
   } catch (e) {
-    console.error('polygraph replay error', e);
+    console.error('replay panel error', e);
     return { available: false, reason: 'Proof Replay could not be loaded right now.' };
   }
 });
 
 // Hour-1 spike probe, kept so the B4 GitHub App work can still check signing in Forge.
-resolver.define('jwtProbe', () => jwtProbe());
 
-export const polygraphHandler = resolver.getDefinitions();
+export const replayHandler = resolver.getDefinitions();

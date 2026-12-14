@@ -1,4 +1,4 @@
-import { crossExamine } from './testimony.js';
+import { crossExamine } from './claims.js';
 // Proof strip + Proof Replay view model. Pure (no Forge imports) so it is unit-tested with node:test.
 //
 // Input: Done Contract rows (src/contractRows.js) and, when the attack engine produced one, a

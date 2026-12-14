@@ -1,4 +1,4 @@
-// Sworn spec: a Confluence macro that reads a Jira work item's promises as a document. Each
+// Promise spec: a Confluence macro that reads a Jira work item's promises as a document. Each
 // sentence shows what Foreman did to it (a beat per attack), its ruling, and the agent's testimony.
 import { invoke, view, router } from '@forge/bridge';
 
@@ -79,13 +79,13 @@ const block = (b, checkedAt) => {
   if (b.empty) return h('div', { class: 'note' }, `${b.issueKey} ${b.summary || ''}: no Done Contract yet.`);
   const t = b.tally;
   return h('article', { class: 'spec' },
-    h('div', { class: 'kicker' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), `Sworn spec · ${b.issueKey} · live from Jira`),
+    h('div', { class: 'kicker' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), `Promise spec · ${b.issueKey} · live from Jira`),
     h('h2', {}, b.summary || b.issueKey),
     h('p', { class: `headline${t.hollow ? ' bad' : ''}` }, b.headline),
     h('div', { class: 'tally' },
       t.proven ? h('span', { class: 'pill g' }, `${t.proven} proven`) : null,
       t.hollow ? h('span', { class: 'pill r' }, `${t.hollow} hollow`) : null,
-      t.sworn ? h('span', { class: `pill${t.contradicted ? ' r' : ''}` }, `${t.contradicted} of ${t.sworn} sworn claims contradicted`) : null,
+      t.sworn ? h('span', { class: `pill${t.contradicted ? ' r' : ''}` }, `${t.contradicted} of ${t.sworn} agent claims contradicted`) : null,
       h('span', { class: 'pill' }, `${t.total} ${t.total === 1 ? 'promise' : 'promises'}`)),
     b.sentences.map(sentence),
     h('div', { class: 'foot' },
@@ -102,6 +102,6 @@ const root = document.getElementById('root');
       ? [h('div', { class: 'note' }, 'Edit this macro and enter one or more Jira work item keys, for example FMN-70. Each promise then shows here with the proof Foreman found.')]
       : r.blocks.map((b) => block(b, r.checkedAt))));
   } catch {
-    root.replaceChildren(h('div', { class: 'note' }, 'The sworn spec could not be loaded right now.'));
+    root.replaceChildren(h('div', { class: 'note' }, 'The promise spec could not be loaded right now.'));
   }
 })();

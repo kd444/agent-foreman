@@ -52,4 +52,7 @@ Thumbs.db
 /.forge/
 .env
 !.env.example
-static/polygraph/preview/
+static/replay/preview/
+
+# Local previews on fixture data (npm run build:preview); never deployed
+static/*/preview/

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Runs Foreman's in-product cross-examination (src/polygraph/testimony.js) over the testimony
+// Runs Foreman's in-product cross-examination (src/replay/claims.js) over the testimony
 // study's results (foreman-demo-app benchmark/results-testimony.json), to check that the one-line
 // claim shown in Jira is judged the same way as the study's structured answers.
-// Usage: node scripts/testimony-crossexam.mjs <path to results-testimony.json>
+// Usage: node scripts/check-claims.mjs <path to results-testimony.json>
 import { readFileSync } from 'node:fs';
-import { crossExamine } from '../src/polygraph/testimony.js';
+import { crossExamine } from '../src/replay/claims.js';
 
 const KIND = { erase: 'erase', lookalike: 'lookalike', uiMissing: 'sabotage', valueChanged: 'api', wrongValue: 'api' };
 const LABEL = { erase: 'Erased the promised text from the page', lookalike: 'Showed a near-miss value instead', uiMissing: 'Removed the code that shows the result', valueChanged: 'Changed the promised value in the API answer', wrongValue: 'Returned a wrong value from the API' };

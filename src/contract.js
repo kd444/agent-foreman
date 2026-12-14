@@ -20,8 +20,8 @@ import bundledSnaps from './generated/demoSnaps.js';
 export { readiness, isFresh } from './readiness.js';
 
 import { publishProofField } from './proofField.js';
-import { runNote } from './polygraph/life.js';
-import { claimText, agentOf } from './polygraph/testimony.js';
+import { runNote } from './replay/life.js';
+import { claimText, agentOf } from './replay/claims.js';
 
 const keyFor = (issueKey) => `contract:${issueKey.toUpperCase()}`;
 
@@ -109,7 +109,7 @@ const runCheck = async (criterion, { url, text }, opts = {}) => {
 };
 
 // An agent's testimony: one sentence on what break its test catches. Kept per criterion (latest wins)
-// and in the history; Foreman cross-examines it against the attacks (src/polygraph/testimony.js).
+// and in the history; Foreman cross-examines it against the attacks (src/replay/claims.js).
 export const recordTestimony = async (issueKey, criterionId, raw, actor) => {
   const text = claimText(raw);
   if (!text) return null;

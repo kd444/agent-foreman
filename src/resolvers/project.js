@@ -1,7 +1,7 @@
 // Resolver for the "Agent Foreman" project tab (jira:projectPage): every Done Contract in the project
 // at a glance, worst first. Work items come from a Jira search run as the viewing user, so the page
 // never shows an item that person can't see.
-import { recordOf } from '../polygraph/testimony.js';
+import { recordOf } from '../replay/claims.js';
 import Resolver from '@forge/resolver';
 import api, { route, fetch as forgeFetch } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';

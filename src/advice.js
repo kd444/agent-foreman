@@ -2,7 +2,7 @@
 // proven (reasonCode), what would fix it (fixHint), and which Foreman tools may help next.
 // Approving a test is never offered: only a human does that, in the Done Contract panel.
 import { criterionState, activeChallenge, testChangedSince, verificationReason } from './readiness.js';
-import { lineFor } from './polygraph/view.js';
+import { lineFor } from './replay/view.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
 // stored counter-takes or the run's replay.json. Deterministic: decided by which attack survived.

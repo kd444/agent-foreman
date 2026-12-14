@@ -1,7 +1,7 @@
 // Preview only: stands in for @forge/bridge so the strip renders on fixture data in a plain browser.
-// Fixture rows go through the same view model as the real resolver (src/polygraph/view.js).
-import { stripModel, lineFor, blinkOf } from '../../../src/polygraph/view.js';
-import { lifeOf, strengthOf, oneTimeline } from '../../../src/polygraph/life.js';
+// Fixture rows go through the same view model as the real resolver (src/replay/view.js).
+import { stripModel, lineFor, blinkOf } from '../../../src/replay/view.js';
+import { lifeOf, strengthOf, oneTimeline } from '../../../src/replay/life.js';
 import snaps from '../../../src/generated/demoSnaps.js';
 
 const SHA = '7c41e9a2b0d35f6e8a1c2d3e4f5a6b7c8d9e0f12';

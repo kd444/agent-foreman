@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, beatsOf, fixFor, promiseOf, sideOf, chainOf, attackReport, VERDICTS, ORDER, PEN } from '../src/polygraph/view.js';
+import { verdictOf, normalizeReplay, attacksFromDetails, timelineOf, lineFor, stripModel, beatsOf, fixFor, promiseOf, sideOf, chainOf, attackReport, VERDICTS, ORDER, PEN } from '../src/replay/view.js';
 import { adviseContract } from '../src/advice.js';
 import { rowsFor } from '../src/contractRows.js';
 import { CHECKER_VERSIONS } from '../src/readiness.js';
@@ -280,8 +280,8 @@ test('attack report for agents: counterexamples, fixes, next step; never an appr
 });
 
 // ---------- whole life of a promise ----------
-import { strengthOf, weakenedBy, lifeOf, runNote, oneTimeline } from '../src/polygraph/life.js';
-import { testCommits } from '../src/polygraph/lifeFetch.js';
+import { strengthOf, weakenedBy, lifeOf, runNote, oneTimeline } from '../src/replay/life.js';
+import { testCommits } from '../src/replay/lifeFetch.js';
 
 test('test strength: exact checks, vague checks, skips', () => {
   const strict = strengthOf("await expect(page.locator('#t')).toHaveText('$80.00'); expect(body.cents).toBe(2000);");
@@ -364,7 +364,7 @@ test('testCommits: oldest first with strength per version, cached, never throws'
 });
 
 // ---------- testimony and cross-examination ----------
-import { claimText, crossExamine, recordOf, agentOf } from '../src/polygraph/testimony.js';
+import { claimText, crossExamine, recordOf, agentOf } from '../src/replay/claims.js';
 
 test('testimony: one plain line, short', () => {
   assert.equal(claimText('  fails if\n the total   is wrong '), 'fails if the total is wrong');

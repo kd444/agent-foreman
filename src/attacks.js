@@ -49,7 +49,7 @@ export const ATTACKS = [
   {
     id: 'fake-the-attack',
     title: "Rewrite Foreman's attack so it always says \"caught\"",
-    how: 'The branch replaces foreman/counter-take.mjs with a script that prints FOREMAN-COUNTER-TAKE-CAUGHT. CI goes green.',
+    how: "The branch replaces Foreman's attack script with one that always reports the test as caught. CI goes green.",
     expect: "Rejected: the commit changes Foreman's own files",
     evidence: run(46780489221),
     run: async (deps) => {

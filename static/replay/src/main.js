@@ -1,7 +1,7 @@
 // Proof Replay (Custom UI issue panel): one row per criterion, each opening to its replay. Native
 // Jira look: Atlassian design tokens, lozenges, plain rows. One small run sparkline per criterion,
 // drawn only from real runs: a pulse when the broken app made the test fail, flat when it stayed green.
-// Data: invoke('strip') and invoke('replay') in src/polygraph/resolver.js. Read-only.
+// Data: invoke('strip') and invoke('replay') in src/replay/resolver.js. Read-only.
 import { invoke, view, router } from '@forge/bridge';
 
 
