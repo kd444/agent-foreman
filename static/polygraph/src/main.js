@@ -4,9 +4,6 @@
 // Data: invoke('strip') and invoke('replay') in src/polygraph/resolver.js. Read-only.
 import { invoke, view, router } from '@forge/bridge';
 
-const VB_W = 240;
-const VB_H = 24;
-const MID = 14;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -19,12 +16,6 @@ const h = (tag, attrs = {}, ...kids) => {
     else n.setAttribute(k, v === true ? '' : String(v));
   }
   for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
-  return n;
-};
-const NS = 'http://www.w3.org/2000/svg';
-const s = (tag, attrs = {}) => {
-  const n = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   return n;
 };
 
@@ -43,59 +34,10 @@ const openUrl = (url) => (e) => {
 let model = null;
 const replayCache = new Map();
 
-// ---------- run sparkline ----------
-// x-axis: the runs in the order they ran (stability runs, then each attack). Nothing is decorative.
 
-const QRS = [[-0.5, 0], [-0.3, 0], [-0.22, -2], [-0.14, 0], [-0.06, 2], [0, -11], [0.07, 6], [0.14, 0], [0.3, -2], [0.38, 0], [0.5, 0]];
-const FLIP = [[-0.5, 0], [-0.2, 0], [-0.1, 5], [0, -4], [0.1, 6], [0.2, 0], [0.5, 0]];
-const pathOf = (pts) => `M ${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L ')}`;
 
-const beatSummary = (line) => {
-  const of = (k) => line.beats.filter((b) => b.kind === k);
-  const parts = [];
-  if (of('rest').length || of('flip').length) parts.push(`${of('rest').length} of ${of('rest').length + of('flip').length} stability runs passed`);
-  if (of('pulse').length) parts.push(`${of('pulse').length} attacks caught`);
-  if (of('flat').length) parts.push(`test stayed green on ${of('flat').map((b) => b.label).join(', ')}`);
-  if (of('dashed').length) parts.push(`${of('dashed').length} breaks not confirmed`);
-  return parts.join('; ') || 'No runs';
-};
 
-const sparkline = (line) => {
-  const beats = line.beats || [];
-  const end = line.verdict === 'STALE' ? VB_W * 0.8 : line.verdict === 'AWAITING-MERGE' ? VB_W * 0.88 : VB_W;
-  const slot = end / beats.length;
-  const svg = s('svg', { viewBox: `0 0 ${VB_W} ${VB_H}`, class: 'spark', role: 'img', 'aria-label': beatSummary(line) });
-  beats.forEach((b, i) => {
-    const l = slot * i;
-    const r = l + slot;
-    const cx = (l + r) / 2;
-    const w = Math.min(slot * 0.8, 26);
-    const g = s('g', { class: `b-${b.kind}` });
-    const t = s('title', {});
-    t.textContent = b.title;
-    g.append(t);
-    // One shaded zone per flat stretch (adjacent flatlines join).
-    if (b.kind === 'flat' && beats[i - 1]?.kind !== 'flat') {
-      let n = 1;
-      while (beats[i + n]?.kind === 'flat') n += 1;
-      svg.append(s('rect', { x: l + 1, y: 1, width: slot * n - 2, height: VB_H - 2, rx: 2, class: 'flat-zone' }));
-    }
-    let pts;
-    if (b.kind === 'flat' || b.kind === 'skip') pts = [[l, MID], [r, MID]];
-    else if (b.kind === 'fail') pts = [[l, MID], [cx - 3, MID], [cx, MID + 7], [r, MID + 7]];
-    else {
-      const k = b.kind === 'rest' ? 0.45 : 1;
-      pts = [[l, MID], ...(b.kind === 'flip' ? FLIP : QRS).map(([fx, fy]) => [cx + fx * w, MID + fy * k]), [r, MID]];
-    }
-    g.append(s('path', { d: pathOf(pts) }));
-    svg.append(g);
-  });
-  if (end < VB_W) svg.append(s('path', { d: pathOf([[end, MID], [VB_W, MID]]), class: line.verdict === 'STALE' ? 'after-commit' : 'not-merged' }));
-  if (line.verdict === 'STALE') svg.append(s('path', { d: pathOf([[end, 2], [end, VB_H - 2]]), class: 'commit-mark' }));
-  return svg;
-};
-
-// What the sparkline means, in words beside it: the flat part is the point.
+// What the attacks did, in words: the attack the test survived is the point.
 const sparkNote = (line) => {
   const flats = line.beats.filter((b) => b.kind === 'flat').map((b) => b.label);
   if (flats.length) return h('span', { class: 'note bad' }, `Stayed green on ${flats.join(', ')}`);
@@ -130,7 +72,7 @@ const row = (line) => {
   h('span', { class: 'promise' }, line.text),
   h('span', { class: 'why' }, line.reason),
   line.stored ? h('span', { class: 'stored', title: `GitHub couldn't be reached, so Foreman checked the stored copy of this demo run (recorded ${line.stored}).` }, `Stored run · recorded ${line.stored}`) : null,
-  line.beats.length ? h('span', { class: 'beat' }, sparkline(line), sparkNote(line)) : null);
+  line.beats.length ? h('span', { class: 'beat' }, sparkNote(line)) : null);
   return h('li', { class: 'line' }, btn, h('section', { class: 'replay', id, hidden: true, 'aria-label': `Proof Replay for ${line.id}` }));
 };
 
@@ -281,6 +223,8 @@ const replayView = (r) => {
   // Show the attack that decided the verdict first (a survivor when HOLLOW), else the first attack.
   const lead = deciding.find((a) => a.result === 'missed' && shots[a.id]) || deciding.find((a) => shots[a.id]) || deciding.find((a) => a.result === 'missed') || deciding[0];
   const box = (a) => a?.witness?.box || null;
+  const ran = line.attacks.filter((a) => a.result !== 'skipped');
+  const notApplied = line.attacks.length - ran.length;
   const traceHref = line.traceUrl || line.runUrl;
   const real = frame(frames?.real, 'Real app', 'real', box(lead), box(lead) ? 'the promise' : null);
   const attackedFig = (a) => frame(shots[a?.id] || frames?.attacked,
@@ -309,8 +253,8 @@ const replayView = (r) => {
       h('h4', {}, 'Fix the test'),
       h('ul', { role: 'list' }, line.fixes.map((f) => h('li', {}, h('span', { class: 'fx-k' }, `${f.attack.charAt(0).toUpperCase()}${f.attack.slice(1)} missed`), h('code', {}, f.fix))))) : null,
     h('h4', {}, 'Attacks'),
-    line.attacks.length
-      ? h('ul', { class: 'ledger', role: 'list' }, line.attacks.map((a) => {
+    ran.length
+      ? h('ul', { class: 'ledger', role: 'list' }, ran.map((a) => {
         const [word, gloss, ap] = RESULT[a.result] || RESULT.skipped;
         return h('li', {}, lozenge(word, ap, a.result === 'missed'),
           h('span', { class: 'what' },
@@ -320,6 +264,7 @@ const replayView = (r) => {
             shots[a.id] && a.id !== lead?.id ? h('button', { class: 'link', type: 'button', onclick: () => show(a), 'aria-label': `Show the screenshot of: ${a.label}` }, 'Show screenshot') : null));
       }))
       : h('p', { class: 'muted' }, 'No attack has run on this proof yet.'),
+    ran.length && notApplied ? h('p', { class: 'muted small' }, `${notApplied === 1 ? '1 other attack' : `${notApplied} other attacks`} didn't apply to this promise.`) : null,
     h('h4', {}, 'Timeline'),
     oneTimelineView(line, r.timeline, r.people),
     h('div', { class: 'links' },
