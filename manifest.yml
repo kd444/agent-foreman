@@ -6,14 +6,14 @@ modules:
         function: resolver
       render: native
       title: Done Contract
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:brand;icon.svg
     # Proof Replay (Custom UI, static/replay): one row per criterion, each opening to its replay. Read-only.
     - key: proof-replay
       resource: replay
       resolver:
         function: replayResolver
       title: Proof Replay
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:brand;icon.svg
   # Always-visible sidebar item with a live lozenge (e.g. "BLOCKED · C1 HOLLOW"), so people see the
   # verdict without first opening the issue panel from "View app actions".
   jira:issueContext:
@@ -62,7 +62,7 @@ modules:
     - key: foreman-gadget
       title: Done, but not proven
       description: Work items that reached Done without a test that could fail, and the promises Foreman broke while their tests stayed green.
-      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      thumbnail: resource:brand;icon.svg
       resource: gadget
       render: native
       resolver:
@@ -513,6 +513,8 @@ resources:
     path: static/replay/build
   - key: spec
     path: static/spec/build
+  - key: brand
+    path: static/brand
   - key: spec-config
     path: src/frontend/specConfig.jsx
   - key: gadget
