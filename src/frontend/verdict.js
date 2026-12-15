@@ -102,12 +102,12 @@ export const headline = (row) => {
 export const nextStep = (row) => {
   const bg = row.proofRule === 'build-green';
   switch (row.state) {
-    case 'hollow': return bg ? 'a person approves a stronger test that checks what the promise says (More, then Approve test), then Re-run.' : 'add proof that actually checks the promise.';
-    case 'rejected': return bg ? 'fix the code, push, then Re-run. The test is doing its job.' : 'fix it and add new proof.';
+    case 'hollow': return bg ? 'a person approves a stronger test that checks what the promise says (More, then Approve test). Its next CI run is picked up by itself; Re-run if you don\'t want to wait.' : 'add proof that actually checks the promise.';
+    case 'rejected': return bg ? 'fix the code and push: Foreman picks up the CI run by itself. The test is doing its job.' : 'fix it and add new proof.';
     case 'stale': return bg && row.approvedTest ? 'Re-run to prove it again.' : 'add fresh proof.';
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
     case 'challenged': return 'add new proof that answers the challenge.';
-    case 'awaiting-merge': return 'merge the change, then Re-run on the default branch.';
+    case 'awaiting-merge': return 'merge the change: the default branch\'s CI run is picked up by itself.';
     case 'inconclusive': return 'Re-run; if it stays inconclusive, quote a promise Foreman can visibly break.';
     case 'unverified': return 'Re-check, or Re-run for a fresh run.';
     default: return null;

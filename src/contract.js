@@ -12,6 +12,7 @@ import { githubToken } from './githubToken.js';
 import { withStoredRuns, unpackRecordings } from './verify/stored.js';
 import storedPacked from './generated/demoGithub.js';
 import { approverConflict, challengeClear } from './trust.js';
+import { sweepCi, ciActor } from './ciSweep.js';
 import { loadSettings } from './settings.js';
 import { getSnap } from './verify/snap.js';
 import { criterionHash } from './verify/hash.js';
@@ -129,7 +130,8 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   if (!criterion) return { error: `Criterion ${criterionId} not found. Valid ids: ${contract.criteria.map((c) => c.id).join(', ')}` };
   if (!url && !text && !URL_LESS_RULES.includes(ruleOf(criterion))) return { error: 'Provide evidenceUrl or evidenceText.' };
-  const verification = await runCheck(criterion, { url, text }, opts);
+  // The CI sweep has already checked this run (src/ciSweep.js): don't call GitHub twice.
+  const verification = opts.verification || await runCheck(criterion, { url, text }, opts);
   const now = new Date().toISOString();
   contract.evidence[criterionId] = {
     url: url || null,
@@ -521,3 +523,64 @@ export const criterionTrialStatus = async (issueKey, criterionId, trialId) => {
   if (out.trial?.verdict) await recordEvent(issueKey, 'trial-judged', { note: `${out.trial.label}: ${out.trial.verdict}` });
   return out;
 };
+
+// ---- Proof that flows by itself (src/ciSweep.js): new Foreman Verify runs become verdicts ----
+const ghGet = async (path, token) => {
+  const res = await fetch(`https://api.github.com${path}`, {
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'agent-foreman-forge-app', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  return { status: res.status, body: res.status === 200 ? await res.json() : null };
+};
+const allContracts = async () => {
+  const out = [];
+  let cursor;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith('contract:')).limit(50);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany();
+    out.push(...(page.results || []).map((r) => r.value).filter(Boolean));
+    cursor = page.nextCursor;
+  } while (cursor);
+  return out;
+};
+const markKey = (issueKey, criterionId) => `ci-mark:${issueKey.toUpperCase()}:${criterionId}`;
+const CI_CURSOR = 'ci-sweep-cursor';
+// Forge storage keys allow letters, digits and : . _ - # only: a repo's slash becomes a colon.
+export const ciBranchKey = (repo) => `ci-default-branch:${String(repo).toLowerCase().replace(/[^a-z0-9:._#-]/g, ':')}`;
+
+export const sweepCiProofs = async (opts = {}) => sweepCi({
+  contracts: allContracts,
+  currentApproval,
+  repoInfo: async (repo) => {
+    const token = await githubToken(repo, fetch);
+    // Unauthenticated GitHub calls share a small per-IP limit: without a token, leave this repo to
+    // Re-run and pasted proof rather than spend that limit every five minutes.
+    if (!token) return { error: `No GitHub token for ${repo}; proof there arrives by Re-run or pasted URL` };
+    const branchKey = ciBranchKey(repo);
+    const cached = await kvs.get(branchKey);
+    let defaultBranch = cached && Date.now() - (cached.at || 0) < 3600 * 1000 ? cached.name : null;
+    if (!defaultBranch) {
+      const r = await ghGet(`/repos/${repo}`, token);
+      if (r.status !== 200) return { error: `GitHub answered ${r.status} for ${repo}` };
+      defaultBranch = r.body.default_branch;
+      await kvs.set(branchKey, { name: defaultBranch, at: Date.now() });
+    }
+    const runs = await ghGet(`/repos/${repo}/actions/workflows/foreman-verify.yml/runs?status=completed&per_page=30`, token);
+    if (runs.status !== 200) return { error: `Couldn't list Foreman Verify runs on ${repo} (${runs.status})` };
+    return { defaultBranch, runs: runs.body.workflow_runs || [] };
+  },
+  check: (contract, criterion, url) => runCheck(criterion, { url }),
+  adopt: async (issueKey, criterionId, url, verification, prev) => {
+    // Someone may have added proof while this sweep ran: never overwrite newer evidence.
+    const fresh = await loadContract(issueKey);
+    const now = fresh?.evidence?.[criterionId];
+    if ((now?.at || null) !== (prev?.at || null)) return { skipped: 'evidence changed during the sweep' };
+    const res = await addEvidence(issueKey, criterionId, { url }, ciActor(prev), { verification });
+    if (verification.status === 'verified') await recordEvent(issueKey, 'ci-proven', { note: url });
+    return res;
+  },
+  markGet: async (issueKey, criterionId) => (await kvs.get(markKey(issueKey, criterionId))) || null,
+  markSet: async (issueKey, criterionId, mark) => kvs.set(markKey(issueKey, criterionId), mark),
+  cursorGet: () => kvs.get(CI_CURSOR),
+  cursorSet: (n) => kvs.set(CI_CURSOR, n),
+}, opts);

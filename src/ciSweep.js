@@ -1,0 +1,157 @@
+// Proof that flows by itself: every few minutes, Foreman looks for new Foreman Verify runs on each
+// approved test's repo and checks them with the same verifier as pasted proof. Nobody presses
+// Re-run: push the fix, merge it, and the verdict on the Jira item follows.
+//
+// Which runs count for a criterion:
+//   - runs on the repo's default branch (where Done is decided), and
+//   - runs on a branch whose name carries the work item's key as a whole word (FMN-57-fix, not
+//     FMN-570), which can at most be AWAITING-MERGE until merged.
+// A run a person dispatched for another criterion of this item ("Re-run C2") is not C1's.
+// Guards, so a new run never makes things look better or worse than they are:
+//   - only runs newer than everything already seen for the criterion, with one run-id high-water
+//     mark for the default branch and one for branches: never walks back to an older run, and a
+//     slow merge run isn't lost behind a faster branch run;
+//   - a proof verified on the default branch is only replaced by another default-branch run, and a
+//     proof waiting for its merge only by the merged proof or its own branch;
+//   - only verdicts about the approved test are taken (shouldAdopt): a run that doesn't carry that
+//     test, or never ran it, changes nothing;
+//   - one failure is recorded and skipped, never stops the sweep; a sweep stops at its budget or
+//     deadline and the next one starts where it left off.
+
+const COUNTS = new Set(['verified', 'rejected', 'awaiting-merge']);
+const STUCK_RERUN_MS = 15 * 60 * 1000;
+const MAX_FAILS = 3;
+const marks = (m) => (typeof m === 'object' && m ? { main: Number(m.main) || 0, branch: Number(m.branch) || 0, fails: m.fails || {} } : { main: Number(m) || 0, branch: Number(m) || 0, fails: {} });
+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The newest run worth checking for one criterion, or null. `mark`: { main, branch } highest run
+ * ids already handled (a number means both). */
+export const pickRun = (runs, { issueKey, criterionId, defaultBranch, ev = null, mark = 0 }) => {
+  const key = String(issueKey).toUpperCase();
+  const current = ev?.verification || null;
+  const currentRunId = Number(current?.details?.runId) || 0;
+  const currentOnMain = current?.details?.onDefaultBranch ?? (current?.details?.branch ? current.details.branch === defaultBranch : true);
+  const m = marks(mark);
+  const floor = { main: Math.max(m.main, currentOnMain ? currentRunId : 0), branch: Math.max(m.branch, currentOnMain ? 0 : currentRunId) };
+  const evAt = !currentRunId && ev?.at ? Date.parse(ev.at) : 0;
+  const lockedOnMain = current?.status === 'verified' && current?.details?.onDefaultBranch !== false;
+  const keyRe = new RegExp(`(^|[^A-Z0-9])${esc(key)}(?![0-9])`);
+  const ownDispatch = new RegExp(`\\b${esc(key)}-(C\\d+)-[a-z0-9]+\\b`, 'i');
+  const ok = (r) => {
+    if (r.status !== 'completed' || !String(r.name || '').startsWith('Foreman Verify')) return false;
+    const onMain = r.head_branch === defaultBranch;
+    if (Number(r.id) <= (onMain ? floor.main : floor.branch)) return false;
+    if (evAt && Date.parse(r.created_at || 0) <= evAt) return false;
+    // Only a run Foreman dispatched carries a re-run id; a commit title can't hide a push run.
+    const other = r.event === 'workflow_dispatch' ? String(r.display_title || '').match(ownDispatch)?.[1] : null;
+    if (other && other.toUpperCase() !== criterionId.toUpperCase()) return false;
+    if (lockedOnMain && !onMain) return false;
+    return onMain || keyRe.test(String(r.head_branch || '').toUpperCase());
+  };
+  const newest = (list) => list.sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
+  const fit = runs.filter(ok);
+  // Main first: that's where Done is decided. A branch run only when main has nothing new.
+  return newest(fit.filter((r) => r.head_branch === defaultBranch)) || newest(fit);
+};
+
+/**
+ * Whether a freshly checked run should become the criterion's evidence. Only results about the
+ * approved test count: PROVEN, AWAITING-MERGE, HOLLOW, the test failing, or INCONCLUSIVE filling a
+ * gap. A run whose commit doesn't carry the approved test (another branch, a changed file, a
+ * protected-file edit) isn't proof for this criterion at all: pasted, it is refused; found by the
+ * sweep, it is passed over, so it can't flip a verdict.
+ */
+export const shouldAdopt = (current, next, run = null) => {
+  if (!next) return false;
+  // Proven on a branch and waiting for its merge: a run elsewhere that isn't PROVEN is not news
+  // (main without the fix still fails); only the merged proof, or the same branch again, replaces it.
+  const waitingOn = current?.status === 'awaiting-merge' ? current.details?.branch : null;
+  if (waitingOn && run && run.head_branch !== waitingOn && next.status !== 'verified') return false;
+  const reason = String(next.reason || '');
+  if (next.status === 'verified' || next.status === 'awaiting-merge') return true;
+  if (next.status === 'rejected') return reason.startsWith('HOLLOW') || / test FAILED in /.test(reason);
+  if (next.status === 'unverified' && reason.startsWith('INCONCLUSIVE')) return !current || !COUNTS.has(current.status);
+  return false;
+};
+
+/** Who a swept proof belongs to: CI, on behalf of the previous proof's author, so separation of
+ * duties still holds (pushing instead of pasting can't let you approve your own agent's test). */
+export const ciActor = (prev) => {
+  const a = prev?.actor;
+  const keep = a?.accountId && a.via !== 'admin-page';
+  return { accountId: keep ? a.accountId : null, via: 'ci', ...(keep ? { onBehalfOf: a.via || 'person' } : {}) };
+};
+
+/** The criteria a sweep looks at: build-green ones with a current approved test. A person's
+ * Re-run in progress is left to the Re-run, unless it's stuck (nobody followed it for 15 min). */
+export const watched = (contract, currentApproval, now = Date.now()) => (contract?.criteria || [])
+  .filter((c) => {
+    if ((c.proofRule || 'build-green') !== 'build-green' || !currentApproval(c)) return false;
+    const p = contract.pendingRuns?.[c.id];
+    return !p || now - Date.parse(p.since || 0) > STUCK_RERUN_MS;
+  })
+  .map((c) => ({ contract, criterion: c, approval: currentApproval(c) }));
+
+/**
+ * One sweep. deps:
+ *   contracts(): array of contracts
+ *   currentApproval(criterion)
+ *   repoInfo(repo): { defaultBranch, runs } or { error }
+ *   check(contract, criterion, url): verification, without saving
+ *   adopt(issueKey, criterionId, url, verification, prevEvidence): records it as evidence
+ *   markGet(issueKey, criterionId) / markSet(issueKey, criterionId, { main, branch, fails })
+ *   cursorGet() / cursorSet(n): where the last sweep stopped (round robin)
+ *   now(): ms clock (deadline)
+ */
+const advance = (mark, run) => ({ ...mark, [run.onMain ? 'main' : 'branch']: Math.max(mark[run.onMain ? 'main' : 'branch'], Number(run.id)), fails: {} });
+
+export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => {
+  const now = deps.now || Date.now;
+  const started = now();
+  const repos = new Map();
+  const info = async (repo) => {
+    const k = String(repo).toLowerCase();
+    if (!repos.has(k)) repos.set(k, await deps.repoInfo(repo));
+    return repos.get(k);
+  };
+  const out = { checked: 0, adopted: [], skipped: [], errors: [] };
+  const all = (await deps.contracts()).flatMap((c) => watched(c, deps.currentApproval, now()));
+  if (!all.length) return out;
+  const start = ((Number(await deps.cursorGet?.()) || 0) % all.length + all.length) % all.length;
+  let i = 0;
+  for (; i < all.length; i += 1) {
+    if (out.checked >= budget || now() - started > deadlineMs) { out.budgetSpent = true; break; }
+    const { contract, criterion, approval } = all[(start + i) % all.length];
+    const tag = { issueKey: contract.issueKey, criterionId: criterion.id };
+    let mark = null;
+    let run = null;
+    try {
+      const r = await info(approval.repo);
+      if (r?.error) { out.errors.push({ ...tag, error: r.error }); continue; }
+      const ev = contract.evidence?.[criterion.id];
+      mark = marks(await deps.markGet(contract.issueKey, criterion.id));
+      run = pickRun(r.runs || [], { issueKey: contract.issueKey, criterionId: criterion.id, defaultBranch: r.defaultBranch, ev, mark });
+      if (run) run.onMain = run.head_branch === r.defaultBranch;
+      if (!run) continue;
+      out.checked += 1;
+      const v = await deps.check(contract, criterion, run.html_url);
+      const seen = { ...tag, run: run.html_url, status: v?.status || null };
+      if (shouldAdopt(ev?.verification, v, run)) {
+        await deps.adopt(contract.issueKey, criterion.id, run.html_url, v, ev || null);
+        out.adopted.push(seen);
+      } else out.skipped.push(seen);
+      // Marked only once handled, so a failure part-way is retried next sweep, not lost.
+      await deps.markSet(contract.issueKey, criterion.id, advance(mark, run));
+    } catch (e) {
+      out.errors.push({ ...tag, error: String(e?.message || e).slice(0, 160) });
+      // A run that keeps failing is given up after a few sweeps, so it can't eat the budget forever.
+      if (run && mark) {
+        const n = (mark.fails[run.id] || 0) + 1;
+        const next = n >= MAX_FAILS ? advance(mark, run) : { ...mark, fails: { ...mark.fails, [run.id]: n } };
+        await deps.markSet(contract.issueKey, criterion.id, next).catch(() => {});
+      }
+    }
+  }
+  await deps.cursorSet?.((start + i) % all.length);
+  return out;
+};

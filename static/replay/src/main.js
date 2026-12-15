@@ -161,7 +161,7 @@ const oneTimelineView = (line, tl, people = {}) => {
   if (!rows.length) return timelineView(line);
   const name = (w) => {
     const n = w?.name || (w?.accountId && people[w.accountId]) || (w?.accountId ? 'a Jira user' : null);
-    const via = w?.via === 'mcp' ? 'via MCP' : w?.via === 'rovo' ? 'via Rovo' : null;
+    const via = w?.via === 'mcp' ? 'via MCP' : w?.via === 'rovo' ? 'via Rovo' : w?.via === 'ci' ? 'found in CI' : null;
     const out = [n, w?.agent ? `(${w.agent})` : null, via].filter(Boolean).join(' ');
     return out ? h('span', { class: 'who' }, out) : null;
   };

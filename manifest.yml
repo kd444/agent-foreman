@@ -440,6 +440,10 @@ modules:
     - key: foreman-dependency-sweep
       function: driftSweepFn
       interval: hour
+    # Proof that flows by itself: new Foreman Verify runs become verdicts without a Re-run.
+    - key: foreman-ci-sweep
+      function: ciSweepFn
+      interval: fiveMinute
   # Promise spec: a Confluence page reads a Jira item's promises as a living document, each sentence
   # with Foreman's verdict, its attacks and the agent's claim.
   macro:
@@ -458,6 +462,8 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: ciSweepFn
+      handler: index.ciSweep
     - key: contextStatusFn
       handler: index.contextStatus
     - key: gateFn

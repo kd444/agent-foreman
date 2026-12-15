@@ -314,7 +314,7 @@ export const chainOf = (row, line) => {
   }
   if (ev) {
     const via = ev.actor?.via || null;
-    out.push({ kind: 'submitted', at: ev.at || null, who: person(ev.actor?.accountId, via, ev.actor?.selfReportedAgent), what: via === 'mcp' || via === 'rovo' ? `Sent the proof through ${via === 'mcp' ? 'MCP' : 'Rovo'}` : 'Sent the proof' });
+    out.push({ kind: 'submitted', at: ev.at || null, who: person(ev.actor?.accountId, via, ev.actor?.selfReportedAgent), what: via === 'ci' ? 'Foreman found the run in CI' : via === 'mcp' || via === 'rovo' ? `Sent the proof through ${via === 'mcp' ? 'MCP' : 'Rovo'}` : 'Sent the proof' });
   }
   if (d.headSha || line?.commit) {
     out.push({ kind: 'tested', at: d.startedAt || ev?.verification?.checkedAt || null, sha: line?.commit || sha7(d.headSha), repo: line?.repo || d.repo || null, what: `Foreman ran the test${d.branch ? ` on ${d.branch}` : ''}` });

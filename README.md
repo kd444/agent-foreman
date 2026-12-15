@@ -6,6 +6,8 @@ Your coding agent's test passed. **Foreman breaks the app where the ticket's pro
 
 **The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real run](https://github.com/kd444/foreman-demo-app/actions/runs/46356684677): the agent's test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
 
+**Proof arrives by itself.** Every five minutes Foreman picks up new Foreman Verify runs on the default branch, and on branches named after the work item (`FMN-57-fix`), checks them with the same verifier as pasted proof, and keeps only verdicts about the approved test. Push the fix, merge it, and the Jira item follows without anyone pressing Re-run.
+
 It saves the developer and the product manager the same job. Nobody has to re-read an agent's test to learn whether it checks anything: the proof flows from Playwright in your CI straight onto the Jira work item, and Done waits for it.
 
 ### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [2:28 video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: 2-minute path](JUDGES.md)
@@ -35,6 +37,7 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 - It can't attack a promise that something does *not* happen ("an empty todo isn't added"): those come back INCONCLUSIVE, never PROVEN. 6 of Playwright's 23 TodoMVC tests are like that.
 - It can't erase text the page splits across tags, like a counter drawn as "**1** item left".
 - It proves the test would notice its promise breaking, not that the test catches every bug, or that the promise is the right one.
+- The automatic pickup checks up to three new runs every five minutes, from each repo's 30 most recent Foreman Verify runs, and only on repos Foreman has a GitHub token for. A busy site can lag a few sweeps; Re-run is always there.
 - HOLLOW needs a GitHub token that can read job logs. A Jira admin can still remove the gate from a workflow.
 - We built and graded our own benchmark. One of our twelve attacks really fooled CI; Foreman refuses it because the commit changes Foreman's own files.
 
