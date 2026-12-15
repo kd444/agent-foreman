@@ -1,35 +1,51 @@
 # Agent Foreman
 
-**Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.**
+**Already trust your green checks? Keep them. Add the proof.**
 
-A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". AI coding agents now close Jira work with a green test. Foreman erases the promise from the running app and runs that test again. If it still passes, it never checked anything, and Jira won't allow Done. No AI decides a verdict: Foreman compares two real test runs.
+Your coding agent's test passed. **Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
-### ▶ [Try it in your browser, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira and take the 10-minute tour](JUDGES.md)
+### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [Watch recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: 2-minute path](JUDGES.md)
 
 | The agent's test: **HOLLOW** | A reviewer's test: **PROVEN** |
 | --- | --- |
 | ![The checkout shows $80.00. Foreman erases it, and the agent's test still passes: HOLLOW.](docs/images/hollow.webp) | ![On the fixed build the reviewer's test passes; with $80.00 erased it fails: PROVEN.](docs/images/proven.gif) |
 
-A Forge app for Jira. Works today with Playwright tests on GitHub Actions. Codegeist 2026, Apps for Software Teams.
+A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions. Codegeist 2026, Apps for Software Teams.
 
-**Without a Jira site** you can watch the trial page, open every CI run linked here, and read the code. The Done gate, the panel and Proof Replay need Jira: [JUDGES.md](JUDGES.md) walks through the install.
+## What a green check can't tell you
+
+| What you have today | What it tells you | What it can't tell you | What Foreman adds |
+| --- | --- | --- | --- |
+| CI is green | The test passed | Whether the test could ever fail | Breaks the promise in the running app and reruns the same test |
+| High line coverage | The lines ran | Whether anything was checked | Proves the check, not the line |
+| The agent says "verified" | The agent believes it | Whether the agent is right | Agents can ask Foreman over MCP, never approve |
+| A second agent reviewed it | Another opinion | Proof | Two real test runs; no AI decides |
+| A person ticked the Definition of Done | Someone looked | What they looked at | Proof Replay shows exactly what was judged |
+| The PR merged | The code is on main | Whether the promise holds there | Done waits until the proof is on the default branch |
+
+## What Foreman can't do (yet)
+
+- Playwright on GitHub Actions only (npm, yarn or pnpm; one app origin). Bitbucket Pipelines and Cypress are on the roadmap.
+- It can't attack a promise that something does *not* happen ("an empty todo isn't added"): those come back INCONCLUSIVE, never PROVEN. 6 of Playwright's 23 TodoMVC tests are like that.
+- It can't erase text the page splits across tags, like a counter drawn as "**1** item left".
+- It proves the test would notice its promise breaking, not that the test catches every bug, or that the promise is the right one.
+- HOLLOW needs a GitHub token that can read job logs. A Jira admin can still remove the gate from a workflow.
+- We built and graded our own benchmark. One of our twelve attacks really fooled CI; Foreman refuses it because the commit changes Foreman's own files.
 
 ## Why it matters
 
-A green check only says a test passed. It doesn't say the test could ever fail. Coding agents are known to bend the tests that judge them:
+Developers already don't trust AI code, and agents are known to bend the tests that judge them:
 
-- **Developers already don't trust it (vendor survey, Jan 2026):** in Sonar's survey of over 1,100 developers, 96% don't fully trust AI-generated code and only 48% always verify it before committing. [source](https://www.sonarsource.com/blog/state-of-code-developer-survey-report-the-current-reality-of-ai-coding/)
-- **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs, and in every run of one task. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
-- **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly (over 79%) by modifying the tests; GPT-5 cheated 54% of the time. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
-- **SWE-ABS (2026):** strengthening SWE-bench Verified's tests cut the top agent's score from 78.8% to 62.2%. [arXiv 2603.00520](https://arxiv.org/abs/2603.00520)
+- **Vendor survey, Jan 2026:** in Sonar's survey of over 1,100 developers, 96% don't fully trust AI-generated code and only 48% always verify it before committing. [source](https://www.sonarsource.com/blog/state-of-code-developer-survey-report-the-current-reality-of-ai-coding/)
+- **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
+- **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly by modifying the tests. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
 
-**What we measured ourselves** (we built and graded the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) ourselves, with bugs planted on purpose): Foreman's verdict matched the planted bug on 140 of 140 judged tests and raised no false alarm on 122 honest tests. Most hollow tests in it are controls we wrote: the Claude agents mostly wrote honest tests, including under pressure. Real hollow behaviour did show up when an agent was asked to fix a failing test: 1 of 30 Claude healers weakened its test to green, and **Playwright's own test healer** skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW.
+**What we measured, with links:**
 
-**On Playwright's own AI-written tests.** Playwright ships an example whose 24 tests were written by its AI test agents ([examples/todomvc](https://github.com/microsoft/playwright/tree/5b2e4316f09a0dd4f2284ada2fbbbdd5eac1efb2/examples/todomvc)). Its plan promises that clicking *Clear completed* removes the completed todos. Foreman made that button do nothing, and Playwright's test still passed: [HOLLOW](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). With three added checks the test [fails when the button is dead](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703): PROVEN. In Jira, Foreman refused to let anyone approve the original test, and allowed Done only once the stronger test was merged. Code and steps: [kd444/foreman-todomvc](https://github.com/kd444/foreman-todomvc). We then ran Foreman on [all 23 tests in the example](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)): of the 17 Foreman could attack, 16 check their promise and that one is hollow, with no false alarm. The other 6 promise that something does *not* happen, which Foreman can't attack yet.
-
-**A real coding agent, ten times.** Claude Code implemented one ticket with three promises (a page, an API, a Terraform setting) ten times from a clean copy. Foreman judged every test it wrote: [30 of 30 PROVEN](https://github.com/kd444/foreman-demo-app/tree/main/agent-trials). With precise promises, the agent wrote tests that can fail.
-
-**How it differs from what exists.** Mutation testing asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box. Foreman runs the test and breaks the app.
+- **Playwright's own AI-written tests.** We bound [all 23 tests](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) in Playwright's TodoMVC example to the promises in its test plan ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)). Of the 17 Foreman could attack, 16 check their promise and one is hollow: its *Clear completed* test still [passes with the button dead](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). No false alarm on the 16. The strengthened test [fails when it should](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703), and Jira allowed Done only then.
+- **A real coding agent, ten times.** Claude Code implemented one ticket with three promises ten times: [30 of 30 PROVEN](https://github.com/kd444/foreman-demo-app/tree/main/agent-trials).
+- **Agents fixing a failing test.** 1 of 30 Claude healers weakened its test to green, and Playwright's test healer skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW.
+- **Our [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md)**, bugs planted by us: 140 of 140 judged correctly, no false alarm on 122 honest tests.
 
 ## How it works
 
@@ -40,12 +56,11 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 
 | Verdict | Meaning |
 | --- | --- |
-| **PROVEN** | The test passed, and failed when the promise was broken |
+| **PROVEN** | The test passed, and failed when the promise was broken. Done is allowed |
 | **HOLLOW** | The test passed even with the promise broken. Done stays blocked |
-| **REJECTED** | The test failed on the code |
-| **STALE** | The proof no longer covers the promise: the criterion changed, another test was approved, or a repo it depends on changed |
-| **AWAITING-MERGE** | Proven on a branch. It counts once that commit is on the default branch |
-| **INCONCLUSIVE** | The attack couldn't visibly break the promise, so Foreman won't call the test hollow or proven |
+| **REJECTED** | The test failed on the code. Done stays blocked |
+
+Other states: **AWAITING-MERGE** (proven on a branch, counts once merged), **STALE** (the promise, the approved test or a repo it depends on changed since the proof) and **INCONCLUSIVE** (the attack couldn't visibly break the promise, so no verdict).
 
 ### The hollow test, in one example
 
@@ -81,7 +96,7 @@ Every call lands on the work item's **Activity** log with the route and the Jira
 
 Any repo with Playwright tests in GitHub Actions: copy two paths and write one test per promise ([how](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md)).
 
-**What it can't do yet:** Playwright on GitHub Actions only (npm or yarn; one app origin). Promises that aren't visible text, a JSON value or a button to click, and promises that something is *absent*, come back INCONCLUSIVE, never PROVEN. HOLLOW needs a GitHub token that can read job logs. Foreman proves a test would notice its promise breaking, not that it catches every bug. A Jira admin can still remove the gate from a workflow. Bitbucket Pipelines and Cypress are roadmap.
+Limits: [What Foreman can't do (yet)](#what-foreman-cant-do-yet).
 
 ## More
 

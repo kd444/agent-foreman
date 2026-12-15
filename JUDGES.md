@@ -4,26 +4,28 @@
 
 ## The 2-minute path
 
-1. **Install** with the [link below](#install).
-2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** (left sidebar, under Apps) → **Guided tour** → pick a project → **Load demo**.
-3. Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
-4. **Drag it to Done.** Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)`.
-5. Under the title, click the hexagon **View app actions** → **Proof Replay** → select **C1**. One picture flips once a second between the real checkout, which reads $80.00, and the same checkout with "$80.00" erased. Pinned above it: the agent's test PASSED, with the run number. It passed on both, so it never checked the price: **HOLLOW**. **Play the recording** shows the CI video. The timeline below lists every run, test version and approval behind that verdict.
+You need a Jira Cloud site where you are a site admin. A free site works.
 
-That is the whole idea. Below: install, the guided tour, and the attack suite. Every other story, and how to check each claim without trusting Foreman, is in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
+1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**.
+2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* five work items named **[Foreman demo] …**, in about 20 seconds.
+3. Open **[Foreman demo] Apply discount code SAVE20 at checkout** and move it to **Done**. *You should see:* `Transition failed: Blocked by Agent Foreman: C1 (hollow proof).`
+4. Read the **Done Contract** panel under the description. *You should see:* **HOLLOW**: "This test can't fail: it still passed on a page without '$80.00'."
 
-## Before you start
+   <img src="docs/images/panel-hollow-page.jpg" alt="Done Contract panel: DONE BLOCKED, C1 HOLLOW, the test still passed on a page without $80.00" width="520">
+5. Under the title, **View app actions** (hexagon) → **Proof Replay** → select **C1**. *You should see:* the real checkout reading $80.00 and the same checkout with "$80.00" erased, the agent's test PASSED on both: **HOLLOW**.
 
-- **You need:** a Jira Cloud site where you are a site admin (a free site works for everything except the Rovo agent, which needs a plan that includes Rovo). Team-managed and company-managed projects both work.
-- **Uninstalling:** Load demo adds Foreman's Done gate to the demo project's workflow. When you uninstall, Foreman takes the gate back out of every workflow it added it to. If Done is still blocked afterwards, remove the Agent Foreman validator and condition from that workflow's Done transition (or, before uninstalling, use admin page → **Protected projects** → **Remove gate**).
-- **Admin page:** Jira settings (gear) → **Marketplace apps** → **Agent Foreman** (left sidebar, under Apps). It opens on the **Guided tour** tab.
-- **Where to look on a work item:**
-  - **Sidebar:** the item **Agent Foreman · Done Contract** shows a live lozenge (for example `BLOCKED · C1 HOLLOW` or `READY 1/1`) without opening anything.
-  - **Done Contract panel:** click the hexagon **View app actions** button under the issue title → **Done Contract**. It shows each criterion's verdict and one button for the next step; everything else is under **More**.
-  - **Proof Replay panel:** **View app actions** → **Proof Replay**. Select a criterion to watch what Foreman did to it, the attacks, and one timeline of everything that happened to it. Jira remembers both panels after the first time.
-- **Red runs are expected.** On the HOLLOW run, the agent's test passed but the sabotaged-page step failed, so GitHub shows the whole run red. That red job is the point: the test passed in a situation where it should have failed.
-- **Works even if GitHub doesn't answer.** Foreman always reads the demo runs from GitHub first. If GitHub can't be reached (an outage, a rate limit, an expired token), it runs the same checks on a stored copy of GitHub's real answers for the demo runs, which ships with the app, and the verdict is marked **Stored run · recorded 2026-12-14**. Only the demo repos have a stored copy; your own repos are always read live.
-- **Use Re-run in Jira, not on GitHub.** GitHub's own "Re-run jobs" button would change the demo's recorded runs. The **Re-run C1** button in the panel starts a fresh run instead.
+   <img src="docs/images/hollow.webp" alt="Proof Replay: the real page and the page with $80.00 erased; the agent's test passed on both" width="520">
+
+That is the whole idea. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
+
+## If something looks odd
+
+- **A red run on GitHub is expected.** On a HOLLOW run the agent's test passed but the sabotaged-page step failed, so GitHub shows the job red. That red job is the point.
+- **Use Re-run in Jira, not GitHub's "Re-run jobs".** GitHub's button changes the demo's recorded runs; **Re-run C1** in the panel starts a fresh one.
+- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, marked **Stored run · recorded 2026-12-14**. Your own repos are always read live.
+- **Panels not showing?** Both panels live under **View app actions** under the issue title. Jira remembers them after the first time. The sidebar item **Agent Foreman · Done Contract** shows the verdict without opening anything.
+- **Uninstalling:** Foreman takes its Done gate back out of every workflow it added it to. If Done is still blocked, remove the Agent Foreman validator and condition from that workflow's Done transition, or use admin page → **Protected projects** → **Remove gate** first.
+- **Rovo agent:** needs a Jira plan that includes Rovo. Everything else works on a free site. Team-managed and company-managed projects both work.
 
 ## Install
 
