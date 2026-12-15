@@ -275,6 +275,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
         <Stack space="space.050">
           <Text>{headline(row)}</Text>
           {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
+          {ev?.actor?.via === 'ci' && <Text><Em>{`Picked up from CI by itself ${ago(ev.at)}: nobody pressed Re-run.`}</Em></Text>}
           {row.evidence?.drift && (
             <Text>
               Proven against {row.evidence.drift.repo}@{row.evidence.drift.from.slice(0, 7)}, which has changed since

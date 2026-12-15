@@ -1,4 +1,5 @@
 import api, { route } from '@forge/api';
+import { priorityOf, byPriority } from './priority.js';
 import { loadContract, readiness, addEvidence, recordTestimony, editCriterion, challengeCriterion, describeActor, rerunCriterion, rerunStatus } from './contract.js';
 import { adviseContract } from './advice.js';
 import { makeIssueGraph } from './graph.js';
@@ -272,9 +273,13 @@ export const findUnproven = async (payload, context) => {
       criteria: p.criteria || [],
       doneButNotProven: done,
       next: NEXT[state] || NEXT.MISSING,
+      // The same rules as the project page (src/priority.js), so an agent and a lead agree on the order.
+      priority: (({ label, why }) => ({ label, why }))(priorityOf({ state: state === 'MISSING' ? 'missing' : state.toLowerCase(), done })),
     };
   });
   items.sort((a, b) => (b.doneButNotProven - a.doneButNotProven) || ((STATE_RANK[a.state] ?? 9) - (STATE_RANK[b.state] ?? 9)));
+  const ordered = byPriority(items, (i) => priorityOf({ state: i.state.toLowerCase(), done: i.doneButNotProven }));
+  items.splice(0, items.length, ...ordered);
   const flagged = items.filter((i) => i.doneButNotProven).length;
   return {
     projectKey,

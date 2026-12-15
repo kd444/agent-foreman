@@ -140,11 +140,14 @@ const App = () => {
           <Inline space="space.150" shouldWrap>
             {TILES.filter((x) => x.always || t[x.key]).map((x) => <Tile key={x.key} t={x} n={t[x.key]} />)}
           </Inline>
-          <Tour passport={passport} site={site} />
           {open && <Detail issueKey={open} site={site} onClose={() => setOpen(null)} />}
+          <Stack space="space.050">
+            <Heading size="medium">{data.priorityLine}</Heading>
+            <Text><Em>Foreman orders the list by rules, not by guess: anything Done without a proof that could fail, and any hollow test, comes first; then a proof that fails, was challenged or went stale; then the rest.</Em></Text>
+          </Stack>
           <DynamicTable
-            caption="Every work item with a Done Contract, worst first"
             head={{ cells: [
+              { key: 'priority', content: 'Look at' },
               { key: 'item', content: 'Work item' },
               { key: 'status', content: 'Jira status' },
               { key: 'foreman', content: 'Foreman' },
@@ -157,6 +160,7 @@ const App = () => {
               return {
                 key: i.issueKey,
                 cells: [
+                  { key: 'priority', content: i.priority ? <Stack space="space.050"><Lozenge appearance={i.priority.appearance} isBold={i.priority.rank === 1}>{i.priority.label}</Lozenge><Text><Em>{i.priority.why}</Em></Text></Stack> : <Text>—</Text> },
                   { key: 'item', content: <Text><Link href={`${site}/browse/${i.issueKey}`}>{i.issueKey}</Link> {i.summary}</Text> },
                   { key: 'status', content: <Text>{i.status}{i.doneNotProven ? ' ⚠' : ''}</Text> },
                   { key: 'foreman', content: <Lozenge appearance={st.appearance} isBold>{st.label}</Lozenge> },
@@ -168,6 +172,7 @@ const App = () => {
             })}
             rowsPerPage={15}
           />
+          <Tour passport={passport} site={site} />
           {data.record?.length ? (
             <Stack space="space.100">
               <Heading size="small">Agent record</Heading>

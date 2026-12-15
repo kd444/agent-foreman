@@ -164,3 +164,13 @@ test('ci sweep: storage keys stay inside the Forge key alphabet', async () => {
   assert.match(key, /^(?!\s+$)[a-zA-Z0-9:._\s-#]+$/);
   assert.equal(key, 'ci-default-branch:kd444:foreman-demo-app');
 });
+
+test('ci sweep: tests approved by Load demo are left alone, a real approval on the same repo is not', async () => {
+  const { isSeededApproval } = await import('../src/contract.js').catch(() => ({}));
+  if (!isSeededApproval) return; // contract.js needs the Forge runtime in some setups
+  assert.equal(isSeededApproval({ repo: 'kd444/foreman-demo-app', seeded: true, watchdog: null }), true);
+  assert.equal(isSeededApproval({ repo: 'kd444/foreman-demo-app', watchdog: null }), true);
+  assert.equal(isSeededApproval({ repo: 'kd444/foreman-demo-app', watchdog: { state: 'caught' } }), false);
+  assert.equal(isSeededApproval({ repo: 'acme/shop', watchdog: null }), false);
+  assert.equal(isSeededApproval(null), false);
+});

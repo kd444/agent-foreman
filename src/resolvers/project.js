@@ -2,6 +2,7 @@
 // at a glance, worst first. Work items come from a Jira search run as the viewing user, so the page
 // never shows an item that person can't see.
 import { recordOf } from '../replay/claims.js';
+import { priorityOf, byPriority, priorityLine } from '../priority.js';
 import Resolver from '@forge/resolver';
 import api, { route, fetch as forgeFetch } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
@@ -77,6 +78,9 @@ const overviewFor = async (projectKey) => {
       };
     });
     items.sort((a, b) => (b.doneNotProven - a.doneNotProven) || (STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state)) || a.issueKey.localeCompare(b.issueKey, undefined, { numeric: true }));
+    // Which to look at first, with the reason (src/priority.js): the order is the rules', not a guess.
+    const ranked = byPriority(items, (i) => priorityOf({ state: i.state, done: i.done })).map((i) => ({ ...i, priority: priorityOf({ state: i.state, done: i.done }) }));
+    items.splice(0, items.length, ...ranked);
     const count = (s) => items.filter((i) => i.state === s).length;
     // What it caught, counted only from stored verdicts and activity (src/caught.js).
     const activity = {};
@@ -86,6 +90,7 @@ const overviewFor = async (projectKey) => {
     return {
       projectKey,
       items,
+      priorityLine: priorityLine(items, (i) => i.priority),
       // Per agent: what it handed in, and how its testimony fared under attack.
       record: recordOf(shown.map((c) => ({ contract: c, rows: rowsFor(c) }))),
       caught: caughtCounts(shown, activity),

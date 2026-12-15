@@ -6,7 +6,9 @@ Your coding agent's test passed. **Foreman breaks the app where the ticket's pro
 
 **The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real run](https://github.com/kd444/foreman-demo-app/actions/runs/46356684677): the agent's test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
 
-**Proof arrives by itself.** Every five minutes Foreman picks up new Foreman Verify runs on the default branch, and on branches named after the work item (`FMN-57-fix`), checks them with the same verifier as pasted proof, and keeps only verdicts about the approved test. Push the fix, merge it, and the Jira item follows without anyone pressing Re-run.
+**Proof arrives by itself.** Every five minutes Foreman picks up new Foreman Verify runs on the default branch, and on branches named after the work item (`FMN-57-fix`), checks them with the same verifier as pasted proof, and keeps only verdicts about the approved test. Push the fix, merge it, and the Jira item follows without anyone pressing Re-run. The items Load demo makes keep their recorded story: the sweep leaves them to Re-run.
+
+**Where to look first.** The project page lists every work item in the order to fix it, by rules anyone can read: Done without a proof that could fail, or a hollow test, first; then a proof that fails, was challenged or went stale; then the rest. Each row says why. Agents asking `find-unproven` get the same order.
 
 It saves the developer and the product manager the same job. Nobody has to re-read an agent's test to learn whether it checks anything: the proof flows from Playwright in your CI straight onto the Jira work item, and Done waits for it.
 

@@ -8,7 +8,7 @@ import { checkCriterionDrift, checkOwnRepoDrift, driftReason } from './drift.js'
 import { statusCategoryOf, addAppComment } from './jira.js';
 import { startTrial, trialStatus, TRIAL_REPO } from './trials.js';
 import { recordEvent } from './passport.js';
-import { githubToken } from './githubToken.js';
+import { githubToken, isDemoRepo } from './githubToken.js';
 import { withStoredRuns, unpackRecordings } from './verify/stored.js';
 import storedPacked from './generated/demoGithub.js';
 import { approverConflict, challengeClear } from './trust.js';
@@ -301,6 +301,7 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
     repo: cleanRepo, path: cleanPath, ref: got.ref, blobSha: got.blobSha, criterionVersion: criterion.version,
     approvedBy: actor?.accountId || null, via: actor?.via || null, at: now,
     watchdog: watch ? { state: watch.state, reason: watch.reason, runUrl: watch.runUrl || null } : null,
+    ...(seed ? { seeded: true } : {}),
   };
   contract.history.push({ at: now, actor, event: 'test-approved', criterionId, criterionVersion: criterion.version, blobSha: got.blobSha, watchdog: watch?.state || null });
   await saveContract(contract);
@@ -545,12 +546,16 @@ const allContracts = async () => {
 };
 const markKey = (issueKey, criterionId) => `ci-mark:${issueKey.toUpperCase()}:${criterionId}`;
 const CI_CURSOR = 'ci-sweep-cursor';
+export const isSeededApproval = (t) => Boolean(t && (t.seeded || (t.watchdog == null && isDemoRepo(t.repo))));
 // Forge storage keys allow letters, digits and : . _ - # only: a repo's slash becomes a colon.
 export const ciBranchKey = (repo) => `ci-default-branch:${String(repo).toLowerCase().replace(/[^a-z0-9:._#-]/g, ':')}`;
 
 export const sweepCiProofs = async (opts = {}) => sweepCi({
   contracts: allContracts,
-  currentApproval,
+  // Load demo's items replay a recorded story (the guided tour depends on each one's state), so the
+  // sweep leaves them to Re-run. Older demo approvals carry no flag: they are the demo-repo ones
+  // approved without the watchdog run, which only the demo loader skips.
+  currentApproval: (c) => (isSeededApproval(c?.approvedTest) ? null : currentApproval(c)),
   repoInfo: async (repo) => {
     const token = await githubToken(repo, fetch);
     // Unauthenticated GitHub calls share a small per-IP limit: without a token, leave this repo to
