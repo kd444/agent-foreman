@@ -22,7 +22,7 @@ const WHY = {
   inconclusive: [P.wait, 'Foreman couldn’t confirm its break; run it again'],
   unverified: [P.wait, 'The last proof couldn’t be checked; run it again'],
   missing: [P.wait, 'No proof yet'],
-  proven: [P.ok, 'Every promise has a test that could fail, and didn’t'],
+  proven: [P.ok, 'Each promise has a test that passes on the code and failed when Foreman broke the promise'],
 };
 
 /** item: { state (lower-case Foreman state), done (Jira status category is Done) }. */
