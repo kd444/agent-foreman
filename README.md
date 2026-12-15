@@ -28,7 +28,7 @@ A green check only says a test passed. It doesn't say the test could ever fail. 
 
 **A real coding agent, ten times.** Claude Code implemented one ticket with three promises (a page, an API, a Terraform setting) ten times from a clean copy. Foreman judged every test it wrote: [30 of 30 PROVEN](https://github.com/kd444/foreman-demo-app/tree/main/agent-trials). With precise promises, the agent wrote tests that can fail.
 
-**How it differs from what exists.** Mutation testing (Stryker, PIT) asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box; Rovo Dev's acceptance-criteria review reads the PR. Foreman runs the test and breaks the app.
+**How it differs from what exists.** Mutation testing asks whether a whole suite catches code changes; Foreman asks whether the one test bound to this ticket catches *the ticket's promise* breaking in the running app, and Jira won't say Done until it does. Definition-of-Done checklist apps block on a person ticking a box. Foreman runs the test and breaks the app.
 
 ## How it works
 

@@ -62,7 +62,7 @@ export const lifeOf = (row, history = [], commits = []) => {
     } else if (h.event === 'test-approval-refused') {
       events.push({ ...base, kind: 'refused', title: 'Approval refused', detail: 'Foreman attacked this version and it stayed green', sha: sha7(h.blobSha), url: h.runUrl || null, bad: true });
     } else if (h.event === 'testimony') {
-      events.push({ ...base, kind: 'testimony', title: 'Agent swore', detail: `“${h.text}”` });
+      events.push({ ...base, kind: 'testimony', title: 'Agent claimed', detail: `“${h.text}”` });
     } else if (h.event === 'challenged') {
       events.push({ ...base, kind: 'challenged', title: 'Challenged', detail: h.reason || null, bad: true });
     } else if (h.event === 'criterion-edited') {
@@ -127,7 +127,7 @@ export const oneTimeline = (line, life) => {
   if (t) {
     const ruling = { verdict: t.verdict, word: RULING[t.verdict] || RULING.OPEN, text: t.text };
     const sworn = {
-      kind: 'testimony', title: `${t.agent || 'The agent'} swore`, detail: `“${t.claim}”`, ruling,
+      kind: 'testimony', title: `${t.agent || 'The agent'} claimed`, detail: `“${t.claim}”`, ruling,
       bad: t.verdict === 'CONTRADICTED', good: t.verdict === 'UPHELD',
     };
     const at = rows.findIndex((e) => e.kind === 'testimony');

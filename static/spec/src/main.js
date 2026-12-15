@@ -60,7 +60,7 @@ const trace = (sn, delay) => {
 };
 
 const oath = (t) => (t ? h('div', { class: `oath ${t.verdict}` },
-  h('span', {}, `${t.agent || 'The agent'} swore: `, h('q', {}, t.claim)),
+  h('span', {}, `${t.agent || 'The agent'} claimed: `, h('q', {}, t.claim)),
   h('span', { class: 'ruling' }, h('b', {}, t.verdict === 'CONTRADICTED' ? 'Contradicted' : t.verdict === 'ADMITTED' ? 'Gap admitted' : t.verdict === 'UPHELD' ? 'Upheld' : 'Not yet tested'), ` · ${t.finding}`)) : null);
 
 const sentence = (sn, i) => {

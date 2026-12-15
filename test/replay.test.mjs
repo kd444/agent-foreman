@@ -322,14 +322,14 @@ test('one timeline: the sworn claim and the ruling are one row, not a separate c
   const life = lifeOf({ id: 'C1' }, history, []);
   const testimony = { claim: 'fails if the total is wrong', agent: 'Claude', verdict: 'CONTRADICTED', text: 'Foreman made that exact break happen and the test stayed green.' };
   const { rows } = oneTimeline({ testimony, chain: [] }, life);
-  assert.deepEqual(rows.map((r) => r.title), ['Tested: HOLLOW', 'Claude swore']);
+  assert.deepEqual(rows.map((r) => r.title), ['Tested: HOLLOW', 'Claude claimed']);
   assert.equal(rows.filter((r) => r.kind === 'testimony').length, 1);
   assert.equal(rows[1].ruling.word, 'Contradicted');
   assert.equal(rows[1].bad, true);
   // No stored history: the chain is the timeline, newest first, and the claim still joins it.
   const chain = [{ kind: 'approved', at: '2026-12-10T00:00:00Z', what: 'Approved the test' }, { kind: 'attacked', at: '2026-12-11T00:00:00Z', what: 'Foreman broke the app one way', bad: true }];
   const fb = oneTimeline({ testimony: { ...testimony, at: '2026-12-10T12:00:00Z', verdict: 'OPEN' }, chain }, { events: [] });
-  assert.deepEqual(fb.rows.map((r) => r.title), ['Attacked', 'Claude swore', 'Test approved']);
+  assert.deepEqual(fb.rows.map((r) => r.title), ['Attacked', 'Claude claimed', 'Test approved']);
   assert.equal(fb.rows[1].ruling.word, 'Not yet tested');
   assert.deepEqual(oneTimeline({ chain: [] }, null).rows, []);
 });
