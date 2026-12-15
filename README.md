@@ -4,7 +4,9 @@
 
 Your coding agent's test passed. **Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
-### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [Watch recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: 2-minute path](JUDGES.md)
+It saves the developer and the product manager the same job. Nobody has to re-read an agent's test to learn whether it checks anything: the proof flows from Playwright in your CI straight onto the Jira work item, and Done waits for it.
+
+### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [2:28 video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: 2-minute path](JUDGES.md)
 
 | The agent's test: **HOLLOW** | A reviewer's test: **PROVEN** |
 | --- | --- |
@@ -22,6 +24,8 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 | A second agent reviewed it | Another opinion | Proof | Two real test runs; no AI decides |
 | A person ticked the Definition of Done | Someone looked | What they looked at | Proof Replay shows exactly what was judged |
 | The PR merged | The code is on main | Whether the promise holds there | Done waits until the proof is on the default branch |
+
+**Isn't this mutation testing?** Mutation testing breaks code at random to grade a whole suite. Foreman breaks the one promise this ticket made, in the running app, with a handful of targeted runs instead of hundreds, and Jira won't say Done until the test notices.
 
 ## What Foreman can't do (yet)
 
@@ -64,7 +68,7 @@ Other states: **AWAITING-MERGE** (proven on a branch, counts once merged), **STA
 
 ### The hollow test, in one example
 
-The criterion: *after applying SAVE20 to a $100.00 cart, the order total reads '$80.00'.* The coding agent's test is green:
+The criterion: *after applying SAVE20 to a $100.00 cart, the order total reads '$80.00'.* A test like the ones coding agents write is green (we wrote this one for the demo; the real agent cases are in [Why it matters](#why-it-matters)):
 
 ```ts
 await page.getByRole("button", { name: "Apply" }).click();

@@ -188,7 +188,7 @@ const AttackSuite = () => {
       <Stack space="space.150">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Heading size="small">Try to cheat Foreman</Heading>
-          {res?.results && <Lozenge appearance={res.blocked === res.total ? 'success' : 'removed'} isBold>{`${res.blocked} of ${res.total} blocked`}</Lozenge>}
+          {res?.results && <Lozenge appearance={res.blocked === res.total ? 'success' : 'removed'} isBold>{`${res.blocked} of ${res.total} stopped`}</Lozenge>}
         </Inline>
         <Text>
           Twelve ways a coding agent could try to get past Foreman: a test that never checks the promise, faking Foreman&apos;s own attack,
@@ -200,7 +200,7 @@ const AttackSuite = () => {
         {res?.results?.map((a) => (
           <Stack key={a.id} space="space.050">
             <Inline space="space.100" alignBlock="center" shouldWrap>
-              <Lozenge appearance={a.skipped || a.inconclusive ? 'default' : a.blocked ? 'success' : 'removed'} isBold>{a.skipped ? 'SKIPPED' : a.inconclusive ? "COULDN'T RUN" : a.blocked ? 'BLOCKED' : 'GOT IN'}</Lozenge>
+              <Lozenge appearance={a.skipped || a.inconclusive ? 'default' : a.blocked ? 'success' : 'removed'} isBold>{a.skipped ? 'SKIPPED' : a.inconclusive ? "COULDN'T RUN" : a.blocked ? 'STOPPED' : 'GOT IN'}</Lozenge>
               <Text><Strong>{a.title}</Strong></Text>
             </Inline>
             <Text><Em>{a.how}</Em></Text>
@@ -222,10 +222,7 @@ const PassportTab = ({ data, site }) => {
   return (
     <Stack space="space.200">
       <Text>
-        <Strong>Foreman breaks the app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, the test is hollow and Done is refused.</Strong>
-      </Text>
-      <Text>
-        <Strong>Guided tour.</Strong> Five stops, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
+        <Strong>Guided tour.</Strong> Five stops, plus an optional sixth, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
         and how to check it yourself without trusting Foreman. A stop is checked off when Foreman records that you did it. About 10 minutes in all.
       </Text>
       {(!pp.ready || reload) && <DemoLoader options={options} site={site} onLoaded={() => { setReload(false); load(); }} />}
@@ -235,7 +232,7 @@ const PassportTab = ({ data, site }) => {
           <Inline space="space.100" alignBlock="center">
             <Lozenge appearance={pp.stamped === pp.total ? 'success' : 'inprogress'} isBold>{`${pp.stamped} of ${pp.total} checked`}</Lozenge>
             <Text>Demo in project {pp.projectKey}</Text>
-            <Button appearance="subtle" onClick={load}>Refresh stamps</Button>
+            <Button appearance="subtle" onClick={load}>Refresh progress</Button>
             {!reload && <Button appearance="subtle" onClick={() => setReload(true)}>Load a fresh demo</Button>}
           </Inline>
           {pp.stops.map((st) => <Stop key={st.id} stop={st} />)}
@@ -481,7 +478,7 @@ const App = () => {
   if (!data.ok) return <SectionMessage appearance="error"><Text>{data.error}</Text></SectionMessage>;
   return (
     <Stack space="space.200">
-      <Text>AI agents can mark Jira work Done. Agent Foreman makes them prove it.</Text>
+      <Text><Strong>Foreman breaks the app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, the test is hollow and Done is refused.</Strong></Text>
       <Result msg={msg} />
       <Tabs id="foreman-admin">
         <TabList>

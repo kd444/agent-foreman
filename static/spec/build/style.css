@@ -81,9 +81,9 @@ a:hover { text-decoration: underline; }
 .stamp { grid-column: 3; grid-row: 1 / span 2; align-self: start; font: 800 12px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; padding: 7px 9px; border: 2px solid currentColor; border-radius: 4px; transform: rotate(-4deg); opacity: .92; animation: thud .35s cubic-bezier(.2,1.6,.4,1) backwards; white-space: nowrap; }
 @keyframes thud { from { opacity: 0; transform: rotate(-4deg) scale(1.6); } to { opacity: .92; transform: rotate(-4deg) scale(1); } }
 .stamp.PROVEN { color: var(--success); }
-.stamp.HOLLOW, .stamp.FAILING, .stamp.REJECTED, .stamp.CHALLENGED { color: var(--danger); box-shadow: inset 0 0 0 1px currentColor; }
-.stamp.STALE, .stamp.INCONCLUSIVE { color: var(--warning); }
-.stamp.AWAITING-MERGE { color: var(--info); }
+.stamp.HOLLOW, .stamp.FAILING, .stamp.REJECTED { color: var(--danger); box-shadow: inset 0 0 0 1px currentColor; }
+.stamp.STALE, .stamp.CHALLENGED { color: var(--warning); }
+.stamp.INCONCLUSIVE, .stamp.UNVERIFIED, .stamp.AWAITING-MERGE { color: var(--subtlest); }
 .stamp.NO.PROOF, .stamp.none { color: var(--subtlest); }
 
 /* the trace: one beat per attack */

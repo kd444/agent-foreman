@@ -170,14 +170,15 @@ const App = () => {
           />
           {data.record?.length ? (
             <Stack space="space.100">
-              <Heading size="small">Claims, by agent</Heading>
-              <Text>When an agent hands in proof, it says in one sentence what break its test catches. Foreman breaks the app and checks the claim. Agent names are self-reported.</Text>
+              <Heading size="small">Agent record</Heading>
+              <Text>Every proof an agent sent in this project, and what Foreman found when it broke the app. <Strong>Proven in a row</Strong> counts PROVEN proofs since the agent&apos;s last HOLLOW one. It is a record for people to read, not a permission: a person still approves every test. Agent names are self-reported.</Text>
               <DynamicTable
                 caption="Agents that sent proof in this project"
                 head={{ cells: [
                   { key: 'agent', content: 'Agent' },
                   { key: 'proofs', content: 'Proofs sent' },
                   { key: 'hollow', content: 'Found hollow' },
+                  { key: 'streak', content: 'Proven in a row' },
                   { key: 'claims', content: 'Agent claims upheld' },
                   { key: 'contra', content: 'Contradicted' },
                 ] }}
@@ -187,6 +188,7 @@ const App = () => {
                     { key: 'agent', content: <Text><Strong>{r.agent}</Strong></Text> },
                     { key: 'proofs', content: <Text>{String(r.proofs)}</Text> },
                     { key: 'hollow', content: r.hollow ? <Lozenge appearance="removed" isBold>{String(r.hollow)}</Lozenge> : <Text>0</Text> },
+                    { key: 'streak', content: <Text>{String(r.streak || 0)}</Text> },
                     { key: 'claims', content: <Text>{r.testified ? `${r.upheld} upheld of ${r.testified}` : 'none made'}</Text> },
                     { key: 'contra', content: r.contradicted ? <Lozenge appearance="removed" isBold>{String(r.contradicted)}</Lozenge> : <Text>0</Text> },
                   ],

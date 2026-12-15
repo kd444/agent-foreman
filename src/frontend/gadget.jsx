@@ -7,7 +7,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { caughtLine } from '../caught.js';
 
-const APPEARANCE = { hollow: 'removed', rejected: 'removed', stale: 'moved', proven: 'success', 'awaiting-merge': 'inprogress' };
+const APPEARANCE = { hollow: 'removed', rejected: 'removed', proven: 'success', stale: 'moved', challenged: 'moved' };
 
 const Edit = ({ config }) => {
   const { handleSubmit, register, formState } = useForm({ defaultValues: { projectKey: config?.projectKey || '' } });
@@ -51,7 +51,7 @@ const View = () => {
         <Stack space="space.075">
           {flagged.map((i) => (
             <Inline key={i.issueKey} space="space.100" alignBlock="center">
-              <Lozenge appearance={APPEARANCE[i.state] || 'default'} isBold={i.state === 'hollow'}>{i.state}</Lozenge>
+              <Lozenge appearance={APPEARANCE[i.state] || 'default'} isBold={i.state === 'hollow'}>{String(i.state).toUpperCase()}</Lozenge>
               <Link href={`/browse/${i.issueKey}`} openNewTab={false}>{i.issueKey}</Link>
               <Text>{i.summary}</Text>
               {i.doneNotProven && <Lozenge appearance="removed">Done</Lozenge>}
@@ -61,11 +61,11 @@ const View = () => {
       ) : <Text><Em>Every Done item in {data.projectKey} has a proof that could have failed.</Em></Text>}
       {data.record?.length ? (
         <Stack space="space.075">
-          <Heading size="small">Claims, by agent</Heading>
+          <Heading size="small">Agent record</Heading>
           {data.record.slice(0, 6).map((r) => (
             <Inline key={r.agent} space="space.100" alignBlock="center" shouldWrap>
               <Text><Strong>{r.agent}</Strong></Text>
-              <Text>{`${r.proofs} ${r.proofs === 1 ? 'proof' : 'proofs'}`}</Text>
+              <Text>{`${r.proofs} ${r.proofs === 1 ? 'proof' : 'proofs'} · ${r.streak || 0} proven in a row`}</Text>
               {r.testified ? <Lozenge appearance={r.contradicted ? 'removed' : 'success'} isBold={r.contradicted > 0}>{`${r.contradicted} of ${r.testified} agent claims contradicted`}</Lozenge> : <Lozenge>no claims</Lozenge>}
               {r.hollow ? <Lozenge appearance="removed">{`${r.hollow} hollow`}</Lozenge> : null}
             </Inline>

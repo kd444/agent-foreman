@@ -5,7 +5,7 @@
 // The text a promise quotes ('$80.00'): what Foreman erased or changed on the page.
 export const quotedPhrase = (text) => (String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|`([^`]{3,120})`/) || []).slice(1).find(Boolean) || null;
 
-const STAMP = { PROVEN: 'Proven', HOLLOW: 'Hollow', FAILING: 'Failing', STALE: 'Stale', INCONCLUSIVE: 'Inconclusive', 'AWAITING-MERGE': 'Awaiting merge', 'NO PROOF': 'No proof', CHALLENGED: 'Challenged', REJECTED: 'Rejected' };
+const STAMP = { PROVEN: 'Proven', HOLLOW: 'Hollow', FAILING: 'Rejected', UNVERIFIED: 'Unverified', STALE: 'Stale', INCONCLUSIVE: 'Inconclusive', 'AWAITING-MERGE': 'Awaiting merge', 'NO PROOF': 'No proof', CHALLENGED: 'Challenged', REJECTED: 'Rejected' };
 
 /** One spec sentence from a strip line (lineFor). */
 export const sentenceOf = (line) => {

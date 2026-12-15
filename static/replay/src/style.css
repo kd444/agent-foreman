@@ -83,8 +83,12 @@ code { font-family: var(--mono); font-size: 12px; }
 .stored { justify-self: start; font: 600 11px/16px var(--font, inherit); letter-spacing: .02em; color: var(--ds-text-discovery, #5e4db2); border: 1px dashed currentColor; border-radius: 3px; padding: 0 6px; }
 
 /* heartbeat sparkline: one beat per real run */
-.beat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-.spark { width: 160px; height: 22px; flex: none; overflow: visible; }
+.beat { display: flex; align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.spark { height: 15px; flex: none; overflow: visible; }
+.spark circle { fill: var(--subtlest); }
+.key { margin: 8px 0 4px; font-size: 12px; line-height: 16px; color: var(--subtle); }
+.key .k-alive { color: var(--success); }
+.key .k-flat { color: var(--danger); }
 .spark path { fill: none; stroke: var(--subtlest); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .b-pulse path { stroke: var(--success-icon); stroke-width: 1.75; }
 .b-rest path { opacity: .7; }

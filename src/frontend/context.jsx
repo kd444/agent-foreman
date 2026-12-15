@@ -9,12 +9,12 @@ const STATE = {
   proven: { label: 'PROVEN', appearance: 'success' },
   hollow: { label: 'HOLLOW', appearance: 'removed' },
   rejected: { label: 'REJECTED', appearance: 'removed' },
-  challenged: { label: 'CHALLENGED', appearance: 'removed' },
-  missing: { label: 'NO PROOF', appearance: 'removed' },
+  challenged: { label: 'CHALLENGED', appearance: 'moved' },
+  missing: { label: 'NO PROOF', appearance: 'default' },
   stale: { label: 'STALE', appearance: 'moved' },
-  unverified: { label: 'UNVERIFIED', appearance: 'moved' },
-  'awaiting-merge': { label: 'AWAITING-MERGE', appearance: 'inprogress' },
-  inconclusive: { label: 'INCONCLUSIVE', appearance: 'moved' },
+  unverified: { label: 'UNVERIFIED', appearance: 'default' },
+  'awaiting-merge': { label: 'AWAITING-MERGE', appearance: 'default' },
+  inconclusive: { label: 'INCONCLUSIVE', appearance: 'default' },
 };
 
 const App = () => {

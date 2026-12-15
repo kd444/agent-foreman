@@ -1,5 +1,5 @@
 // Promise spec: a Confluence macro that reads a Jira work item's promises as a document. Each
-// sentence shows what Foreman did to it (a beat per attack), its ruling, and the agent's testimony.
+// sentence shows what Foreman did to it (a beat per attack), its ruling, and what the agent claimed.
 import { invoke, view, router } from '@forge/bridge';
 
 const h = (tag, attrs = {}, ...kids) => {

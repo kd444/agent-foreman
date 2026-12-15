@@ -67,7 +67,7 @@ export const crossExamine = (testimony, line) => {
 export const recordOf = (items = []) => {
   const by = new Map();
   const get = (name) => {
-    if (!by.has(name)) by.set(name, { agent: name, proofs: 0, hollow: 0, testified: 0, contradicted: 0, upheld: 0 });
+    if (!by.has(name)) by.set(name, { agent: name, proofs: 0, hollow: 0, testified: 0, contradicted: 0, upheld: 0, streak: 0, runs: [] });
     return by.get(name);
   };
   for (const { contract, rows } of items) {
@@ -78,7 +78,10 @@ export const recordOf = (items = []) => {
         const r = get(name);
         r.proofs += 1;
         if (h.run?.verdict === 'HOLLOW') r.hollow += 1;
+        if (h.run?.verdict) r.runs.push({ at: h.at || '', verdict: h.run.verdict });
       }
+      // A re-run of the agent's proof counts toward its streak too, so a later HOLLOW re-run resets it.
+      if (h.event === 'reverified' && h.run?.verdict) get(name).runs.push({ at: h.at || '', verdict: h.run.verdict });
     }
     for (const row of rows || []) {
       const t = contract?.testimony?.[row.id];
@@ -88,6 +91,15 @@ export const recordOf = (items = []) => {
       if (row.state === 'hollow') r.contradicted += 1;
       else if (row.state === 'proven') r.upheld += 1;
     }
+  }
+  // The streak: PROVEN proofs in a row since the agent's last HOLLOW one, oldest to newest. It is a
+  // record a person reads, never a permission: every test still needs a person's approval.
+  for (const r of by.values()) {
+    for (const run of r.runs.sort((a, b) => String(a.at).localeCompare(String(b.at)))) {
+      if (run.verdict === 'HOLLOW') r.streak = 0;
+      else if (run.verdict === 'PROVEN') r.streak += 1;
+    }
+    delete r.runs;
   }
   return [...by.values()].sort((a, b) => (b.contradicted - a.contradicted) || (b.proofs - a.proofs) || a.agent.localeCompare(b.agent));
 };

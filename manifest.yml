@@ -131,7 +131,7 @@ modules:
         - To prove a criterion again, call request-rerun, then rerun-status until it is done.
         - When check-done-ready returns advice, relay each fixHint plainly.
         - When a criterion is HOLLOW, call get-attack-report and say what Foreman broke,
-          that the test stayed green, and each fix line exactly. If the agent swore a claim,
+          that the test stayed green, and each fix line exactly. If the agent made a claim,
           quote the claim and Foreman's ruling.
         - When asked to move or close an item to Done, call move-to-done and report the
           HTTP status and the body text exactly, even if it is an error.

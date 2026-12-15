@@ -4,9 +4,9 @@
 
 ## The 2-minute path
 
-You need a Jira Cloud site where you are a site admin. A free site works.
+You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? The [2:28 video](https://youtu.be/ZIwB2pMOLjA) shows the same path.
 
-1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**.
+1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**. If it also offers Confluence, that only adds an optional page macro; you can skip it.
 2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* five work items named **[Foreman demo] …**, in about 20 seconds.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout** and move it to **Done**. *You should see:* `Transition failed: Blocked by Agent Foreman: C1 (hollow proof).`
 4. Read the **Done Contract** panel under the description. *You should see:* **HOLLOW**: "This test can't fail: it still passed on a page without '$80.00'."
@@ -49,7 +49,7 @@ At each stop it says what to click, what you should see, and how to **check it w
 
 ## Try to cheat Foreman (5 seconds)
 
-On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding agent could try to get past Foreman run live through the app's own checks, each linked to the real CI run it uses. Every one should come back **BLOCKED**. One of them, an agent that rewrites Foreman's attack script, really fooled CI, which went green ([run 46780489221](https://github.com/kd444/foreman-demo-app/actions/runs/46780489221)); Foreman still refuses it, because the commit changes its own files.
+On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding agent could try to get past Foreman run live through the app's own checks, each linked to the real CI run it uses. Every one should come back **STOPPED**. One of them, an agent that rewrites Foreman's attack script, really fooled CI, which went green ([run 46780489221](https://github.com/kd444/foreman-demo-app/actions/runs/46780489221)); Foreman still refuses it, because the commit changes its own files.
 
 ## Why Agent Foreman asks for these permissions
 

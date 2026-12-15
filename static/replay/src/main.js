@@ -21,10 +21,12 @@ const h = (tag, attrs = {}, ...kids) => {
 
 // ---------- verdict words ----------
 
-const APPEARANCE = { PROVEN: 'success', HOLLOW: 'removed', FAILING: 'removed', CHALLENGED: 'removed', STALE: 'moved', INCONCLUSIVE: 'moved', 'AWAITING-MERGE': 'inprogress', 'NO PROOF': 'default' };
+// One rule everywhere: PROVEN green; HOLLOW and REJECTED red; STALE and CHALLENGED amber (they block
+// Done); everything else grey. FAILING is the strip's internal name for REJECTED.
+const APPEARANCE = { PROVEN: 'success', HOLLOW: 'removed', FAILING: 'removed', CHALLENGED: 'moved', STALE: 'moved', INCONCLUSIVE: 'default', UNVERIFIED: 'default', 'AWAITING-MERGE': 'default', 'NO PROOF': 'default' };
 const BOLD = new Set(['HOLLOW', 'FAILING']);
 const lozenge = (text, appearance, bold = false) => h('span', { class: `lz lz-${appearance}${bold ? ' lz-bold' : ''}` }, text);
-const verdictLozenge = (v) => lozenge(v === 'NO PROOF' ? 'No proof' : v === 'AWAITING-MERGE' ? 'Awaiting merge' : v.charAt(0) + v.slice(1).toLowerCase(), APPEARANCE[v] || 'default', BOLD.has(v));
+const verdictLozenge = (v) => lozenge(v === 'NO PROOF' ? 'No proof' : v === 'AWAITING-MERGE' ? 'Awaiting merge' : v === 'FAILING' ? 'Rejected' : v.charAt(0) + v.slice(1).toLowerCase(), APPEARANCE[v] || 'default', BOLD.has(v));
 
 const openUrl = (url) => (e) => {
   e.preventDefault();
@@ -50,6 +52,33 @@ const sparkNote = (line) => {
   return null;
 };
 
+// The heartbeat: one beat per real run, in the order it ran. A pulse is a break the test noticed (alive);
+// a flat line is a break it slept through (hollow). Drawn only from line.beats, which are real runs.
+const SVG = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}) => {
+  const n = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+  return n;
+};
+const BEAT_PATH = {
+  flip: 'M0 12 H8 L12 17 L16 12 H24', pulse: 'M0 12 H6 L9 2 L13 21 L16 12 H24',
+  flat: 'M0 12 H24', dashed: 'M0 12 H24', skip: 'M0 12 H24', fail: 'M0 12 H8 L12 20 H24',
+};
+const spark = (line) => {
+  const beats = line.beats.slice(0, 12);
+  const s = svg('svg', { class: 'spark', viewBox: `0 0 ${beats.length * 24} 22`, width: beats.length * 16, height: 15, role: 'img',
+    'aria-label': beats.map((b) => b.title).join('; ') });
+  beats.forEach((b, i) => {
+    const g = svg('g', { class: `b-${b.kind}`, transform: `translate(${i * 24} 0)` });
+    const t = svg('title'); t.textContent = b.title; g.append(t);
+    // A normal run on the untouched app is a dot, so only a broken-promise run can look like a flat line.
+    if (b.kind === 'rest') g.append(svg('circle', { cx: 12, cy: 12, r: 2.5 }));
+    else g.append(svg('path', { d: BEAT_PATH[b.kind] || BEAT_PATH.skip }));
+    s.append(g);
+  });
+  return s;
+};
+
 // ---------- strip ----------
 
 const row = (line) => {
@@ -72,14 +101,14 @@ const row = (line) => {
   h('span', { class: 'promise' }, line.text),
   h('span', { class: 'why' }, line.reason),
   line.stored ? h('span', { class: 'stored', title: `GitHub couldn't be reached, so Foreman checked the stored copy of this demo run (recorded ${line.stored}).` }, `Stored run · recorded ${line.stored}`) : null,
-  line.beats.length ? h('span', { class: 'beat' }, sparkNote(line)) : null);
+  line.beats.length ? h('span', { class: 'beat' }, spark(line), sparkNote(line)) : null);
   return h('li', { class: 'line' }, btn, h('section', { class: 'replay', id, hidden: true, 'aria-label': `Proof Replay for ${line.id}` }));
 };
 
 const header = (m) => {
   const bad = (m.counts?.HOLLOW || 0) + (m.counts?.FAILING || 0) + (m.counts?.CHALLENGED || 0);
   const [word, ap] = m.doneAllowed ? ['Done allowed', 'success'] : bad ? ['Done blocked', 'removed'] : ['Done waits', 'moved'];
-  const what = m.counts?.HOLLOW ? `${m.counts.HOLLOW} hollow` : bad ? `${bad} failing` : null;
+  const what = m.counts?.HOLLOW ? `${m.counts.HOLLOW} hollow` : m.counts?.FAILING ? `${m.counts.FAILING} rejected` : bad ? `${bad} challenged` : null;
   const detail = m.doneAllowed ? `All ${m.total} criteria proven` : [what, `${m.proven} of ${m.total} proven`].filter(Boolean).join(' · ');
   return h('header', { class: 'head', role: 'status' }, lozenge(word, ap, !m.doneAllowed && bad > 0), h('span', { class: 'head-detail' }, detail));
 };
@@ -97,7 +126,8 @@ export const render = (m) => {
     root.replaceChildren(h('p', { class: 'empty' }, 'No Done Contract on this work item yet, so there is nothing to attack.'));
     return;
   }
-  root.replaceChildren(header(m), h('ol', { class: 'strip', role: 'list' }, m.lines.map(row)), legend());
+  const key = m.lines.some((l) => l.beats.length) ? h('p', { class: 'key' }, 'One beat per real run. ', h('b', { class: 'k-alive' }, 'Spike'), ': Foreman broke the promise and the test failed, so it can fail. ', h('b', { class: 'k-flat' }, 'Flat red'), ': the promise was broken and the test stayed green (hollow). Dot: a normal run on the untouched app.') : null;
+  root.replaceChildren(header(m), key, h('ol', { class: 'strip', role: 'list' }, m.lines.map(row)), legend());
 };
 
 // ---------- Proof Replay ----------
@@ -139,7 +169,7 @@ const timelineView = (line) => {
 };
 
 // One timeline, newest first: every run, test version, approval, challenge and change, with the
-// agent's sworn claim and Foreman's ruling on it as one row. Long timelines start folded.
+// agent's claim and Foreman's ruling on it as one row. Long timelines start folded.
 const when = (at) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const RULING_AP = { CONTRADICTED: 'removed', ADMITTED: 'moved', UPHELD: 'success', OPEN: 'default' };

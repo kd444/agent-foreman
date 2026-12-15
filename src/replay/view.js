@@ -8,15 +8,15 @@ import { crossExamine } from './claims.js';
 // The gate's verdict names (workstream B). Use exactly these strings.
 export const VERDICTS = ['PROVEN', 'HOLLOW', 'STALE', 'AWAITING-MERGE', 'INCONCLUSIVE'];
 // States the Done Contract already had before the five above. They still need a face on the strip.
-export const EXTRA = ['FAILING', 'CHALLENGED', 'NO PROOF'];
+export const EXTRA = ['FAILING', 'CHALLENGED', 'NO PROOF', 'UNVERIFIED'];
 
 // Worst first: what a lead should look at before anything else.
-export const ORDER = ['HOLLOW', 'FAILING', 'CHALLENGED', 'STALE', 'INCONCLUSIVE', 'AWAITING-MERGE', 'NO PROOF', 'PROVEN'];
+export const ORDER = ['HOLLOW', 'FAILING', 'CHALLENGED', 'STALE', 'INCONCLUSIVE', 'UNVERIFIED', 'AWAITING-MERGE', 'NO PROOF', 'PROVEN'];
 
 // Pen per verdict: what the trace on the chart paper does.
 export const PEN = {
   PROVEN: 'steady', HOLLOW: 'spike', STALE: 'faded', 'AWAITING-MERGE': 'waiting', INCONCLUSIVE: 'scribble',
-  FAILING: 'drop', CHALLENGED: 'spike', 'NO PROOF': 'flat',
+  FAILING: 'drop', CHALLENGED: 'spike', 'NO PROOF': 'flat', UNVERIFIED: 'scribble',
 };
 
 const sha7 = (s) => (typeof s === 'string' && /^[0-9a-f]{7,40}$/i.test(s) ? s.slice(0, 7).toLowerCase() : null);
@@ -30,7 +30,7 @@ const FROM_STATE = {
   'awaiting-merge': 'AWAITING-MERGE',
   awaitingmerge: 'AWAITING-MERGE',
   inconclusive: 'INCONCLUSIVE',
-  unverified: 'INCONCLUSIVE',
+  unverified: 'UNVERIFIED',
   rejected: 'FAILING',
   challenged: 'CHALLENGED',
   missing: 'NO PROOF',
@@ -279,6 +279,7 @@ export const reasonOf = (verdict, row, replay) => {
       if (unw) return 'The attack left no visible break, so Foreman will not call the test hollow.';
       return firstSentence(row?.verificationReason) || "Foreman couldn't tell whether this test can fail.";
     }
+    case 'UNVERIFIED': return firstSentence(row?.verificationReason) || "Foreman couldn't check this proof.";
     case 'FAILING': return firstSentence(row?.failure?.summary || row?.verificationReason) || 'The test fails on this code.';
     case 'CHALLENGED': return firstSentence(`A reviewer challenged this proof: ${row?.challenge?.reason || 'no reason given'}`);
     default: return 'No proof yet.';

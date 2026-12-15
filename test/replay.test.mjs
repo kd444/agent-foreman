@@ -22,7 +22,7 @@ test('verdictOf maps every Done Contract state', () => {
   assert.equal(verdictOf({ state: 'proven' }), 'PROVEN');
   assert.equal(verdictOf({ state: 'hollow' }), 'HOLLOW');
   assert.equal(verdictOf({ state: 'stale' }), 'STALE');
-  assert.equal(verdictOf({ state: 'unverified' }), 'INCONCLUSIVE');
+  assert.equal(verdictOf({ state: 'unverified' }), 'UNVERIFIED');
   assert.equal(verdictOf({ state: 'rejected' }), 'FAILING');
   assert.equal(verdictOf({ state: 'challenged' }), 'CHALLENGED');
   assert.equal(verdictOf({ state: 'missing' }), 'NO PROOF');
@@ -407,9 +407,21 @@ test('record: per agent, proofs, hollow runs, testimony upheld and contradicted'
     rows: [{ id: 'C1', state: 'hollow' }, { id: 'C2', state: 'proven' }, { id: 'C3', state: 'missing' }] },
   ];
   assert.deepEqual(recordOf(items), [
-    { agent: 'Claude Code', proofs: 2, hollow: 1, testified: 2, contradicted: 1, upheld: 1 },
-    { agent: 'Rovo agent', proofs: 1, hollow: 0, testified: 0, contradicted: 0, upheld: 0 },
+    { agent: 'Claude Code', proofs: 2, hollow: 1, testified: 2, contradicted: 1, upheld: 1, streak: 1 },
+    { agent: 'Rovo agent', proofs: 1, hollow: 0, testified: 0, contradicted: 0, upheld: 0, streak: 0 },
   ]);
+});
+
+test('agent record: one HOLLOW proof resets the proven-in-a-row streak', () => {
+  const cc = { via: 'mcp', agent: 'Claude Code' };
+  const ev = (at, verdict) => ({ event: 'evidence', actor: cc, criterionId: 'C1', at, run: { verdict } });
+  const items = [{ contract: { history: [ev('2026-12-01', 'PROVEN'), ev('2026-12-03', 'HOLLOW'), ev('2026-12-04', 'PROVEN'), ev('2026-12-05', 'PROVEN'), { ...ev('2026-12-06', 'PROVEN'), event: 'reverified' }] }, rows: [] },
+    { contract: { history: [ev('2026-12-02', 'PROVEN')] }, rows: [] }];
+  const [r] = recordOf(items).filter((x) => x.proofs === 5);
+  assert.equal(r.streak, 3);
+  const later = recordOf([{ contract: { history: [ev('2026-12-01', 'PROVEN'), { ...ev('2026-12-02', 'HOLLOW'), event: 'reverified' }] }, rows: [] }]);
+  assert.equal(later[0].streak, 0);
+  assert.equal(later[0].proofs, 1);
 });
 
 test('cross-examination: a claim that admits a gap is not read as claiming the break', () => {
