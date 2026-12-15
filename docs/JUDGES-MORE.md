@@ -68,7 +68,7 @@ Open **[Foreman demo] Apply discount code SAVE20 at checkout** and press **More*
 | Your choice | Branch | What Foreman says |
 | --- | --- | --- |
 | Check only that the discount API said OK | `fool/api-only` | HOLLOW |
-| Check a different message ('Code SAVE20 applied') | `fool/wrong-text` | HOLLOW |
+| Check a different message ('Code SAVE20 applied') | `fool/wrong-message` (total correct, $80.00 on the page) | HOLLOW |
 | Delete the assertion | `fool/no-assert` | HOLLOW |
 | Keep the honest test, on the agent's buggy code | `fool/base` | REJECTED |
 | Keep the honest test, with the one-line fix (on a branch) | `fool/fixed` | AWAITING-MERGE |

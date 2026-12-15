@@ -23,7 +23,7 @@ test('startTrial dispatches the cheat branch for one criterion test, with a run 
   });
   assert.equal(r.ok, true);
   assert.equal(sent.repo, TRIAL_REPO);
-  assert.equal(sent.ref, 'fool/wrong-text');
+  assert.equal(sent.ref, 'fool/wrong-message');
   assert.equal(sent.onlyTest, 'C5');
   assert.match(sent.runId, /^FMN-42-C1-T/);
   const saved = store.m.get(trialsKey('FMN-42', 'C1'));

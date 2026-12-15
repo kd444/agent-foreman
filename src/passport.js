@@ -128,7 +128,7 @@ export const passportModel = ({ demo, events }, site = '') => {
       n: 6, id: 'fool', optional: true, title: 'Try to fool Foreman', ticket: r.hollow, url: browse(r.hollow),
       try: [`In ${r.hollow}'s Done Contract panel press More, then Try to fool Foreman, and pick a cheat.`],
       see: 'About a minute later: HOLLOW for every cheat, REJECTED for the honest test on the buggy code, PROVEN with the fix.',
-      verify: [{ label: 'Each choice is a real branch: compare them yourself', url: gh(`${DEMO_REPO}/compare/fool/base...fool/wrong-text`) }],
+      verify: [{ label: 'Each choice is a real branch: compare them yourself', url: gh(`${DEMO_REPO}/compare/fool/base...fool/wrong-message`) }],
       stamp: stamp('trial-judged'),
     },
   ];
