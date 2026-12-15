@@ -4,6 +4,8 @@
 
 Your coding agent's test passed. **Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
+**The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real run](https://github.com/kd444/foreman-demo-app/actions/runs/46356684677): the agent's test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
+
 It saves the developer and the product manager the same job. Nobody has to re-read an agent's test to learn whether it checks anything: the proof flows from Playwright in your CI straight onto the Jira work item, and Done waits for it.
 
 ### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [2:28 video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: 2-minute path](JUDGES.md)
@@ -25,7 +27,7 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 | A person ticked the Definition of Done | Someone looked | What they looked at | Proof Replay shows exactly what was judged |
 | The PR merged | The code is on main | Whether the promise holds there | Done waits until the proof is on the default branch |
 
-**Isn't this mutation testing?** Mutation testing breaks code at random to grade a whole suite. Foreman breaks the one promise this ticket made, in the running app, with a handful of targeted runs instead of hundreds, and Jira won't say Done until the test notices.
+**Isn't this mutation testing?** Same family, and we say so: Atlassian [uses mutation testing on Jira's own code](https://www.atlassian.com/blog/how-we-build/rovo-dev-cli-and-mutation-testing-to-write-better-tests). The difference is who picks the break. Mutation testing typically derives it from the code, and some tools from the test's own assertion, so a test that asserts the wrong thing can still catch its own mutation. Foreman derives it from the Jira criterion a person approved, so it breaks what the ticket promised even when the test never looked at it. The criterion is the unit, and a workflow validator makes Done wait for the result.
 
 ## What Foreman can't do (yet)
 
@@ -76,7 +78,7 @@ expect(response.status()).toBe(200);          // the discount API said OK...
 expect((await response.json()).ok).toBe(true); // ...but the page still shows $100.00
 ```
 
-Foreman reruns it with "$80.00" erased from the page. It still passes, so it never checked the price: **HOLLOW**. The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, fails on the agent's code (**REJECTED**), and on the fixed code it passes and fails once "$80.00" is erased (**PROVEN**).
+Foreman reruns it with "$80.00" erased from the page. It still passes, so it never checked the price: **HOLLOW**. A tool that breaks what the test asserts would flip that `ok` flag instead; the test would fail and look strong. The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, fails on the agent's code (**REJECTED**), and on the fixed code it passes and fails once "$80.00" is erased (**PROVEN**).
 
 ## Try to cheat Foreman
 

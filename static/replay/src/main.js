@@ -1,6 +1,6 @@
 // Proof Replay (Custom UI issue panel): one row per criterion, each opening to its replay. Native
-// Jira look: Atlassian design tokens, lozenges, plain rows. One small run sparkline per criterion,
-// drawn only from real runs: a pulse when the broken app made the test fail, flat when it stayed green.
+// Jira look: Atlassian design tokens, lozenges, plain rows. One square per real run that broke the
+// promise: green when the test failed (caught), red when it stayed green (missed).
 // Data: invoke('strip') and invoke('replay') in src/replay/resolver.js. Read-only.
 import { invoke, view, router } from '@forge/bridge';
 
@@ -42,41 +42,24 @@ const replayCache = new Map();
 // What the attacks did, in words: the attack the test survived is the point.
 const sparkNote = (line) => {
   const flats = line.beats.filter((b) => b.kind === 'flat').map((b) => b.label);
-  if (flats.length) return h('span', { class: 'note bad' }, `Stayed green on ${flats.join(', ')}`);
+  if (flats.length) return h('span', { class: 'note bad' }, `Stayed green ${flats.length} of ${line.beats.filter((b) => b.group === 'attack' && b.kind !== 'skip').length} times Foreman broke the promise (${flats.join(', ')})`);
   if (line.verdict === 'STALE') {
     const st = line.timeline.find((e) => e.kind === 'stale');
     return h('span', { class: 'note warn' }, st?.sha ? `Code changed at ${st.sha}` : 'Code changed since');
   }
   const attacks = line.beats.filter((b) => b.group === 'attack' && b.kind !== 'skip');
-  if (attacks.length) return h('span', { class: 'note' }, `${attacks.filter((b) => b.kind === 'pulse').length} of ${attacks.length} attacks caught`);
+  if (attacks.length) return h('span', { class: 'note' }, `Failed ${attacks.filter((b) => b.kind === 'pulse').length} of ${attacks.length} times Foreman broke the promise`);
   return null;
 };
 
-// The heartbeat: one beat per real run, in the order it ran. A pulse is a break the test noticed (alive);
-// a flat line is a break it slept through (hollow). Drawn only from line.beats, which are real runs.
-const SVG = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs = {}) => {
-  const n = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-  return n;
-};
-const BEAT_PATH = {
-  flip: 'M0 12 H8 L12 17 L16 12 H24', pulse: 'M0 12 H6 L9 2 L13 21 L16 12 H24',
-  flat: 'M0 12 H24', dashed: 'M0 12 H24', skip: 'M0 12 H24', fail: 'M0 12 H8 L12 20 H24',
-};
-const spark = (line) => {
-  const beats = line.beats.slice(0, 12);
-  const s = svg('svg', { class: 'spark', viewBox: `0 0 ${beats.length * 24} 22`, width: beats.length * 16, height: 15, role: 'img',
-    'aria-label': beats.map((b) => b.title).join('; ') });
-  beats.forEach((b, i) => {
-    const g = svg('g', { class: `b-${b.kind}`, transform: `translate(${i * 24} 0)` });
-    const t = svg('title'); t.textContent = b.title; g.append(t);
-    // A normal run on the untouched app is a dot, so only a broken-promise run can look like a flat line.
-    if (b.kind === 'rest') g.append(svg('circle', { cx: 12, cy: 12, r: 2.5 }));
-    else g.append(svg('path', { d: BEAT_PATH[b.kind] || BEAT_PATH.skip }));
-    s.append(g);
-  });
-  return s;
+// One square per time Foreman broke the promise: green, the test failed (caught); red, it stayed
+// green (missed); grey, the break didn't show. Read with the words beside it, no key needed.
+const PIP = { pulse: 'caught', flat: 'missed', dashed: 'unseen' };
+const pips = (line) => {
+  const breaks = line.beats.filter((b) => b.group === 'attack' && PIP[b.kind]);
+  if (!breaks.length) return null;
+  return h('span', { class: 'pips', role: 'img', 'aria-label': breaks.map((b) => b.title).join('; ') },
+    breaks.map((b) => h('i', { class: `pip ${PIP[b.kind]}`, title: b.title })));
 };
 
 // ---------- strip ----------
@@ -101,7 +84,7 @@ const row = (line) => {
   h('span', { class: 'promise' }, line.text),
   h('span', { class: 'why' }, line.reason),
   line.stored ? h('span', { class: 'stored', title: `GitHub couldn't be reached, so Foreman checked the stored copy of this demo run (recorded ${line.stored}).` }, `Stored run · recorded ${line.stored}`) : null,
-  line.beats.length ? h('span', { class: 'beat' }, spark(line), sparkNote(line)) : null);
+  line.beats.length ? h('span', { class: 'beat' }, pips(line), sparkNote(line)) : null);
   return h('li', { class: 'line' }, btn, h('section', { class: 'replay', id, hidden: true, 'aria-label': `Proof Replay for ${line.id}` }));
 };
 
@@ -114,7 +97,7 @@ const header = (m) => {
 };
 
 const legend = () => h('p', { class: 'legend' },
-  "Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is ", h('b', {}, 'hollow'), ' and Done is refused. Select a criterion to replay it.');
+  "Foreman breaks what the ticket promised and reruns the approved test. Still green: the test is ", h('b', {}, 'hollow'), ' and Done is refused. Select a promise to see the proof.');
 
 export const render = (m) => {
   const root = $('#root');
@@ -126,8 +109,7 @@ export const render = (m) => {
     root.replaceChildren(h('p', { class: 'empty' }, 'No Done Contract on this work item yet, so there is nothing to attack.'));
     return;
   }
-  const key = m.lines.some((l) => l.beats.length) ? h('p', { class: 'key' }, 'One beat per real run. ', h('b', { class: 'k-alive' }, 'Spike'), ': Foreman broke the promise and the test failed, so it can fail. ', h('b', { class: 'k-flat' }, 'Flat red'), ': the promise was broken and the test stayed green (hollow). Dot: a normal run on the untouched app.') : null;
-  root.replaceChildren(header(m), key, h('ol', { class: 'strip', role: 'list' }, m.lines.map(row)), legend());
+  root.replaceChildren(header(m), h('ol', { class: 'strip', role: 'list' }, m.lines.map(row)), legend());
 };
 
 // ---------- Proof Replay ----------
@@ -207,7 +189,6 @@ const oneTimelineView = (line, tl, people = {}) => {
 
 // The blink: one frame flipping between the real app and the copy Foreman broke, once a second,
 // with the agent's real CI result pinned. Same test, both pages, PASSED on both: the test is hollow.
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 let blinkTimer = null;
 const blinkView = (b, frames) => {
   const tag = h('span', { class: 'bl-tag' });
@@ -215,7 +196,7 @@ const blinkView = (b, frames) => {
     ? h('div', { class: 'bl-stage' }, h('img', { alt: '' }))
     : h('div', { class: 'bl-stage api' }, b.request ? h('div', { class: 'muted small' }, b.request) : null, h('code', { class: 'bl-json' }));
   const sides = [b.a, b.b];
-  let side = 0;
+  let side = 1;
   const paint = () => {
     const s = sides[side];
     tag.textContent = s.label;
@@ -238,7 +219,7 @@ const blinkView = (b, frames) => {
   };
   const flip = h('button', { class: 'link', type: 'button', onclick: () => { run(false); side = 1 - side; paint(); } }, 'Flip');
   paint();
-  run(!reducedMotion());
+  run(false);
   return h('figure', { class: 'blink', 'aria-label': `${b.changed} ${b.pinned}` },
     h('div', { class: 'bl-top' }, h('span', { class: 'bl-pass' }, b.pinned), tag),
     stage,
@@ -265,11 +246,14 @@ const replayView = (r) => {
   const hasShots = Boolean(frames?.real || frames?.attacked || Object.keys(shots).length);
   // The run's own recording first (both pages side by side, looping); screenshots one click away.
   const media = h('div', { class: 'media' });
-  const showReel = () => media.replaceChildren(
+  const showReel = () => media.replaceChildren(...[
     h('img', { class: 'reel', src: frames.reel, alt: `${line.id}: the approved test recorded in CI on the real app and on the app Foreman broke` }),
-    hasShots ? h('button', { class: 'link', type: 'button', onclick: () => showShots() }, 'Show screenshots') : null);
-  const showShots = () => media.replaceChildren(frameRow,
-    frames?.reel ? h('button', { class: 'link', type: 'button', onclick: () => showReel() }, 'Play the recording') : null);
+    hasShots ? h('button', { class: 'link', type: 'button', onclick: () => showShots() }, 'Show screenshots') : null].filter(Boolean));
+  // Only one side stored: show it alone, said plainly, never an empty box beside it.
+  const oneSide = !(shots[lead?.id] || frames?.attacked) && frames?.real
+    ? h('div', { class: 'frames one' }, frame(frames.real, 'Real page: the test passed', 'real'), h('p', { class: 'muted small' }, 'No capture of the broken page was stored for this run; the breaks below are the record.')) : null;
+  const showShots = () => media.replaceChildren(...[oneSide || frameRow,
+    frames?.reel ? h('button', { class: 'link', type: 'button', onclick: () => showReel() }, 'Play the recording') : null].filter(Boolean));
   const others = () => h('span', { class: 'bl-more' },
     frames?.reel ? h('button', { class: 'link', type: 'button', onclick: () => { clearInterval(blinkTimer); showReel(); } }, 'Play the recording') : null,
     hasShots ? h('button', { class: 'link', type: 'button', onclick: () => { clearInterval(blinkTimer); showShots(); } }, 'Show screenshots') : null);
@@ -277,30 +261,32 @@ const replayView = (r) => {
   else if (frames?.reel) showReel();
   else if (hasShots) showShots();
   else media.replaceChildren(h('p', { class: 'muted boxed' }, r.framesReason && frames == null ? r.framesReason : 'This proof has no screenshots (an API test), so the replay is the attack record below.'));
+  const fixes = line.fixes?.length ? h('div', { class: 'fixes' },
+    h('h4', {}, 'What the test should check'),
+    h('ul', { role: 'list' }, line.fixes.map((f) => h('li', {}, h('span', { class: 'fx-k' }, `It missed the ${f.attack}`), h('code', {}, f.fix))))) : null;
+  const tl = oneTimelineView(line, r.timeline, r.people);
+  const events = r.timeline?.rows?.length || line.timeline.length;
   return h('div', { class: 'rp' },
+    fixes,
     media,
-    line.fixes?.length ? h('div', { class: 'fixes' },
-      h('h4', {}, 'Fix the test'),
-      h('ul', { role: 'list' }, line.fixes.map((f) => h('li', {}, h('span', { class: 'fx-k' }, `${f.attack.charAt(0).toUpperCase()}${f.attack.slice(1)} missed`), h('code', {}, f.fix))))) : null,
-    h('h4', {}, 'Attacks'),
+    h('h4', {}, 'How Foreman broke the promise'),
     ran.length
       ? h('ul', { class: 'ledger', role: 'list' }, ran.map((a) => {
         const [word, gloss, ap] = RESULT[a.result] || RESULT.skipped;
         return h('li', {}, lozenge(word, ap, a.result === 'missed'),
           h('span', { class: 'what' },
             h('span', {}, a.label, a.detail ? h('code', {}, ` ${a.detail}`) : null),
-            h('span', { class: 'muted' }, a.why || gloss,
-              a.witness ? (a.witness.ok ? ` · break confirmed${a.witness.detail ? `: ${a.witness.detail}` : ''}` : ' · break not visible') : ''),
+            h('span', { class: 'muted' }, a.why || gloss, a.witness && !a.witness.ok ? ' · the break did not show' : ''),
             shots[a.id] && a.id !== lead?.id ? h('button', { class: 'link', type: 'button', onclick: () => show(a), 'aria-label': `Show the screenshot of: ${a.label}` }, 'Show screenshot') : null));
       }))
-      : h('p', { class: 'muted' }, 'No attack has run on this proof yet.'),
-    ran.length && notApplied ? h('p', { class: 'muted small' }, `${notApplied === 1 ? '1 other attack' : `${notApplied} other attacks`} didn't apply to this promise.`) : null,
-    h('h4', {}, 'Timeline'),
-    oneTimelineView(line, r.timeline, r.people),
+      : h('p', { class: 'muted' }, 'Foreman has not broken this promise in a run yet.'),
+    ran.length && notApplied ? h('p', { class: 'muted small' }, `${notApplied === 1 ? '1 other way' : `${notApplied} other ways`} to break it didn't apply to this promise.`) : null,
+    h('details', { class: 'history' }, h('summary', {}, events ? `History (${plural(events, 'event', 'events')})` : 'History'), tl),
     h('div', { class: 'links' },
-      traceHref ? h('a', { href: traceHref, onclick: openUrl(traceHref) }, line.traceUrl ? 'Open the Playwright trace' : 'Open the run and its Playwright trace') : null,
-      line.artifact ? h('span', { class: 'muted small' }, `Artifact ${line.artifact}`) : null,
-      line.trace ? h('code', { class: 'muted small cmd', title: 'Open locally after downloading the artifact' }, `npx playwright show-trace ${line.trace}`) : null));
+      traceHref ? h('a', { href: traceHref, onclick: openUrl(traceHref) }, line.traceUrl ? 'Open the Playwright trace' : 'Open the CI run and its Playwright trace') : null,
+      line.trace ? h('details', { class: 'repro' }, h('summary', {}, 'Reproduce locally'),
+        line.artifact ? h('span', { class: 'muted small' }, `Download artifact ${line.artifact}, then:`) : null,
+        h('code', { class: 'cmd' }, `npx playwright show-trace ${line.trace}`)) : null));
 };
 
 async function toggleReplay(line, btn) {

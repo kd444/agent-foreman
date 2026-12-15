@@ -204,3 +204,15 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--focus); outline-
 .bl-json { font-size: 18px; line-height: 24px; }
 .blink figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); font-size: 12px; line-height: 16px; }
 .bl-ctl, .bl-more { display: inline-flex; gap: 12px; }
+
+/* One square per time Foreman broke the promise. */
+.pips { display: inline-flex; gap: 3px; align-items: center; }
+.pip { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.pip.caught { background: var(--success); }
+.pip.missed { background: var(--danger); }
+.pip.unseen { background: transparent; box-shadow: inset 0 0 0 1.5px var(--subtlest); }
+.frames.one { grid-template-columns: 1fr; max-width: 420px; }
+details.history, details.repro { margin-top: 12px; }
+details.history > summary, details.repro > summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--subtle); }
+details.repro { display: block; }
+details.repro .cmd { display: block; margin-top: 4px; }

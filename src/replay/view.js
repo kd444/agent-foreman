@@ -431,8 +431,7 @@ export const blinkOf = (line, pagePair = false) => {
   if (line?.verdict !== 'HOLLOW') return null;
   const lead = (line.attacks || []).find((a) => !a.supporting && a.result === 'missed');
   if (!lead) return null;
-  const run = String(line.runUrl || '').match(/runs\/(\d+)/)?.[1] || null;
-  const pinned = `Agent's test: PASSED${run ? ` \u00b7 run ${run}` : ''}`;
+  const pinned = "Agent's test: still PASSED on this broken page";
   if (lead.kind === 'api' && line.api?.from != null && line.api?.to != null) {
     return {
       kind: 'api', pinned, request: line.api.request, field: line.api.field,
