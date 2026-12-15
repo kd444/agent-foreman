@@ -207,7 +207,7 @@ export const nextCriterionId = (contract) => {
 
 // One overall state per work item, for JQL (`foremanState = HOLLOW`), gadgets and filters.
 // The most serious open problem wins; PROVEN only when every criterion is proven.
-const SEVERITY = ['hollow', 'rejected', 'stale', 'challenged', 'inconclusive', 'awaiting-merge', 'unverified', 'missing'];
+const SEVERITY = ['hollow', 'rejected', 'challenged', 'stale', 'inconclusive', 'awaiting-merge', 'unverified', 'missing'];
 export const searchState = (contract) => {
   if (!contract || !contract.criteria?.length) return null;
   const r = readiness(contract);

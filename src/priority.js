@@ -17,7 +17,7 @@ const WHY = {
   hollow: [P.fix, "Its test can't fail: it still passed with the promise broken"],
   rejected: [P.next, 'The test fails on the code: the promise isn’t met yet'],
   challenged: [P.next, 'A reviewer challenged the proof'],
-  stale: [P.next, 'Code it depends on changed after the proof'],
+  stale: [P.next, 'The code, the promise or the test changed since the last verdict'],
   'awaiting-merge': [P.wait, 'Proven on a branch; counts once merged'],
   inconclusive: [P.wait, 'Foreman couldn’t confirm its break; run it again'],
   unverified: [P.wait, 'The last proof couldn’t be checked; run it again'],
@@ -25,10 +25,18 @@ const WHY = {
   proven: [P.ok, 'Each promise has a test that passes on the code and failed when Foreman broke the promise'],
 };
 
+const DONE_BUT = {
+  hollow: "its test can't fail",
+  rejected: 'its test fails on the code',
+  challenged: 'a reviewer challenged the proof',
+  stale: 'the proof predates a change',
+  'awaiting-merge': 'the proof is only on a branch',
+};
+
 /** item: { state (lower-case Foreman state), done (Jira status category is Done) }. */
 export const priorityOf = ({ state, done = false }) => {
   const s = String(state || 'missing').toLowerCase();
-  if (done && s !== 'proven') return { ...P.fix, why: 'Closed as Done, but no test that could fail backs it' };
+  if (done && s !== 'proven') return { ...P.fix, why: `Closed as Done, but ${DONE_BUT[s] || 'nothing proves it yet'}` };
   const [p, why] = WHY[s] || WHY.missing;
   return { ...p, why };
 };

@@ -15,6 +15,7 @@ const TILES = [
   { key: 'proven', label: 'Proven', note: 'A test that could fail, and didn’t', good: true, always: true },
   { key: 'hollow', label: 'Hollow', note: 'The test passes even when the promise is broken', bad: true },
   { key: 'rejected', label: 'Rejected', note: 'The test failed on the code', bad: true },
+  { key: 'awaitingMerge', label: 'Awaiting merge', note: 'Proven on a branch, not yet on main' },
   { key: 'stale', label: 'Stale', note: 'Proven before a change it depends on' },
   { key: 'missing', label: 'No proof yet', note: 'Waiting for a test or a run' },
 ];
@@ -143,7 +144,7 @@ const App = () => {
           {open && <Detail issueKey={open} site={site} onClose={() => setOpen(null)} />}
           <Stack space="space.050">
             <Heading size="medium">{data.priorityLine}</Heading>
-            <Text><Em>Foreman orders the list by rules, not by guess: anything Done without a proof that could fail, and any hollow test, comes first; then a proof that fails, was challenged or went stale; then the rest.</Em></Text>
+            <Text><Em>Ordered by rule: Done without proof and hollow tests first, then failing or stale proof, then the rest.</Em></Text>
           </Stack>
           <DynamicTable
             head={{ cells: [

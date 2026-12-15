@@ -68,6 +68,7 @@ export const headline = (row) => {
           ? `This test can't fail: Foreman changed ${m.jsonPath || 'the value'} in the API's answer from ${String(m.from).replace(/^"|"$/g, '')} to ${String(m.to).replace(/^"|"$/g, '')}, and it still passed.`
           : "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
       }
+      if (row.hollow?.mode === 'click') return `This test can't fail: it still passed when Foreman made ${phrase ? `\u201c${phrase}\u201d` : 'the promised button'} do nothing.`;
       return `This test can't fail: it still passed on a page without ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'}.`;
     case 'rejected':
       return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
@@ -81,7 +82,7 @@ export const headline = (row) => {
       return `Passed, and failed when Foreman broke the promise${how ? ` (${how})` : ''}. A test that could fail, and didn't.`;
     }
     case 'stale':
-      return row.evidence?.drift ? `${row.evidence.drift.repo} changed since this was proven. Re-run to prove it on today's code.` : 'Proven for an earlier version of this promise or test. Prove it again.';
+      return row.evidence?.drift ? `${row.evidence.drift.repo} changed since this was proven. Re-run to prove it on today's code.` : row.evidence?.verification?.status === 'verified' ? 'Proven for an earlier version of this promise or test. Prove it again.' : 'The last verdict was for an earlier version of this promise or test. Run the current test to get a new one.';
     case 'missing':
       if (row.proofRule === 'build-green') return row.approvedTest ? 'No proof yet. Re-run starts the approved test in GitHub Actions.' : 'No proof yet. First approve the test that judges this promise.';
       return 'No proof yet.';
@@ -102,9 +103,9 @@ export const headline = (row) => {
 export const nextStep = (row) => {
   const bg = row.proofRule === 'build-green';
   switch (row.state) {
-    case 'hollow': return bg ? 'a person approves a stronger test that checks what the promise says (More, then Approve test). Its next CI run is picked up by itself; Re-run if you don\'t want to wait.' : 'add proof that actually checks the promise.';
+    case 'hollow': return bg ? `approve a test that checks ${quotedPhrase(row.text) ? `\u201c${quotedPhrase(row.text)}\u201d` : 'what the promise says'} (button below). CI then re-checks it by itself.` : 'add proof that actually checks the promise.';
     case 'rejected': return bg ? 'fix the code and push: Foreman picks up the CI run by itself. The test is doing its job.' : 'fix it and add new proof.';
-    case 'stale': return bg && row.approvedTest ? 'Re-run to prove it again.' : 'add fresh proof.';
+    case 'stale': return bg && row.approvedTest ? 'Re-run, or push: the next CI run is picked up by itself.' : 'add fresh proof.';
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
     case 'challenged': return 'add new proof that answers the challenge.';
     case 'awaiting-merge': return 'merge the change: the default branch\'s CI run is picked up by itself.';

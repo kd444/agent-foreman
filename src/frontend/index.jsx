@@ -228,6 +228,8 @@ const TryToFool = ({ row, onClose }) => {
 const primaryOf = (row) => {
   const buildGreen = row.proofRule === 'build-green';
   if (buildGreen && !row.approvedTest) return 'approve';
+  // A hollow test can't be fixed by running it again: the useful move is approving a stronger one.
+  if (buildGreen && row.state === 'hollow') return 'approve';
   if (buildGreen && row.state !== 'proven') return 'rerun';
   if (row.evidence && ['rejected', 'unverified'].includes(row.state)) return 'recheck';
   if (LINKED.includes(row.proofRule) && !row.evidence) return 'linked';
@@ -242,9 +244,10 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
   const [more, setMore] = useState(false);
   const buildGreen = row.proofRule === 'build-green';
   const primary = primaryOf(row);
-  const urgent = !['proven'].includes(row.state);
+  // Rejected and awaiting-merge wait on a push or a merge, which CI brings in by itself: Re-run stays, quietly.
+  const urgent = !['proven', 'rejected', 'awaiting-merge'].includes(row.state) || primary !== 'rerun';
   const ACTIONS = {
-    approve: { label: 'Approve test', run: () => setForm(form === 'approve' ? null : 'approve') },
+    approve: { label: row.state === 'hollow' ? 'Approve a stronger test' : 'Approve test', run: () => setForm(form === 'approve' ? null : 'approve') },
     rerun: { label: `Re-run ${row.id}`, run: () => onRerun(row.id) },
     recheck: { label: 'Re-check', run: () => onRecheck(row.id) },
     linked: { label: 'Check linked work in Jira', run: () => onCheckLinked(row.id) },
@@ -282,7 +285,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
               {row.evidence.drift.to ? ` (now ${row.evidence.drift.to.slice(0, 7)}${row.evidence.drift.message ? `: "${row.evidence.drift.message}"` : ''})` : ''}. <Link href={row.evidence.drift.compareUrl} openNewTab>See what changed</Link>
             </Text>
           )}
-          {ev && <Text><Em>To watch what Foreman did, open Proof Replay (View app actions, then Proof Replay).</Em></Text>}
+          {ev && <Text><Em>See it happen: View app actions, then Proof Replay.</Em></Text>}
         </Stack>
         <Inline space="space.100" shouldWrap alignBlock="center">
           {primary && <Button appearance={urgent ? 'primary' : 'default'} onClick={ACTIONS[primary].run}>{ACTIONS[primary].label}</Button>}
@@ -589,7 +592,9 @@ const App = () => {
           <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'criterion' : 'criteria'} proven</Text>
         </Inline>
         <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
-        <Text><Em>Foreman breaks the app where the ticket&apos;s promise lives. If the agent&apos;s test still passes, the test is hollow and Done is refused.{!r.ready && glance ? ` Still open: ${glance}.` : ''}</Em></Text>
+        <Text><Em>{r.ready
+          ? 'Every promise has a test that passes on the code and failed when Foreman broke the promise.'
+          : `Foreman breaks each promise in the running app; a test that still passes can't close this item.${glance ? ` Still open: ${glance}.` : ''}`}</Em></Text>
       </Stack>
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
