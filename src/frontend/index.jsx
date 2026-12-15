@@ -593,8 +593,8 @@ const App = () => {
         </Inline>
         <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
         <Text><Em>{r.ready
-          ? 'Every promise has a test that passes on the code and failed when Foreman broke the promise.'
-          : `Foreman breaks each promise in the running app; a test that still passes can't close this item.${glance ? ` Still open: ${glance}.` : ''}`}</Em></Text>
+          ? 'Every promise is proven.'
+          : `Foreman breaks each tested promise in the running app; a test that still passes then can't close this item.${glance ? ` Still open: ${glance}.` : ''}`}</Em></Text>
       </Stack>
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />

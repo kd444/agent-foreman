@@ -22,7 +22,7 @@ const WHY = {
   inconclusive: [P.wait, 'Foreman couldn’t confirm its break; run it again'],
   unverified: [P.wait, 'The last proof couldn’t be checked; run it again'],
   missing: [P.wait, 'No proof yet'],
-  proven: [P.ok, 'Each promise has a test that passes on the code and failed when Foreman broke the promise'],
+  proven: [P.ok, 'Every promise is proven'],
 };
 
 const DONE_BUT = {

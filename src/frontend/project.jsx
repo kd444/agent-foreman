@@ -16,7 +16,7 @@ const TILES = [
   { key: 'hollow', label: 'Hollow', note: 'The test passes even when the promise is broken', bad: true },
   { key: 'rejected', label: 'Rejected', note: 'The test failed on the code', bad: true },
   { key: 'awaitingMerge', label: 'Awaiting merge', note: 'Proven on a branch, not yet on main' },
-  { key: 'stale', label: 'Stale', note: 'Proven before a change it depends on' },
+  { key: 'stale', label: 'Stale', note: 'The code, the promise or the test changed since the last verdict' },
   { key: 'missing', label: 'No proof yet', note: 'Waiting for a test or a run' },
 ];
 
