@@ -86,3 +86,15 @@ export const invoke = async (name, payload) => {
 };
 export const view = { theme: { enable: async () => {} } };
 export const router = { open: async (u) => window.open(u, '_blank') };
+
+// Preview only: foremanPreview.approve() in the console plays the panel approving a better test for C2.
+const heard = [];
+export const events = { on: async (name, fn) => { heard.push([name, fn]); return { unsubscribe() {} }; }, emit: async (name) => heard.forEach(([n, fn]) => n === name && fn()) };
+window.foremanPreview = {
+  approve: () => {
+    Object.assign(ROWS[1], { state: 'proven', verificationReason: null, evidence: vd('verified', { counterTakes: takes('failure', 'failure') }) });
+    REPLAYS.C2 = { ...REPLAYS.C2, verdict: 'PROVEN', deciding: null, attacks: REPLAYS.C2.attacks.map((a) => ({ ...a, result: 'caught', why: null })) };
+    FRAMES.C2 = { real: CHECKOUT.real, attacked: null }; // the only sample recording is the hollow one
+    return events.emit('foreman-contract-changed');
+  },
+};

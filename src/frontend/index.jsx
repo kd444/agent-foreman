@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, CodeBlock, ProgressBar, Heading, Strike,
 } from '@forge/react';
-import { invoke as bridgeInvoke } from '@forge/bridge';
+import { invoke as bridgeInvoke, events } from '@forge/bridge';
+import { announce } from './changed.js';
 import { withRetry } from './retry.js';
 import { pageStoodStill } from '../promiseCheck.js';
 import { afterApproval, STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
@@ -574,18 +575,20 @@ const App = () => {
   const [msg, setMsg] = useState(null);
   const [live, setLive] = useState(null);
   const load = () => invoke('getContract').then(setData);
+  // After anything that may have changed a verdict: reload, and tell Proof Replay and the sidebar.
+  const refreshAll = () => { announce(events); return load(); };
   useEffect(() => {
     load();
   }, []);
   const recheck = async (criterionId) => {
     const r = await invoke('reverify', { criterionId });
     setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
-    load();
+    refreshAll();
   };
   const checkLinked = async (criterionId) => {
     const r = await invoke('submitEvidence', { criterionId, url: '', text: '' });
     setMsg(r.error ? { ok: false, text: r.error } : { ok: r.verification.status === 'verified', text: `${criterionId}: ${r.verification.status} - ${r.verification.reason}` });
-    load();
+    refreshAll();
   };
   const checkDeps = async () => {
     const r = await invoke('checkDependencies');
@@ -598,7 +601,7 @@ const App = () => {
         ? { ok: false, text: `Changed since proof: ${changed.map((f) => `${f.id} (${f.drift.repo}@${(f.drift.to || '').slice(0, 7)})`).join(', ')}. Re-run to prove it again.` }
         : errors.length ? { ok: false, text: `Couldn't check: ${errors.map((f) => f.error).join('; ')}` } : { ok: true, text: 'No changes in the repos these criteria depend on since they were proven.' });
     }
-    load();
+    refreshAll();
   };
   const rerun = async (criterionId) => {
     const r = await invoke('rerunCriterion', { criterionId });
@@ -608,7 +611,7 @@ const App = () => {
     }
     setMsg(null);
     setLive({ criterionId, ref: r.ref, only: r.onlyTest || null, phase: 'queued', runUrl: null, startedAt: Date.now() });
-    load();
+    refreshAll();
   };
   // Follow a live Foreman Verify run until it finishes, then show its verdict (the panel reloads).
   useEffect(() => {
@@ -625,10 +628,10 @@ const App = () => {
           ? { ok: v.status === 'verified', text: `${live.criterionId}: fresh Foreman Verify run finished. ${v.status} - ${v.reason}` }
           : { ok: false, text: s.error || 'The run finished, but Foreman could not record it.' });
         setLive({ ...live, phase: 'done', runUrl: s.runUrl });
-        load();
+        refreshAll();
       } else if (s.phase === 'none') {
         setLive({ ...live, phase: 'done' });
-        load();
+        refreshAll();
       } else {
         setLive({ ...live, phase: s.phase, runUrl: s.runUrl || live.runUrl });
       }
@@ -643,7 +646,7 @@ const App = () => {
     }
   }, [data]);
   if (!data) return <Text>Loading Done Contract...</Text>;
-  if (!data.contract) return <CreateContract data={data} reload={load} />;
+  if (!data.contract) return <CreateContract data={data} reload={refreshAll} />;
   const r = data.readiness;
   const glance = blockerGlance(data.rows);
   return (
@@ -658,9 +661,9 @@ const App = () => {
           ? r.total ? 'Every promise is proven.' : 'Nothing left to prove here: a person ruled that newer work replaced what this item promised.'
           : `Foreman breaks each tested promise in the running app; a test that still passes then can't close this item.${glance ? ` Still open: ${glance}.` : ''}`}</Em></Text>
       </Stack>
-      {r.breaks?.length > 0 && <BrokenPromises breaks={r.breaks} onDone={load} />}
+      {r.breaks?.length > 0 && <BrokenPromises breaks={r.breaks} onDone={refreshAll} />}
       {data.rows.map((row) => (
-        <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
+        <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={refreshAll} />
       ))}
       {live && !['done'].includes(live.phase) && (
         <SectionMessage appearance={live.phase === 'lost' || live.phase === 'timeout' ? 'warning' : 'information'} title={`Re-running ${live.criterionId} in GitHub Actions`}>
@@ -677,12 +680,12 @@ const App = () => {
       <Activity items={data.activity} />
       <Inline space="space.100" shouldWrap>
         <Button appearance="subtle" onClick={() => setPanel(panel === 'more' ? null : 'more')}>{panel ? 'Less' : 'More for this work item'}</Button>
-        {panel && <Button appearance="subtle" onClick={load}>Refresh</Button>}
+        {panel && <Button appearance="subtle" onClick={refreshAll}>Refresh</Button>}
         {panel && <Button appearance="subtle" onClick={() => setPanel(panel === 'proof' ? 'more' : 'proof')}>Add proof by URL</Button>}
         {panel && <Button appearance="subtle" onClick={() => setPanel(panel === 'edit' ? 'more' : 'edit')}>Edit criteria</Button>}
       </Inline>
-      {panel === 'proof' && <ProofForm rows={data.rows} onDone={load} />}
-      {panel === 'edit' && <EditForm rows={data.rows} onDone={load} />}
+      {panel === 'proof' && <ProofForm rows={data.rows} onDone={refreshAll} />}
+      {panel === 'edit' && <EditForm rows={data.rows} onDone={refreshAll} />}
     </Stack>
   );
 };
