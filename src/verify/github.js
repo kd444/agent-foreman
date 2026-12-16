@@ -3,6 +3,7 @@
 import { makeGh, ghTrouble } from './gh.js';
 import { criterionHash } from './hash.js';
 import { negativePromise } from '../promiseCheck.js';
+import { EARLIER_JOB_RE, findBroken, breakName } from '../brokenPromise.js';
 
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
 const RUN_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)(?:[/?#].*)?$/i;
@@ -36,6 +37,9 @@ export const extractCounterTakes = (log) => {
     const d = raw.match(/FOREMAN-DEPENDS: ([\w.-]+\/[\w.-]+)@([0-9a-f]{40})\s*$/);
     if (d) out.push({ kind: 'depends', repo: d[1], sha: d[2] });
     // What the mutated-response counter-take changed (foreman/counter-take.mjs api).
+    // The approved version of an edited test, and the file it was (job "earlier").
+    const e = raw.match(/FOREMAN-EARLIER: (C\d+) (tests\/foreman\/\S+) blob=([0-9a-f]{40})\s*$/);
+    if (e) out.push({ kind: 'earlier', path: e[2], blobSha: e[3] });
     const a = raw.match(/FOREMAN-API-MUTATION: (C\d+|criterion) (GET|POST|PUT|PATCH|DELETE) (\S+) (\$\S+) (.+) -> (.+?)\s*$/);
     if (a) out.push({ kind: 'api-mutation', method: a[2], path: a[3], jsonPath: a[4], from: a[5].slice(0, 80), to: a[6].slice(0, 80) });
   }
@@ -234,7 +238,25 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   // Two files may differ from the default branch: a "Try to fool Foreman" trial's test, and the
   // approved test itself, which the next check pins to the exact version a person approved.
   const siblings = new Set((cmp.added || []).filter((f) => f !== approval.path));
-  const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && f !== approval.path && !siblings.has(f) && PROTECTED_PATHS.some((re) => re.test(f)));
+  // An earlier work item's test this change edited. Its approved version ran against this code
+  // (src/brokenPromise.js): a failure names that work item, and a person's ruling settles the edit.
+  let edited = { broken: [], settled: [] };
+  if (outcome === 'success' && ctx.promises && (ctx.openBreaks?.length || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
+    const logOf = async (j, pick) => {
+      if (!gh.authenticated || !j.id) return null;
+      const r = await gh.get(`${base}/actions/jobs/${j.id}/logs`, { raw: true, ttlSec: 3600, pick }).catch(() => null);
+      return r?.status === 200 ? r.body : null;
+    };
+    edited = await findBroken({
+      issueKey: ctx.issueKey, jobs, promises: await ctx.promises(`${owner}/${repo}`), rulings: ctx.rulings, open: ctx.openBreaks,
+      readRan: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.takes.find((l) => l.kind === 'earlier') || null,
+      summaryOf: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.failure?.summary || null,
+      blobAt: async (p) => (await gh.get(`${base}/contents/${p}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents })).body?.sha || null,
+    });
+    details.broken = edited.broken;
+  }
+  const explained = new Set([...edited.settled, ...edited.broken.map((b) => b.path)]);
+  const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && f !== approval.path && !siblings.has(f) && !explained.has(f) && PROTECTED_PATHS.some((re) => re.test(f)));
   if (touched.length) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${touched.slice(0, 3).join(', ')}`);
 
   // Tamper check 2: the test file at the run's commit is the approved one for this criterion version.
@@ -245,9 +267,14 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const trouble = headerTrouble(source, criterion);
   Object.assign(details, { testBlobAtRun: fileRes.body.sha, approvedTestHash: approval.blobSha });
   if (trouble) return done('rejected', trouble);
-  const imported = [...siblings].find((f) => source.includes(f.split('/').pop().replace(/\.[cm]?[jt]s$/, '')));
+  const imported = [...siblings, ...explained].find((f) => f !== approval.path && source.includes(f.split('/').pop().replace(/\.[cm]?[jt]s$/, '')));
   if (imported) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${imported} (the approved test uses it)`);
   if (fileRes.body.sha !== approval.blobSha) return done('rejected', 'Test file at the run\'s commit differs from the approved test');
+
+  if (edited.broken.length) {
+    const [b] = edited.broken;
+    return done('rejected', `BREAKS ${breakName(b)}${edited.broken.length > 1 ? ` and ${edited.broken.length - 1} more` : ''}: its approved test fails on this code${b.failure ? ` (${b.failure})` : ''}`);
+  }
 
   details.behindBy = cmp.behind_by;
   details.defaultBranch = defaultBranch;

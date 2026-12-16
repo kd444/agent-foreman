@@ -1,4 +1,5 @@
 // Pure Done Contract logic (no Forge imports) so it can be unit-tested with node:test.
+import { openBreaks, breakGateMessage, breakName, replacedBy } from './brokenPromise.js';
 
 export const PROOF_RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text', 'linked-pr-merged', 'linked-build-green'];
 // Rules whose proof is read from Jira's own links, so no URL or text is needed.
@@ -99,7 +100,10 @@ export const readiness = (contract) => {
   const challenged = [];
   const awaitingMerge = [];
   const inconclusive = [];
-  for (const c of contract.criteria) {
+  // A promise a person ruled was replaced by a newer work item no longer has to be proven here.
+  const live = contract.criteria.filter((c) => !replacedBy(c));
+  const breaks = openBreaks(contract);
+  for (const c of live) {
     const ch = activeChallenge(c);
     if (ch) {
       challenged.push({ id: c.id, text: c.text, reason: ch.reason || null });
@@ -123,11 +127,11 @@ export const readiness = (contract) => {
     + awaitingMerge.length + inconclusive.length;
   return {
     hasContract: true,
-    ready: blocked === 0,
-    verified: blocked === 0 && contract.criteria.length > 0,
+    ready: blocked === 0 && !breaks.length,
+    verified: blocked === 0 && !breaks.length && live.length > 0,
     version: contract.version,
-    total: contract.criteria.length,
-    proven: contract.criteria.length - blocked,
+    total: live.length,
+    proven: live.length - blocked,
     missing,
     stale,
     rejected,
@@ -136,6 +140,8 @@ export const readiness = (contract) => {
     challenged,
     awaitingMerge,
     inconclusive,
+    // Earlier work items' promises this one breaks, waiting for a person (src/brokenPromise.js).
+    ...(breaks.length ? { breaks } : {}),
   };
 };
 
@@ -144,6 +150,7 @@ export const summarize = (issueKey, r) => {
   if (!r.hasContract) return `${issueKey} has no Done Contract, so Foreman isn't gating it and nothing about it is verified.`;
   if (r.ready) return `${issueKey} is ready for Done: ${r.proven} of ${r.total} criteria proven.`;
   const parts = [
+    ...((r.breaks || []).length ? [`breaks ${r.breaks.map(breakName).join(', ')}`] : []),
     `${r.missing.length} missing`,
     `${r.stale.length} stale`,
     `${r.rejected.length} rejected`,
@@ -158,6 +165,7 @@ export const summarize = (issueKey, r) => {
 
 // Short gate message. Jira's "Transition failed" flag truncates long text, so stay under ~150 chars.
 export const gateMessage = (r, maxLen = 150) => {
+  if (r.breaks?.length) return breakGateMessage(r.breaks, maxLen);
   const items = [
     ...r.missing.map((c) => `${c.id} (no proof)`),
     ...r.stale.map((c) => `${c.id} (stale)`),
@@ -212,12 +220,14 @@ export const searchState = (contract) => {
   if (!contract || !contract.criteria?.length) return null;
   const r = readiness(contract);
   const states = contract.criteria.map((c) => criterionState(c, contract.evidence?.[c.id]));
-  const worst = SEVERITY.find((s) => states.includes(s));
+  const replaced = contract.criteria.map((c) => Boolean(replacedBy(c)));
+  const live = states.filter((_, i) => !replaced[i]);
+  const worst = SEVERITY.find((s) => live.includes(s)) || (r.breaks?.length ? 'rejected' : null);
   return {
-    state: worst ? worst.toUpperCase() : 'PROVEN',
+    state: worst ? worst.toUpperCase() : live.length ? 'PROVEN' : 'REPLACED',
     proven: r.proven,
     total: r.total,
-    criteria: contract.criteria.map((c, i) => `${c.id}:${states[i].toUpperCase()}`),
+    criteria: contract.criteria.map((c, i) => `${c.id}:${replaced[i] ? 'REPLACED' : states[i].toUpperCase()}`),
     updated: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   };
 };

@@ -3,6 +3,7 @@
 // Approving a test is never offered: only a human does that, in the Done Contract panel.
 import { criterionState, activeChallenge, testChangedSince, verificationReason } from './verdicts.js';
 import { lineFor } from './replay/view.js';
+import { breakName, replacedBy } from './brokenPromise.js';
 import { clickTargets, pageStoodStill } from './promiseCheck.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
@@ -101,6 +102,19 @@ export const adviseCriterion = (criterion, evidence) => {
     // Not every rejection is a failing test: say which kind it is, so an agent doesn't "fix" code
     // that isn't broken.
     const why = String(verificationReason(criterion, evidence) || '');
+    if (d.broken?.length) {
+      const names = d.broken.map((b) => `${breakName(b)}${b.text ? ` ("${b.text}")` : ''}`).join('; ');
+      const bug = d.broken.some((b) => b.bug);
+      return {
+        ...base,
+        reasonCode: 'BREAKS_EARLIER_PROMISE',
+        fixHint: bug
+          ? `A person ruled this is a bug: your change breaks ${names}. Keep that promise working, restore its test exactly as it is on the default branch, and push.`
+          : `Your change breaks a promise another work item made: ${names}. Editing its test doesn't settle it. If the promise should still hold, fix the code, restore that test as it is on the default branch, and push. If your task really replaces it, stop and tell the person: only they can rule "The promise changed", in this item's Done Contract panel in Jira.`,
+        breaks: d.broken.map((b) => ({ issueKey: b.issueKey, criterionId: b.criterionId, text: b.text || null, test: b.path, failure: b.failure || null })),
+        allowedNextTools: next('request-rerun', 'rerun-status'),
+      };
+    }
     if (/differs from the approved test|does not exist at the run's commit/.test(why)) {
       return { ...base, reasonCode: 'TEST_NOT_APPROVED', fixHint: `The test in that run isn't the approved version (${why}). A person approves this version in the Jira Done Contract panel (Approve test, with your branch); then call request-rerun. Agents cannot approve tests.`, allowedNextTools: next('get-contract') };
     }
@@ -128,4 +142,4 @@ export const adviseCriterion = (criterion, evidence) => {
 
 /** Advice for every criterion that isn't proven yet. */
 export const adviseContract = (contract) =>
-  (contract?.criteria || []).map((c) => adviseCriterion(c, contract.evidence?.[c.id])).filter((a) => a.reasonCode !== 'PROVEN');
+  (contract?.criteria || []).filter((c) => !replacedBy(c)).map((c) => adviseCriterion(c, contract.evidence?.[c.id])).filter((a) => a.reasonCode !== 'PROVEN');

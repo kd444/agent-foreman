@@ -76,6 +76,8 @@ export const pickRun = (runs, { issueKey, criterionId, defaultBranch, ev = null,
  */
 export const shouldAdopt = (current, next, run = null) => {
   if (!next) return false;
+  // It breaks an earlier work item's promise: always news, whatever this item had before.
+  if (next.status === 'rejected' && String(next.reason || '').startsWith('BREAKS ')) return true;
   // Proven on a branch and waiting for its merge: a run elsewhere that isn't PROVEN is not news
   // (main without the fix still fails); only the merged proof, or the same branch again, replaces it.
   const waitingOn = current?.status === 'awaiting-merge' ? current.details?.branch : null;

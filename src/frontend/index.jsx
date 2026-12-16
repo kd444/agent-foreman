@@ -248,8 +248,45 @@ const TryToFool = ({ row, onClose }) => {
 };
 
 // The one thing to do next for this criterion, or null when nothing is needed.
+// This change fails a test an earlier work item had approved. A person says which of the two is wrong.
+const BrokenPromises = ({ breaks, onDone }) => {
+  const [busy, setBusy] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const rule = async (b, decision) => {
+    setBusy(`${b.issueKey}${b.criterionId}${decision}`);
+    const r = await invoke('ruleOnBreak', { earlierKey: b.issueKey, earlierCriterionId: b.criterionId, decision });
+    setBusy(null);
+    setMsg(r.error ? { ok: false, text: r.error } : null);
+    if (!r.error) onDone();
+  };
+  return (
+    <Stack space="space.100">
+      {breaks.map((b) => (
+        <SectionMessage key={`${b.issueKey}${b.criterionId}${b.blobSha}`} appearance="error" title={`This breaks a promise ${b.issueKey} made`}>
+          <Stack space="space.100">
+            {b.text ? <Text><Strong>{b.text}</Strong></Text> : <Text>Open {b.issueKey} to read it.</Text>}
+            {b.approvedBy && <Inline space="space.050" alignBlock="center" shouldWrap><Text>Approved by</Text><User accountId={b.approvedBy} /><Text>{ago(b.approvedAt)}</Text></Inline>}
+            <Text>This change edited that promise's test, so CI went green. Foreman ran the approved version on the new code and it failed{b.failure ? `: ${b.failure}` : ''}.</Text>
+            {b.bug
+              ? <Text><Strong>Ruled a bug {ago(b.bug.at)}.</Strong> Done opens once {b.issueKey}'s approved test passes again.</Text>
+              : <Text>Which one is wrong?</Text>}
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              {!b.bug && <Button appearance="primary" isDisabled={Boolean(busy)} onClick={() => rule(b, 'bug')}>It's a bug</Button>}
+              <Button isDisabled={Boolean(busy)} onClick={() => rule(b, 'changed')}>The promise changed</Button>
+              <Link href={`/browse/${b.issueKey}`} openNewTab>{`Open ${b.issueKey}`}</Link>
+              {b.jobUrl && <Link href={b.jobUrl} openNewTab>See the failing run</Link>}
+            </Inline>
+          </Stack>
+        </SectionMessage>
+      ))}
+      <Result msg={msg} />
+    </Stack>
+  );
+};
+
 const primaryOf = (row) => {
   const buildGreen = row.proofRule === 'build-green';
+  if (row.replacedBy || row.broken?.length) return null;
   if (buildGreen && !row.approvedTest) return 'approve';
   // A hollow test can't be fixed by running it again: the useful move is approving a stronger one.
   if (buildGreen && row.state === 'hollow') return 'approve';
@@ -262,7 +299,7 @@ const primaryOf = (row) => {
 
 const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload }) => {
   const ev = row.evidence;
-  const st = STATE[row.state] || STATE.unverified;
+  const st = row.replacedBy ? { label: 'REPLACED', appearance: 'default' } : STATE[row.state] || STATE.unverified;
   const [form, setForm] = useState(null); // 'approve' | 'challenge' | 'fool' | 'details' | null
   const [more, setMore] = useState(false);
   const buildGreen = row.proofRule === 'build-green';
@@ -299,8 +336,10 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
           </Stack>
         ) : <Heading size="small">{row.text}</Heading>}
         <Stack space="space.050">
-          <Text>{headline(row)}</Text>
-          {nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
+          {row.replacedBy
+            ? <Inline space="space.050" alignBlock="center" shouldWrap><Text>Replaced by</Text><Link href={`/browse/${row.replacedBy.issueKey}`} openNewTab>{row.replacedBy.issueKey}</Link><Text>{`${ago(row.replacedBy.at)}: the promise changed, ruled by`}</Text>{row.replacedBy.by ? <User accountId={row.replacedBy.by} /> : <Text>a person</Text>}</Inline>
+            : <Text>{headline(row)}</Text>}
+          {!row.replacedBy && nextStep(row) && <Text><Strong>Next:</Strong> {nextStep(row)}</Text>}
           {ev?.actor?.via === 'ci' && <Text><Em>{`Picked up from CI by itself ${ago(ev.at)}: nobody pressed Re-run.`}</Em></Text>}
           {row.evidence?.drift && (
             <Text>
@@ -486,7 +525,7 @@ const EditForm = ({ rows, onDone }) => {
 };
 
 const blockerGlance = (rows = []) => {
-  const bad = rows.filter((r) => r.state && r.state !== 'proven');
+  const bad = rows.filter((r) => r.state && r.state !== 'proven' && !r.replacedBy);
   if (!bad.length) return null;
   return bad.slice(0, 4).map((r) => {
     // Only rejected/unverified rows have a check reason that explains the block; for the rest
@@ -619,6 +658,7 @@ const App = () => {
           ? 'Every promise is proven.'
           : `Foreman breaks each tested promise in the running app; a test that still passes then can't close this item.${glance ? ` Still open: ${glance}.` : ''}`}</Em></Text>
       </Stack>
+      {r.breaks?.length > 0 && <BrokenPromises breaks={r.breaks} onDone={load} />}
       {data.rows.map((row) => (
         <Criterion key={row.id} row={row} onRecheck={recheck} onCheckLinked={checkLinked} onRerun={rerun} onCheckDeps={checkDeps} reload={load} />
       ))}

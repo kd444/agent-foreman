@@ -5,7 +5,8 @@ import { verifyEvidence } from './verify/index.js';
 import { fetchTestForApproval, currentApproval, checkCandidateTest } from './verify/github.js';
 import { dispatchForemanVerify, findDispatchedRun } from './verify/dispatch.js';
 import { checkCriterionDrift, checkOwnRepoDrift, driftReason } from './drift.js';
-import { statusCategoryOf, addAppComment } from './jira.js';
+import { statusCategoryOf, addAppComment, relateIssues } from './jira.js';
+import { promisesInForce, openBreaks, replacedBy, breakName } from './brokenPromise.js';
 import { startTrial, trialStatus, TRIAL_REPO } from './trials.js';
 import { recordEvent } from './passport.js';
 import { githubToken, isDemoRepo } from './githubToken.js';
@@ -105,9 +106,15 @@ const repoOfUrl = (url) => (String(url || '').match(/github\.com\/([\w.-]+\/[\w.
 let storedRuns = null;
 export const storedRunsFetch = () => withStoredRuns(fetch, storedRuns || (storedRuns = unpackRecordings(storedPacked)));
 
-const runCheck = async (criterion, { url, text }, opts = {}) => {
+const runCheck = async (contract, criterion, { url, text }, opts = {}) => {
   const sf = storedRunsFetch();
-  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, { criterion });
+  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, {
+    criterion,
+    issueKey: contract.issueKey,
+    promises: async (repo) => promisesInForce(await allContracts(), repo, contract.issueKey),
+    rulings: contract.rulings || [],
+    openBreaks: openBreaks(contract),
+  });
   const stored = sf.stored();
   return stored ? { ...v, stored: { recordedAt: stored.recordedAt } } : v;
 };
@@ -126,6 +133,13 @@ export const recordTestimony = async (issueKey, criterionId, raw, actor) => {
   return t;
 };
 
+// Kept on the contract, not only in one criterion's proof, so newer proof that never tried the
+// earlier test can't make a broken promise disappear.
+const noteBreaks = (contract, verification) => {
+  const broken = verification?.details?.broken;
+  if (Array.isArray(broken)) contract.breaks = broken;
+};
+
 export const addEvidence = async (issueKey, criterionId, { url, text }, actor, opts = {}) => {
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
@@ -133,7 +147,8 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   if (!criterion) return { error: `Criterion ${criterionId} not found. Valid ids: ${contract.criteria.map((c) => c.id).join(', ')}` };
   if (!url && !text && !URL_LESS_RULES.includes(ruleOf(criterion))) return { error: 'Provide evidenceUrl or evidenceText.' };
   // The CI sweep has already checked this run (src/ciSweep.js): don't call GitHub twice.
-  const verification = opts.verification || await runCheck(criterion, { url, text }, opts);
+  const verification = opts.verification || await runCheck(contract, criterion, { url, text }, opts);
+  noteBreaks(contract, verification);
   const now = new Date().toISOString();
   contract.evidence[criterionId] = {
     url: url || null,
@@ -155,6 +170,52 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   // 30-day artifact expiry, so every build-green verdict with a run is indexed, not just proven ones.
   if (ruleOf(criterion) === 'build-green' && verification.details?.runId) await indexDependencies(contract.issueKey);
   return { ok: true, criterionId, criterionVersion: criterion.version, at: now, verification, readiness: readiness(contract) };
+};
+
+/**
+ * A person's ruling on a broken promise. 'bug': this work item stays blocked until a run where the
+ * earlier test passes. 'changed': the earlier promise is replaced by this item, and both say so.
+ * Only the panel calls this (src/resolvers/index.js): agents over MCP or Rovo can't rule.
+ */
+export const ruleOnBreak = async (issueKey, { earlierKey, criterionId, decision }, actor) => {
+  if (!['bug', 'changed'].includes(decision)) return { error: 'Choose "It\'s a bug" or "The promise changed".' };
+  const contract = await loadContract(issueKey);
+  if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
+  const b = openBreaks(contract).find((x) => x.issueKey === earlierKey && x.criterionId === criterionId);
+  if (!b) return { error: 'This was already decided, or a newer run fixed it. Reload the panel.' };
+  const now = new Date().toISOString();
+  const by = actor?.accountId || null;
+  if (decision === 'bug') {
+    const mark = (x) => (x.hash12 === b.hash12 && x.blobSha === b.blobSha ? { ...x, bug: { by, at: now } } : x);
+    contract.breaks = contract.breaks.map(mark);
+    for (const ev of Object.values(contract.evidence)) if (ev.verification?.details?.broken) ev.verification.details.broken = ev.verification.details.broken.map(mark);
+    contract.history.push({ at: now, actor, event: 'break-ruled-bug', earlier: breakName(b) });
+    await saveContract(contract);
+    await addAppComment(issueKey, `Agent Foreman: ruled a bug. This change breaks ${breakName(b)}${b.text ? `: “${b.text}”` : ''}. Done stays blocked until ${b.issueKey}'s approved test passes again.`).catch(() => false);
+    return { ok: true, decision, readiness: readiness(contract) };
+  }
+  const policy = (await loadSettings()).policy;
+  const conflict = Object.values(contract.evidence).map((ev) => approverConflict(ev, actor, policy)).find(Boolean);
+  if (conflict) return { error: 'You (or your agent) submitted this item\'s proof, so someone else must rule that the earlier promise changed.', refused: true, reasonCode: 'SAME_PERSON' };
+  const older = await loadContract(b.issueKey);
+  const promise = older?.criteria.find((c) => c.id === b.criterionId);
+  if (promise?.approvedTest?.blobSha !== b.blobSha || promise.approvedTest.criterionVersion !== promise.version) return { error: `${breakName(b)} changed since this run. Press Re-check first.` };
+  promise.replacedBy = { issueKey: contract.issueKey, by, at: now, criterionVersion: promise.version };
+  older.history.push({ at: now, actor, event: 'promise-replaced', criterionId: promise.id, by: contract.issueKey });
+  contract.rulings = [...(contract.rulings || []), { decision, issueKey: b.issueKey, criterionId: b.criterionId, hash12: b.hash12, blobSha: b.blobSha, path: b.path, by, at: now }];
+  contract.history.push({ at: now, actor, event: 'break-ruled-changed', earlier: breakName(b) });
+  // The new item first: if the second save fails, the older promise still stands and shows as in force.
+  await saveContract(contract);
+  await saveContract(older);
+  await Promise.all([
+    relateIssues(contract.issueKey, b.issueKey),
+    addAppComment(b.issueKey, `Agent Foreman: ${b.criterionId} of this item (“${promise.text}”) was replaced by ${contract.issueKey}. A person ruled that the promise changed.`),
+  ].map((p) => p.catch(() => false)));
+  // With the ruling recorded, the same run can be judged on its own merits.
+  for (const c of contract.criteria) {
+    if (contract.evidence[c.id]?.verification?.details?.broken?.length) await reverifyEvidence(issueKey, c.id, actor);
+  }
+  return { ok: true, decision, readiness: readiness(await loadContract(issueKey)) };
 };
 
 // Human reviewer challenges a criterion's current proof (or lack of it). Blocks Done until new verified proof.
@@ -258,8 +319,9 @@ export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) 
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   const ev = contract.evidence[criterionId];
   if (!criterion || !ev) return { error: `No evidence on ${criterionId} to re-check.` };
-  const verification = await runCheck(criterion, ev, opts);
+  const verification = await runCheck(contract, criterion, ev, opts);
   ev.verification = verification;
+  noteBreaks(contract, verification);
   contract.history.push({ at: verification.checkedAt, actor, event: 'reverified', criterionId, verification: verification.status, run: runNote(verification) });
   await saveContract(contract);
   return { ok: true, criterionId, verification, readiness: readiness(contract) };
@@ -401,6 +463,7 @@ export const checkDependencies = async (issueKey, actor, given = null) => {
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const found = [];
   for (const c of contract.criteria) {
+    if (replacedBy(c)) continue; // A newer work item took this promise over: later changes aren't news here.
     const ev = contract.evidence[c.id];
     const ownRepo = ruleOf(c) === 'build-green' ? ev?.verification?.details?.repo || null : null;
     if ((!c.dependsOn?.length && !ownRepo) || !ev) continue;
@@ -583,7 +646,7 @@ const ciDeps = {
     if (runs.status !== 200) return { error: `Couldn't list Foreman Verify runs on ${repo} (${runs.status})` };
     return { defaultBranch, runs: runs.body.workflow_runs || [] };
   },
-  check: (contract, criterion, url) => runCheck(criterion, { url }),
+  check: (contract, criterion, url) => runCheck(contract, criterion, { url }),
   adopt: async (issueKey, criterionId, url, verification, prev) => {
     // Someone may have added proof while this sweep ran: never overwrite newer evidence.
     const fresh = await loadContract(issueKey);
