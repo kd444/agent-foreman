@@ -9,7 +9,7 @@ const stubs = {
     const q = (pre) => ({ where: (_k, w) => q(w), limit: () => q(pre), cursor: () => q(pre), getMany: async () => ({ results: [...m].filter(([k]) => k.startsWith(pre)).map(([key, value]) => ({ key, value: structuredClone(value) })) }) });
     export const kvs = { get: async (k) => structuredClone(m.get(k)), set: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => { m.delete(k); }, query: () => q('') };
     export const WhereConditions = { beginsWith: (p) => p };`,
-  '@forge/api': `const call = (as) => ({ requestJira: async (path, o = {}) => { globalThis.__jira.push({ as, path, method: o.method || 'GET', body: o.body || '' }); return { status: 201, json: async () => ({}), text: async () => '' }; } });
+  '@forge/api': `const call = (as) => ({ requestJira: async (path, o = {}) => { globalThis.__jira.push({ as, path, method: o.method || 'GET', body: o.body || '' }); return { status: String(path).includes('/search/') ? 200 : 201, json: async () => ({}), text: async () => '' }; } });
     export const route = (s, ...v) => s.reduce((a, x, i) => a + x + (v[i] ?? ''), '');
     export const assumeTrustedRoute = (x) => x; export const getAppContext = () => ({});
     export const fetch = async () => { throw new Error('offline'); };
@@ -92,4 +92,10 @@ test('a fully replaced item never reads as proven, anywhere', async () => {
   assert.equal(statusFor(old).status.value.label, 'REPLACED');
   assert.equal(proofLabel(searchState(old)), 'REPLACED · C1');
   assert.match(summarize('FMN-1', readiness(old)), /Nothing about it is verified/);
+});
+
+test('an agent asking about a project it cannot see is never told everything is proven', async () => {
+  const { findUnproven } = await import('../src/actions.js');
+  const r = await findUnproven({ projectKey: 'NOPE' }, {});
+  assert.match(r.summary, /nothing there is proven/);
 });

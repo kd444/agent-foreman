@@ -250,6 +250,11 @@ const NEXT = {
   'AWAITING-MERGE': 'Merge the change: the default branch\'s CI run is picked up by itself.',
   INCONCLUSIVE: 'request-rerun; Foreman could not confirm its attack broke the app.',
 };
+const hasContracts = async (projectKey) => {
+  const jql = `project = "${projectKey}" AND foremanState is not EMPTY`;
+  const res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary&maxResults=1`, { headers: { Accept: 'application/json' } });
+  return res.status === 200 && ((await res.json()).issues || []).length > 0;
+};
 export const findUnproven = async (payload, context) => {
   logCall('find-unproven', payload, context);
   const projectKey = String(payload?.projectKey || '').trim().toUpperCase();
@@ -261,7 +266,7 @@ export const findUnproven = async (payload, context) => {
   const { demo } = await loadPassport().catch(() => ({ demo: null }));
   const current = new Set(Object.values(demo?.roles || {}).filter(Boolean));
   const oldDemo = (i) => demo && String(i.fields?.summary || '').startsWith('[Foreman demo]') && !current.has(i.key);
-  const items = ((await res.json()).issues || []).filter((i) => !oldDemo(i)).map((i) => {
+  const items = ((await res.json()).issues || []).filter((i) => !oldDemo(i) && i.properties?.foreman?.state !== 'REPLACED').map((i) => {
     const p = i.properties?.foreman || {};
     const state = String(p.state || 'MISSING').toUpperCase();
     const done = i.fields?.status?.statusCategory?.key === 'done';
@@ -277,6 +282,8 @@ export const findUnproven = async (payload, context) => {
       priority: (({ label, why }) => ({ label, why }))(priorityOf({ state: state === 'MISSING' ? 'missing' : state.toLowerCase(), done })),
     };
   });
+  // Nothing found is only good news if there is something to prove that this person can see.
+  const anyContract = items.length > 0 || await hasContracts(projectKey);
   items.sort((a, b) => (b.doneButNotProven - a.doneButNotProven) || ((STATE_RANK[a.state] ?? 9) - (STATE_RANK[b.state] ?? 9)));
   const ordered = byPriority(items, (i) => priorityOf({ state: i.state.toLowerCase(), done: i.doneButNotProven }));
   items.splice(0, items.length, ...ordered);
@@ -285,7 +292,9 @@ export const findUnproven = async (payload, context) => {
     projectKey,
     summary: items.length
       ? `${items.length} work item${items.length === 1 ? '' : 's'} in ${projectKey} not proven${flagged ? `, ${flagged} already Done` : ''}.`
-      : `Every work item with a Done Contract in ${projectKey} is proven.`,
+      : anyContract
+        ? `Nothing left to prove in ${projectKey}: no work item you can see has an unproven Done Contract.`
+        : `No work item with a Done Contract in ${projectKey} that you can see, so nothing there is proven. Check the project key and your Jira access.`,
     items,
   };
 };
