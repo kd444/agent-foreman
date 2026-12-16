@@ -73,6 +73,15 @@ const ApproveTest = ({ row, onDone, onClose }) => {
     setMsg({ ok: true, text: `${approved} ${afterApproval(ci)}` });
     return onDone();
   };
+  // Approved and looked up: fold the form away, so the new verdict right above it is what people see.
+  if (msg?.ok && !busy) {
+    return (
+      <Stack space="space.100">
+        <Result msg={msg} />
+        <Inline><Button appearance="subtle" onClick={onClose}>Close</Button></Inline>
+      </Stack>
+    );
+  }
   return (
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">

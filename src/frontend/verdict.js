@@ -73,7 +73,7 @@ export const headline = (row) => {
     case 'rejected':
       return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
     case 'proven': {
-      const takes = (row.evidence?.verification?.details?.counterTakes || []).filter((c) => !c.conclusion || c.conclusion === 'success').map((c) => c.mode);
+      const takes = (row.evidence?.verification?.details?.counterTakes || []).filter((c) => c.conclusion === 'success').map((c) => c.mode);
       const how = takes.includes('click') && !takes.some((m) => m === 'sabotage' || m === 'erase')
         ? (phrase ? `\u201c${phrase}\u201d made to do nothing` : 'the promised button made to do nothing')
         : takes.includes('api') && !takes.some((m) => m === 'sabotage' || m === 'erase')
@@ -117,7 +117,8 @@ export const nextStep = (row) => {
 
 // What the approve form says once Foreman has looked for the approved test's CI run.
 export const afterApproval = (ci) => {
-  if (ci?.found && ci.status === 'verified') return 'Foreman found its CI run: PROVEN. The test passed, and failed when Foreman broke the promise.';
+  if (ci?.found && ci.status === 'verified') return 'Foreman found its CI run: PROVEN. The test passed, and failed when Foreman broke the promise. '
+    + 'Once every criterion is proven, Done opens.';
   if (ci?.found && ci.status === 'awaiting-merge') return 'Foreman found its CI run on a branch: AWAITING-MERGE. It counts once merged.';
   if (ci?.found) return 'Foreman found its CI run; the verdict is above.';
   if (ci?.error) return 'Foreman could not look for its CI run just now. Press Re-run, or add the run by URL.';

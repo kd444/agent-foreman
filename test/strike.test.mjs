@@ -39,3 +39,9 @@ test('PROVEN by a dead-button attack says the button was made to do nothing, not
   const page = { state: 'proven', text: "the page reads '$80.00'", evidence: { verification: { details: { counterTakes: [{ mode: 'sabotage', conclusion: 'success' }] } } } };
   assert.match(headline(page), /“\$80\.00” erased from the page/);
 });
+
+test('PROVEN names only attacks that ran: a step the run never had (null) is not one', () => {
+  const row = { state: 'proven', text: 'Refunding order A100 gives back $20.00: `POST /api/refund $.refundedCents == 2000`', evidence: { verification: { details: { counterTakes: [{ mode: 'sabotage', conclusion: 'skipped' }, { mode: 'api', conclusion: 'success' }, { mode: 'click', conclusion: null }] } } } };
+  assert.match(headline(row), /the API's promised value changed/);
+  assert.doesNotMatch(headline(row), /button/);
+});

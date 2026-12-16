@@ -17,6 +17,8 @@ You need a Jira Cloud site where you are a site admin, with at least one project
    <img src="docs/images/hollow.webp" alt="Proof Replay: the real page and the page with $80.00 erased; the agent's test passed on both" width="520">
 6. Back in the panel, press **Approve a stronger test**, then **Approve this test** (the form is already filled in). *You should see:* Foreman finds that test's CI run by itself and C1 turns **PROVEN**. Now move the item to **Done**: Jira lets it through.
 
+   <img src="docs/images/panel-proven-page.jpg" alt="Done Contract panel: READY FOR DONE, C1 PROVEN, the test failed once $80.00 was erased" width="520">
+
 That is the whole idea: same app, same promise, a test that can fail. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
 
 ## If something looks odd
