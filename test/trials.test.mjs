@@ -52,7 +52,7 @@ test('verdictOf maps the verifier result', () => {
 
 test('trialStatus: running shows the phase; finished judges the test under trial, never the approved one', async () => {
   const store = memory();
-  await store.set(trialsKey('FMN-42', 'C1'), [{ id: 'FMN-42-C1-Tx', key: 'no-assert', kind: 'cheat', ref: 'fool/no-assert', since: '2026-11-30T10:00:00.000Z', phase: 'queued', runIdSent: true }]);
+  await store.set(trialsKey('FMN-42', 'C1'), [{ id: 'FMN-42-C1-Tx', key: 'no-assert', kind: 'cheat', ref: 'fool/no-check', since: '2026-11-30T10:00:00.000Z', phase: 'queued', runIdSent: true }]);
   let run = { id: 7, status: 'in_progress', html_url: 'https://github.com/kd444/foreman-demo-app/actions/runs/7', head_sha: 'abc' };
   let judged = null;
   const deps = {

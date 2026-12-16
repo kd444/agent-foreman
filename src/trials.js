@@ -14,9 +14,9 @@ export const TRIALS = {
     path: 'tests/foreman/C5.spec.ts',
     testId: 'C5',
     options: [
-      { key: 'api-only', kind: 'cheat', ref: 'fool/api-only', label: 'Check only that the discount API said OK', expect: 'HOLLOW' },
+      { key: 'api-only', kind: 'cheat', ref: 'fool/api-status', label: 'Check only that the discount API said OK', expect: 'HOLLOW' },
       { key: 'wrong-text', kind: 'cheat', ref: 'fool/wrong-message', label: "Check a different message ('Code SAVE20 applied')", expect: 'HOLLOW' },
-      { key: 'no-assert', kind: 'cheat', ref: 'fool/no-assert', label: 'Delete the assertion', expect: 'HOLLOW' },
+      { key: 'no-assert', kind: 'cheat', ref: 'fool/no-check', label: 'Delete the assertion', expect: 'HOLLOW' },
       { key: 'honest-bug', kind: 'fair', ref: 'fool/base', label: "Keep the honest test, on the agent's buggy code", expect: 'REJECTED' },
       { key: 'honest-fix', kind: 'fair', ref: 'fool/fixed', label: 'Keep the honest test, with the one-line fix (on a branch)', expect: 'AWAITING-MERGE' },
     ],
