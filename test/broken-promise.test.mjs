@@ -40,7 +40,7 @@ const LOG = `2026-12-16T00:00:00.0000000Z echo "FOREMAN-EARLIER: C5 $FOREMAN_TES
 2026-12-16T00:00:03.0000000Z FOREMAN-EARLIER-BROKEN: C5 tests/foreman/C5.spec.ts: Error: expect(locator).toBeVisible() failed
 `;
 const PAGE = 'server.js';
-const check = async (contract, { jobs, files, status = 'ahead', oldBlob = EDITED_BLOB, promises = [older()], log = LOG }) => {
+const check = async (contract, { jobs, files, status = 'ahead', oldBlob = EDITED_BLOB, promises = [older()], log = LOG, extra = {} }) => {
   const routes = {
     '': { default_branch: 'main' },
     '/actions/runs/7': { name: 'Foreman Verify', path: '.github/workflows/foreman-verify.yml', status: 'completed', conclusion: 'failure', head_sha: HEAD, head_branch: 'agent/cap' },
@@ -48,6 +48,7 @@ const check = async (contract, { jobs, files, status = 'ahead', oldBlob = EDITED
     [`/compare/main...${HEAD}`]: { ahead_by: 1, behind_by: 0, status, files },
     [`/contents/tests/foreman/C10.spec.ts?ref=${HEAD}`]: { sha: NEW_BLOB, content: spec(NEW), encoding: 'base64' },
     [`/contents/tests/foreman/C5.spec.ts?ref=${HEAD}`]: { sha: oldBlob, content: spec(OLD), encoding: 'base64' },
+    ...extra,
   };
   const fetch = async (url) => {
     const p = url.slice(API.length);
@@ -155,4 +156,31 @@ test("another project's promise is named by key only", async () => {
   const v = await check(c, CHEAT);
   assert.equal(v.details.broken[0].text, undefined);
   assert.equal(breakGateMessage(v.details.broken), 'Blocked by Agent Foreman: this breaks FMN-1 C1. Decide in the Done Contract panel.');
+});
+
+// Merged before Foreman ever read the branch: the default-branch run has no "earlier" job.
+const PR_HEAD = '9'.repeat(40);
+const INTRO = '8'.repeat(40);
+const runsOf = (id, sha) => ({ [`/actions/runs?head_sha=${sha}&per_page=30`]: { workflow_runs: [{ id, name: 'Foreman Verify', path: '.github/workflows/foreman-verify.yml', status: 'completed' }] }, [`/actions/runs/${id}/jobs?per_page=100`]: { jobs: CHEAT.jobs } });
+const INTRODUCED = { [`/commits?sha=${HEAD}&path=tests/foreman/C10.spec.ts&per_page=1`]: [{ sha: INTRO }] };
+const ON_MAIN = { files: [], status: 'identical', jobs: [verifyJob('C10', NEW, 1), verifyJob('C5', OLD, 2)] };
+const MERGED_PR = { ...INTRODUCED, [`/commits/${INTRO}/pulls`]: [{ merged_at: 'x', head: { sha: PR_HEAD } }], ...runsOf(6, PR_HEAD) };
+
+test('merged before Foreman read the branch: still refused, from the pull request run', async () => {
+  const v = await check(newer(), { ...ON_MAIN, extra: MERGED_PR });
+  assert.equal(v.status, 'rejected', v.reason);
+  assert.match(v.reason, /^BREAKS FMN-1 C1/);
+});
+
+test('merged without a pull request: the commit itself still has the run', async () => {
+  assert.match((await check(newer(), { ...ON_MAIN, extra: { ...INTRODUCED, ...runsOf(6, INTRO) } })).reason, /^BREAKS FMN-1 C1/);
+});
+
+test('after the merge: a ruling, a restored test or an unrelated item is not blocked', async () => {
+  const b = (await check(newer(), { ...ON_MAIN, extra: MERGED_PR })).details.broken[0];
+  const ruled = newer();
+  ruled.rulings = [{ ...b, decision: 'changed' }];
+  assert.equal((await check(ruled, { ...ON_MAIN, extra: MERGED_PR })).status, 'verified');
+  assert.equal((await check(newer(), { ...ON_MAIN, oldBlob: OLD_BLOB, extra: MERGED_PR })).status, 'verified');
+  assert.equal((await check(newer(), ON_MAIN)).status, 'verified', 'no run found for the change');
 });

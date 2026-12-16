@@ -167,6 +167,30 @@ const pickCompare = (c) => ({
   // Brand-new criterion test files (another criterion's test on the same branch).
   added: (c.files || []).filter((f) => f.status === 'added' && SIBLING_TEST_RE.test(f.filename)).map((f) => f.filename),
 });
+const pickRuns = (j) => (j.workflow_runs || []).map((r) => ({ id: r.id, name: r.name, path: r.path, status: r.status }));
+const pickPulls = (prs) => (Array.isArray(prs) ? prs : []).filter((p) => p.merged_at).map((p) => p.head?.sha).filter(Boolean);
+
+/**
+ * The jobs of the run that checked this work item's change before it was merged. On the default branch
+ * nothing looks edited any more, so a change merged before Foreman read its branch would hide what it
+ * broke. The commit that brought the approved test in, or its merged pull request, still has that run.
+ */
+const jobsBeforeMerge = async (gh, base, path, headSha) => {
+  const ok = async (p, pick) => {
+    const r = await gh.get(`${base}${p}`, { ttlSec: 3600, pick }).catch(() => null);
+    return r?.status === 200 ? r.body : null;
+  };
+  const [commit] = (await ok(`/commits?sha=${headSha}&path=${path}&per_page=1`, (l) => l.map((c) => c.sha))) || [];
+  if (!commit) return [];
+  const heads = (await ok(`/commits/${commit}/pulls`, pickPulls)) || [];
+  for (const sha of new Set([...heads, commit])) {
+    const runs = (await ok(`/actions/runs?head_sha=${sha}&per_page=30`, pickRuns)) || [];
+    const run = runs.filter((r) => r.status === 'completed' && String(r.path || '').startsWith(WORKFLOW_PATH)).sort((a, b) => b.id - a.id)[0];
+    const jobs = run ? (await ok(`/actions/runs/${run.id}/jobs?per_page=100`, pickJobs))?.jobs || [] : [];
+    if (jobs.some((j) => EARLIER_JOB_RE.test(j.name))) return jobs;
+  }
+  return [];
+};
 const pickContents = (c) => ({ sha: c.sha, content: c.content, encoding: c.encoding });
 
 // "build-green": a "Foreman Verify" GitHub Actions run, read per criterion job (G11 spike rules).
@@ -243,14 +267,16 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   // An earlier work item's test this change edited. Its approved version ran against this code
   // (src/brokenPromise.js): a failure names that work item, and a person's ruling settles the edit.
   let edited = { broken: [], settled: [] };
-  if (outcome === 'success' && ctx.promises && (ctx.openBreaks?.length || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
+  const merged = outcome === 'success' && ctx.promises && ['behind', 'identical'].includes(cmp.status)
+    ? await jobsBeforeMerge(gh, base, approval.path, run.head_sha) : [];
+  if (outcome === 'success' && ctx.promises && (ctx.openBreaks?.length || merged.length || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
     const logOf = async (j, pick) => {
       if (!gh.authenticated || !j.id) return null;
       const r = await gh.get(`${base}/actions/jobs/${j.id}/logs`, { raw: true, ttlSec: 3600, pick }).catch(() => null);
       return r?.status === 200 ? r.body : null;
     };
-    edited = await findBroken({
-      issueKey: ctx.issueKey, jobs, promises: await ctx.promises(`${owner}/${repo}`), rulings: ctx.rulings, open: ctx.openBreaks,
+    const look = {
+      issueKey: ctx.issueKey, promises: await ctx.promises(`${owner}/${repo}`), rulings: ctx.rulings,
       readRan: async (j) => {
         const takes = (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.takes || [];
         const ran = takes.find((l) => l.kind === 'earlier');
@@ -258,7 +284,16 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       },
       summaryOf: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.failure?.summary || null,
       blobAt: async (p) => (await gh.get(`${base}/contents/${p}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents })).body?.sha || null,
-    });
+    };
+    edited = await findBroken({ ...look, jobs, open: ctx.openBreaks });
+    if (merged.length) {
+      const before = await findBroken({ ...look, jobs: merged, open: [] });
+      for (const b of before.broken) {
+        // Already known, or the approved test is back on this commit, where its own work item's run judges it.
+        if (edited.broken.some((x) => x.hash12 === b.hash12 && x.blobSha === b.blobSha) || (await look.blobAt(b.path)) === b.blobSha) continue;
+        edited.broken.push(b);
+      }
+    }
     details.broken = edited.broken;
   }
   const explained = new Set([...edited.settled, ...edited.broken.map((b) => b.path)]);

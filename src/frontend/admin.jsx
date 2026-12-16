@@ -276,7 +276,7 @@ const GithubTab = () => {
       <Text>
         Agent Foreman reads your Foreman Verify runs (status, logs, screenshots) from GitHub, and <Strong>Re-run</Strong> starts new runs there.
         Public repositories work without anything here. For a <Strong>private</Strong> repository, or to use <Strong>Re-run</Strong> on your own repository,
-        add a fine-grained GitHub token for those repositories with <Strong>Actions: read and write</Strong>, <Strong>Contents: read</Strong> and <Strong>Metadata: read</Strong>.
+        add a fine-grained GitHub token for those repositories with <Strong>Actions: read and write</Strong>, <Strong>Contents: read</Strong>, <Strong>Pull requests: read</Strong> and <Strong>Metadata: read</Strong>.
       </Text>
       <Text>
         Token for this site: {state ? <Lozenge appearance={state.siteTokenSet ? 'success' : 'default'}>{state.siteTokenSet ? 'SET' : 'NOT SET'}</Lozenge> : '...'}{' '}
