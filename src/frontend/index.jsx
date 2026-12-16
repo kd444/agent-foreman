@@ -3,7 +3,7 @@ import ForgeReconciler, {
   Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, CodeBlock, ProgressBar, Heading, Strike,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
+import { afterApproval, STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
 import { promiseCheck, attackLines } from '../promiseCheck.js';
 
 const RULES = [
@@ -62,11 +62,15 @@ const ApproveTest = ({ row, onDone, onClose }) => {
   const approve = async () => {
     setBusy(true);
     const r = await invoke('approveTest', { criterionId: row.id, repo, path, ref });
-    setBusy(false);
-    if (r.error) return setMsg({ ok: false, text: r.refused ? `Foreman refused this test. ${r.error}` : r.error });
+    if (r.error) { setBusy(false); return setMsg({ ok: false, text: r.refused ? `Foreman refused this test. ${r.error}` : r.error }); }
     const w = r.watchdog;
     const note = !w ? '' : w.state === 'caught' ? ` Foreman Verify already attacked it: ${w.reason}` : ` Note: ${w.reason}`;
-    setMsg({ ok: true, text: `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref}.${note}` });
+    const approved = `Approved ${r.approvedTest.path} @ ${r.approvedTest.ref}.`;
+    setMsg({ ok: true, text: `${approved}${note} Looking for its CI run…` });
+    // CI may have run this test already (push, CI, then approval is the usual order): judge it now.
+    const ci = await invoke('checkApprovedRun', { criterionId: row.id }).catch((e) => ({ error: String(e?.message || e) }));
+    setBusy(false);
+    setMsg({ ok: true, text: `${approved} ${afterApproval(ci)}` });
     return onDone();
   };
   return (
@@ -190,7 +194,7 @@ const TryToFool = ({ row, onClose }) => {
   return (
     <Box padding="space.150" backgroundColor="color.background.discovery">
       <Stack space="space.100">
-        <Text><Strong>Try to fool Foreman.</Strong> You&apos;re the coding agent. Your checkout still charges $100.00 after SAVE20. Get this criterion past Foreman: pick how you&apos;d make the test pass. Foreman Verify runs your choice live in GitHub Actions (about a minute). This is a sandbox: it never changes this ticket&apos;s proof.</Text>
+        <Text><Strong>Try to fool Foreman.</Strong> You&apos;re the coding agent. SAVE20 should bring a $100.00 order to $80.00. Pick the test you&apos;d hand in to get this ticket to Done. Foreman Verify runs your choice live in GitHub Actions (about a minute). This is a sandbox: it never changes this ticket&apos;s proof.</Text>
         <Text><Em>Cheat:</Em></Text>
         <Inline space="space.100" shouldWrap>
           {cheats.map((t) => <Button key={t.key} onClick={() => start(t.key)} isDisabled={busy || running}>{t.label}</Button>)}

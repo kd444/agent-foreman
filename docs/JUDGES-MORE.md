@@ -33,16 +33,16 @@ Jira settings → Marketplace apps → **Agent Foreman** → **Guided tour** →
 Open **[Foreman demo] Apply discount code SAVE20 at checkout**.
 
 1. **HOLLOW.** The coding agent's API-only test passed, but Foreman reran it with "$80.00" removed from the page and it *still* passed. Move the item to Done → refused: `Blocked by Agent Foreman: C1 (hollow proof)`.
-2. **Approve test.** In the Done Contract panel click **More** → **Approve test** → **Approve this test** (defaults to `main`). This approves the reviewed test that checks the order total on screen; its git blob SHA is pinned, and the old HOLLOW verdict turns **STALE** (it was checked against a test that is no longer approved).
-3. **REJECTED.** **More for this work item** → **Add proof by URL** → paste
+2. **PROVEN.** In the Done Contract panel press **Approve a stronger test** → **Approve this test** (already filled in; defaults to `main`). This approves the reviewed test that checks the order total on screen and pins its git blob SHA. Foreman then looks for that test's CI run on `main`, finds it, and checks it: PROVEN. The test passed, and failed when "$80.00" was erased from the page.
+3. **Done.** Move the item to Done → allowed.
+4. **REJECTED (the same test on the agent's buggy code).** **More for this work item** → **Add proof by URL** → paste
    `https://github.com/kd444/foreman-demo-app/actions/runs/46196990438`
-   (the agent's buggy total) → REJECTED: "'$80.00' didn't appear within 2 seconds".
-4. **PROVEN.** **Add proof by URL** → paste
+   → REJECTED: "'$80.00' didn't appear within 2 seconds". An honest test fails on broken code.
+5. **PROVEN again.** **Add proof by URL** → paste
    `https://github.com/kd444/foreman-demo-app/actions/runs/46782320676`
-   (main, after the agent's fix was merged; the same approved test file) → PROVEN: the test passed, and failed when "$80.00" was erased from the page.
-5. **Done.** Move the item to Done → allowed.
+   (main, after the agent's fix was merged; the same approved test file) → PROVEN.
 
-Every verdict is computed from GitHub's API when you add proof. No LLM decides a verdict.
+Every verdict is computed from GitHub's API from the CI run. No LLM decides a verdict.
 
 ## Where to see the evidence
 

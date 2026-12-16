@@ -174,3 +174,41 @@ test('ci sweep: tests approved by Load demo are left alone, a real approval on t
   assert.equal(isSeededApproval({ repo: 'acme/shop', watchdog: null }), false);
   assert.equal(isSeededApproval(null), false);
 });
+
+// Push -> CI finishes -> a sweep sees the run -> a person approves the new test. The usual order.
+const approvedLate = (evRun = 100) => {
+  const c = { issueKey: 'FMN-1', criteria: [{ id: 'C1', version: 1, approvedTest: { repo: 'a/b', blobSha: 'OLD' } }],
+    evidence: { C1: { at: '2026-01-02', criterionVersion: 1, verification: { status: 'rejected', reason: 'HOLLOW: x', details: { runId: evRun, branch: 'main', onDefaultBranch: true, approvedTestHash: 'OLD' } } } } };
+  const st = { mark: null, adopted: [], checks: 0 };
+  const deps = {
+    contracts: async () => [c], currentApproval: (x) => x.approvedTest,
+    repoInfo: async () => ({ defaultBranch: 'main', runs: [{ id: 101, status: 'completed', name: 'Foreman Verify', head_branch: 'main', html_url: 'r101' }] }),
+    check: async (_, x) => { st.checks += 1; return x.approvedTest.blobSha === 'NEW' ? { status: 'verified' } : { status: 'rejected', reason: 'not the approved test' }; },
+    adopt: async (i, k, u) => st.adopted.push(u), markGet: async () => st.mark, markSet: async (i, k, m) => { st.mark = m; },
+  };
+  return { c, st, deps };
+};
+
+test('ci sweep: a run that finished before its test was approved is still picked up after approval', async () => {
+  const { c, st, deps } = approvedLate();
+  await sweepCi(deps);
+  assert.deepEqual(st.adopted, [], 'not the approved test yet');
+  c.criteria[0].approvedTest = { repo: 'a/b', blobSha: 'NEW' };
+  await sweepCi(deps);
+  assert.deepEqual(st.adopted, ['r101']);
+  await sweepCi(deps);
+  assert.equal(st.checks, 2, 'and only once');
+});
+
+test('ci sweep: the old proof\'s own run id does not hide the new test\'s run', async () => {
+  const { c, st, deps } = approvedLate(250); // the hollow proof came from a later run, e.g. on a branch
+  c.criteria[0].approvedTest = { repo: 'a/b', blobSha: 'NEW' };
+  await sweepCi(deps);
+  assert.deepEqual(st.adopted, ['r101']);
+});
+
+test('ci sweep: for the same test, an older run is still never picked up', async () => {
+  const { st, deps } = approvedLate(250);
+  await sweepCi(deps);
+  assert.equal(st.checks, 0);
+});

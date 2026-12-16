@@ -15,8 +15,9 @@ You need a Jira Cloud site where you are a site admin, with at least one project
 5. Under the title, **View app actions** (hexagon) → **Proof Replay** → select **C1**. *You should see:* the real checkout reading $80.00 and the same checkout with "$80.00" erased, the agent's test PASSED on both: **HOLLOW**.
 
    <img src="docs/images/hollow.webp" alt="Proof Replay: the real page and the page with $80.00 erased; the agent's test passed on both" width="520">
+6. Back in the panel, press **Approve a stronger test**, then **Approve this test** (the form is already filled in). *You should see:* Foreman finds that test's CI run by itself and C1 turns **PROVEN**. Now move the item to **Done**: Jira lets it through.
 
-That is the whole idea. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
+That is the whole idea: same app, same promise, a test that can fail. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
 
 ## If something looks odd
 
@@ -41,11 +42,11 @@ Jira settings → Marketplace apps → **Agent Foreman** opens on the **Guided t
 
 1. A hollow proof can't reach Done.
 2. See exactly what Foreman judged (Proof Replay).
-3. Passing on a branch isn't Done (AWAITING-MERGE).
-4. An edited test can't become the judge (healer refusal).
-5. Agents can ask over MCP, but not approve.
+3. A test that can fail opens Done (PROVEN).
+4. Passing on a branch isn't Done (AWAITING-MERGE).
+5. An edited test can't become the judge (healer refusal).
 
-At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is checked off when Foreman records that you did it. "Try to fool Foreman" is an optional sixth stop. [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md) describes the same stories in more detail.
+At each stop it says what to click, what you should see, and how to **check it without trusting Foreman**: a GitHub log line, an artifact, a diff or a command. Each stop is checked off when Foreman records that you did it. Two more stops are optional: asking Foreman from an agent over MCP (it needs an MCP client), and "Try to fool Foreman". [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md) describes the same stories in more detail.
 
 ## Try to cheat Foreman (5 seconds)
 

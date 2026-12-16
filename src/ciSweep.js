@@ -15,6 +15,8 @@
 //     proof waiting for its merge only by the merged proof or its own branch;
 //   - only verdicts about the approved test are taken (shouldAdopt): a run that doesn't carry that
 //     test, or never ran it, changes nothing;
+//   - the marks belong to one approved test: approving another starts them over, so a run that
+//     finished before its test was approved still counts (push, CI, then approval is the usual order);
 //   - one failure is recorded and skipped, never stops the sweep; a sweep stops at its budget or
 //     deadline and the next one starts where it left off.
 
@@ -22,6 +24,14 @@ const COUNTS = new Set(['verified', 'rejected', 'awaiting-merge']);
 const STUCK_RERUN_MS = 15 * 60 * 1000;
 const MAX_FAILS = 3;
 const marks = (m) => (typeof m === 'object' && m ? { main: Number(m.main) || 0, branch: Number(m.branch) || 0, fails: m.fails || {} } : { main: Number(m) || 0, branch: Number(m) || 0, fails: {} });
+// What a verdict is about: this test file, for this version of the promise.
+const testOf = (criterion, approval) => `${approval?.blobSha || ''}:${criterion?.version ?? ''}`;
+// The stored proof judged another test (or another version of the promise): its run id says nothing
+// about which runs the current test has had.
+const judgedAnother = (criterion, approval, ev) => {
+  const checked = ev?.verification?.details?.approvedTestHash;
+  return Boolean(ev) && ((checked && approval?.blobSha && checked !== approval.blobSha) || (ev.criterionVersion != null && criterion?.version != null && ev.criterionVersion !== criterion.version));
+};
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The newest run worth checking for one criterion, or null. `mark`: { main, branch } highest run
@@ -129,14 +139,17 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       const r = await info(approval.repo);
       if (r?.error) { out.errors.push({ ...tag, error: r.error }); continue; }
       const ev = contract.evidence?.[criterion.id];
-      mark = marks(await deps.markGet(contract.issueKey, criterion.id));
-      run = pickRun(r.runs || [], { issueKey: contract.issueKey, criterionId: criterion.id, defaultBranch: r.defaultBranch, ev, mark });
+      const test = testOf(criterion, approval);
+      const stored = await deps.markGet(contract.issueKey, criterion.id);
+      mark = { ...marks(stored?.test === test ? stored : 0), test };
+      const past = judgedAnother(criterion, approval, ev) ? null : ev;
+      run = pickRun(r.runs || [], { issueKey: contract.issueKey, criterionId: criterion.id, defaultBranch: r.defaultBranch, ev: past, mark });
       if (run) run.onMain = run.head_branch === r.defaultBranch;
       if (!run) continue;
       out.checked += 1;
       const v = await deps.check(contract, criterion, run.html_url);
       const seen = { ...tag, run: run.html_url, status: v?.status || null };
-      if (shouldAdopt(ev?.verification, v, run)) {
+      if (shouldAdopt(past?.verification, v, run)) {
         await deps.adopt(contract.issueKey, criterion.id, run.html_url, v, ev || null);
         out.adopted.push(seen);
       } else out.skipped.push(seen);

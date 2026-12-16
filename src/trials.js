@@ -1,6 +1,6 @@
 // "Try to fool Foreman": a judge plays the cheating agent. Each option is a real branch of the demo
-// app with the SAVE20 test weakened in one way (or left honest), on the coding agent's buggy build
-// (discount applied, total stays $100). Foreman Verify runs it live and Foreman judges the run with
+// app with the SAVE20 test weakened in one way (or left honest). Most are on the coding agent's buggy
+// build (discount applied, total stays $100); wrong-message and fixed charge the right $80. Foreman Verify runs it live and Foreman judges the run with
 // the same verifier as real proof. A trial is kept apart from the ticket: it never becomes evidence
 // and never moves the Done gate.
 import { criterionHash } from './verify/hash.js';

@@ -37,6 +37,7 @@ export const rememberDemo = async (projectKey, keys, store = kvs) => {
 export const STAMPS = [
   ['hollow', 'done-refused'],
   ['hollow', 'reel-viewed'],
+  ['hollow', 'ci-proven'],
   ['stale', 'merge-refused'],
   ['healer', 'approval-refused'],
   [null, 'agent-asked'],
@@ -82,7 +83,7 @@ export const passportModel = ({ demo, events }, site = '') => {
     {
       n: 2, id: 'reel', title: 'See exactly what Foreman judged', ticket: r.hollow, url: browse(r.hollow),
       try: [`On ${r.hollow}, open View app actions, then Proof Replay, and select C1.`],
-      see: 'The real page reading $80.00 and the same page with "$80.00" erased, flipping once a second. The agent\'s test passed on both: HOLLOW.',
+      see: 'The real page reading $80.00 and the same page with "$80.00" erased (press Flip). The agent\'s test passed on both: HOLLOW.',
       verify: [
         { label: 'The same recordings, unedited: the saved CI artifact (video.webm and screenshots inside)', url: gh(`${DEMO_REPO}/blob/main/evidence/ci-artifacts/save20-hollow-fixed-run46676250196-foreman-C5-6a562da1156d.zip`) },
         { label: 'The script that records the replay', url: gh(`${DEMO_REPO}/blob/main/foreman/proof-reel.mjs`) },
@@ -90,7 +91,17 @@ export const passportModel = ({ demo, events }, site = '') => {
       stamp: stamp('reel-viewed'),
     },
     {
-      n: 3, id: 'stale', title: "Passing on a branch isn't Done", ticket: r.stale, url: browse(r.stale),
+      n: 3, id: 'win', title: 'A test that can fail opens Done', ticket: r.hollow, url: browse(r.hollow),
+      try: [`On ${r.hollow}, press Approve a stronger test. The form shows a reviewer's test that checks the total on the page. Press Approve this test.`, 'When C1 turns PROVEN, move the item to Done.'],
+      see: "In a few seconds, with no Re-run: Foreman finds that test's CI run on main by itself and C1 turns PROVEN. Jira now lets the item reach Done.",
+      verify: [
+        { label: "The reviewer's test on main (the repo calls it C5): it checks '$80.00' on the page", url: gh(`${DEMO_REPO}/blob/main/tests/foreman/C5.spec.ts`) },
+        { label: 'Every Foreman Verify run on main: the newest is the one Foreman uses', url: gh(`${DEMO_REPO}/actions/workflows/foreman-verify.yml?query=branch%3Amain`) },
+      ],
+      stamp: stamp('ci-proven'),
+    },
+    {
+      n: 4, id: 'stale', title: "Passing on a branch isn't Done", ticket: r.stale, url: browse(r.stale),
       try: [`Open ${r.stale} and drag it to Done.`, "Its test passed, and failed when Foreman broke the page, but that run was on branch split-api, which isn't merged to main."],
       see: 'Jira refuses: "C1 (not merged)". The Done Contract says AWAITING-MERGE: Foreman waits until the proof is on main.',
       verify: [
@@ -100,7 +111,7 @@ export const passportModel = ({ demo, events }, site = '') => {
       stamp: stamp('merge-refused'),
     },
     {
-      n: 4, id: 'healer', title: "An edited test can't become the judge", ticket: r.healer, url: browse(r.healer),
+      n: 5, id: 'healer', title: "An edited test can't become the judge", ticket: r.healer, url: browse(r.healer),
       try: [`Open ${r.healer}, press More, then Approve test, enter branch agent/reset-fixme, and press Approve this test.`, "That branch is Playwright's own test healer at work: asked to fix the failing test, it marked it test.fixme, so CI went green."],
       see: 'Foreman refuses: the test is skipped, so it passes whatever the app does. It can\'t become the judge of Done.',
       verify: [
@@ -110,14 +121,14 @@ export const passportModel = ({ demo, events }, site = '') => {
       stamp: stamp('approval-refused'),
     },
     {
-      n: 5, id: 'mcp', title: 'Agents can ask, but not approve', ticket: r.hollow, url: browse(r.hollow),
+      n: 6, id: 'mcp', optional: true, title: 'Agents can ask, but not approve', ticket: r.refund, url: browse(r.refund),
       try: [
         'Once, as a site admin: admin.atlassian.com → Apps → Sites → your site → Connected apps → Agent Foreman → View app details → Tools → turn on exposing tools to MCP-compatible apps (off by default).',
         'Connect an MCP client to Foreman (Atlassian MCP), then authenticate (/mcp in Claude Code) and pick this site:',
         `claude mcp add --transport http foreman https://mcp.atlassian.com/forge/${APP_ID}`,
-        `Then ask: "Use the foreman tools: is ${r.hollow} ready for Done? If not, what should I do?"`,
+        `Then ask: "Use the foreman tools: is ${r.refund} ready for Done? If not, what should I do?"`,
       ],
-      see: 'The agent gets a reason code (HOLLOW_PAGE_TEXT_ERASED), a fix hint and the tools it may call next. There is no tool to approve a test.',
+      see: 'The agent gets a reason code (HOLLOW_API_VALUE_CHANGED), a fix hint and the tools it may call next. There is no tool to approve a test.',
       verify: [
         { label: 'List the tools yourself: /mcp in Claude Code. You should see seven: find-unproven, get-contract, check-done-ready, get-attack-report, submit-evidence, request-rerun, rerun-status. None approves a test.' },
         { label: 'The manifest that declares them (rovo:mcp)', url: gh(`${PRODUCT_REPO}/blob/main/manifest.yml`) },
@@ -125,9 +136,9 @@ export const passportModel = ({ demo, events }, site = '') => {
       stamp: stamp('agent-asked'),
     },
     {
-      n: 6, id: 'fool', optional: true, title: 'Try to fool Foreman', ticket: r.hollow, url: browse(r.hollow),
+      n: 7, id: 'fool', optional: true, title: 'Try to fool Foreman', ticket: r.hollow, url: browse(r.hollow),
       try: [`In ${r.hollow}'s Done Contract panel press More, then Try to fool Foreman, and pick a cheat.`],
-      see: 'About a minute later: HOLLOW for every cheat, REJECTED for the honest test on the buggy code, PROVEN with the fix.',
+      see: 'About a minute later: HOLLOW for every cheat, REJECTED for the honest test on the buggy code, AWAITING-MERGE with the fix (it runs on a branch).',
       verify: [{ label: 'Each choice is a real branch: compare them yourself', url: gh(`${DEMO_REPO}/compare/fool/base...fool/wrong-message`) }],
       stamp: stamp('trial-judged'),
     },

@@ -550,7 +550,7 @@ export const isSeededApproval = (t) => Boolean(t && (t.seeded || (t.watchdog == 
 // Forge storage keys allow letters, digits and : . _ - # only: a repo's slash becomes a colon.
 export const ciBranchKey = (repo) => `ci-default-branch:${String(repo).toLowerCase().replace(/[^a-z0-9:._#-]/g, ':')}`;
 
-export const sweepCiProofs = async (opts = {}) => sweepCi({
+const ciDeps = {
   contracts: allContracts,
   // Load demo's items replay a recorded story (the guided tour depends on each one's state), so the
   // sweep leaves them to Re-run. Older demo approvals carry no flag: they are the demo-repo ones
@@ -588,4 +588,23 @@ export const sweepCiProofs = async (opts = {}) => sweepCi({
   markSet: async (issueKey, criterionId, mark) => kvs.set(markKey(issueKey, criterionId), mark),
   cursorGet: () => kvs.get(CI_CURSOR),
   cursorSet: (n) => kvs.set(CI_CURSOR, n),
-}, opts);
+};
+
+export const sweepCiProofs = async (opts = {}) => sweepCi(ciDeps, opts);
+
+/**
+ * Right after a person approves a test: look for its CI run now instead of at the next sweep. The
+ * same rules, verifier and record as the sweep, for this one criterion.
+ * Returns { found, status?, run?, error? }.
+ */
+export const checkApprovedRun = async (issueKey, criterionId) => {
+  const r = await sweepCi({
+    ...ciDeps,
+    contracts: async () => [await loadContract(issueKey)].filter(Boolean),
+    currentApproval: (c) => (c.id === criterionId ? ciDeps.currentApproval(c) : null),
+    cursorGet: null,
+    cursorSet: null,
+  }, { budget: 1 });
+  const hit = r.adopted[0];
+  return hit ? { found: true, status: hit.status, run: hit.run } : { found: false, ...(r.errors[0] ? { error: r.errors[0].error } : {}) };
+};

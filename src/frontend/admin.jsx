@@ -174,7 +174,7 @@ const Stop = ({ stop }) => (
 );
 
 // "Try to cheat Foreman": twelve ways a coding agent could try to get past Foreman, run live through
-// the app's own checks against real CI runs. Each must come back BLOCKED.
+// the app's own checks against real CI runs. Each must come back STOPPED.
 const AttackSuite = () => {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -222,7 +222,7 @@ const PassportTab = ({ data, site }) => {
   return (
     <Stack space="space.200">
       <Text>
-        <Strong>Guided tour.</Strong> Five stops, plus an optional sixth, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
+        <Strong>Guided tour.</Strong> Five stops and two optional ones, one per claim Agent Foreman makes. At each stop: what to click in Jira, what you should see,
         and how to check it yourself without trusting Foreman. A stop is checked off when Foreman records that you did it. About 10 minutes in all.
       </Text>
       {(!pp.ready || reload) && <DemoLoader options={options} site={site} onLoaded={() => { setReload(false); load(); }} />}

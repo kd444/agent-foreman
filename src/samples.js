@@ -117,7 +117,7 @@ const adfParagraphs = (lines) => ({
 export const DEMO_CASES = [
   {
     summary: '[Foreman demo] Apply discount code SAVE20 at checkout',
-    story: ["A customer enters SAVE20 on a $100.00 cart and should pay $80.00. A coding agent fixed the checkout and wrote the test; CI is green.", "Try it: drag this item to Done. Then open View app actions, Proof Replay, C1 to see why Foreman refuses."],
+    story: ["A customer enters SAVE20 on a $100.00 cart and should pay $80.00. A coding agent fixed the checkout and wrote the test; CI is green.", "Try it: drag this item to Done. Then open View app actions, Proof Replay, C1 to see why Foreman refuses. Last, press Approve a stronger test: it turns PROVEN and Done opens."],
     criteria: [
       // Must match the test file header exactly (Foreman checks the criterion hash).
       { text: "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'", proofRule: 'build-green' },

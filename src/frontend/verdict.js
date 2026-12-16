@@ -114,3 +114,12 @@ export const nextStep = (row) => {
     default: return null;
   }
 };
+
+// What the approve form says once Foreman has looked for the approved test's CI run.
+export const afterApproval = (ci) => {
+  if (ci?.found && ci.status === 'verified') return 'Foreman found its CI run: PROVEN. The test passed, and failed when Foreman broke the promise.';
+  if (ci?.found && ci.status === 'awaiting-merge') return 'Foreman found its CI run on a branch: AWAITING-MERGE. It counts once merged.';
+  if (ci?.found) return 'Foreman found its CI run; the verdict is above.';
+  if (ci?.error) return 'Foreman could not look for its CI run just now. Press Re-run, or add the run by URL.';
+  return 'It has no finished CI run yet. Foreman looks every five minutes, so the verdict arrives by itself; Re-run if you don\'t want to wait.';
+};

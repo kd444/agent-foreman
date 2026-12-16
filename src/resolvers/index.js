@@ -2,7 +2,7 @@
 import Resolver from '@forge/resolver';
 import { recordActivity, loadActivity } from '../activity.js';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, previewTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, checkApprovedRun, previewTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
 import { TRIAL_REPO } from '../trials.js';
 import { recordEvent } from '../passport.js';
 import { rowsFor } from '../contractRows.js';
@@ -134,6 +134,8 @@ resolver.define('reverify', writer((key, p, actor, context) =>
   reverifyEvidence(key, String(p.criterionId || '').toUpperCase(), actor, graphFor(key, context))));
 resolver.define('approveTest', writer(logged('approve test', (r, c) => `${c} test approved${p_ref(r)}`, (key, p, actor) =>
   approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor))));
+// Called by the approve form once a test is approved: if CI already ran it, the verdict is there now.
+resolver.define('checkApprovedRun', writer((key, p) => checkApprovedRun(key, String(p.criterionId || '').toUpperCase())));
 // Read-only, but it reads the repo with the site's GitHub token, so only people who may approve see it.
 resolver.define('previewTest', writer((key, p) => previewTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref })));
 resolver.define('rerunCriterion', writer(logged('re-run', (r, c) => `${c} re-run started`, (key, p, actor) =>
