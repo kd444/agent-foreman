@@ -1,5 +1,5 @@
 // "Try to cheat Foreman": the ways a coding agent could try to get past Agent Foreman, each run
-// through the app's own code against real CI runs of the demo repo. A judge runs it from the admin
+// through the app's own code, five of them using real CI runs. A judge runs it from the admin
 // page (Guided tour → Run the attack suite); `npm run attacks` runs the same suite from a terminal.
 // An attack passes when Foreman refuses it. Nothing here changes any work item.
 import { verifyEvidence } from './verify/index.js';

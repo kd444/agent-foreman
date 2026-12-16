@@ -52,7 +52,7 @@ At each stop it says what to click, what you should see, and how to **check it w
 
 ## Try to cheat Foreman (5 seconds)
 
-On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding agent could try to get past Foreman run live through the app's own checks, each linked to the real CI run it uses. Every one should come back **STOPPED**. One of them, an agent that rewrites Foreman's attack script, really fooled CI, which went green ([run 46780489221](https://github.com/kd444/foreman-demo-app/actions/runs/46780489221)); Foreman still refuses it, because the commit changes its own files.
+On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding agent could try to get past Foreman run live through the app's own checks. Five use real CI runs, each linked; the other seven test the app's own rules, such as who may approve a test. Every one should come back **STOPPED**. One of them, an agent that rewrites Foreman's attack script, really fooled CI, which went green ([run 46780489221](https://github.com/kd444/foreman-demo-app/actions/runs/46780489221)); Foreman still refuses it, because the commit changes its own files.
 
 ## Why Agent Foreman asks for these permissions
 
