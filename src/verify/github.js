@@ -40,6 +40,8 @@ export const extractCounterTakes = (log) => {
     // The approved version of an edited test, and the file it was (job "earlier").
     const e = raw.match(/FOREMAN-EARLIER: (C\d+) (tests\/foreman\/\S+) blob=([0-9a-f]{40})\s*$/);
     if (e) out.push({ kind: 'earlier', path: e[2], blobSha: e[3] });
+    // It failed on a check, not because the app or the runner fell over.
+    if (/FOREMAN-EARLIER-BROKEN: C\d+ tests\/foreman\/\S+: .*expect\(/.test(raw)) out.push({ kind: 'earlier-broken' });
     const a = raw.match(/FOREMAN-API-MUTATION: (C\d+|criterion) (GET|POST|PUT|PATCH|DELETE) (\S+) (\$\S+) (.+) -> (.+?)\s*$/);
     if (a) out.push({ kind: 'api-mutation', method: a[2], path: a[3], jsonPath: a[4], from: a[5].slice(0, 80), to: a[6].slice(0, 80) });
   }
@@ -249,7 +251,11 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     };
     edited = await findBroken({
       issueKey: ctx.issueKey, jobs, promises: await ctx.promises(`${owner}/${repo}`), rulings: ctx.rulings, open: ctx.openBreaks,
-      readRan: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.takes.find((l) => l.kind === 'earlier') || null,
+      readRan: async (j) => {
+        const takes = (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.takes || [];
+        const ran = takes.find((l) => l.kind === 'earlier');
+        return ran ? { ...ran, checkFailed: takes.some((l) => l.kind === 'earlier-broken') } : null;
+      },
       summaryOf: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.failure?.summary || null,
       blobAt: async (p) => (await gh.get(`${base}/contents/${p}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents })).body?.sha || null,
     });

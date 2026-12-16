@@ -37,6 +37,7 @@ const LOG = `2026-12-16T00:00:00.0000000Z echo "FOREMAN-EARLIER: C5 $FOREMAN_TES
 2026-12-16T00:00:02.0000000Z     Locator: getByText('$80.00')
 2026-12-16T00:00:02.0000000Z     Expected: visible
 2026-12-16T00:00:02.0000000Z     Timeout: 2000ms
+2026-12-16T00:00:03.0000000Z FOREMAN-EARLIER-BROKEN: C5 tests/foreman/C5.spec.ts: Error: expect(locator).toBeVisible() failed
 `;
 const PAGE = 'server.js';
 const check = async (contract, { jobs, files, status = 'ahead', oldBlob = EDITED_BLOB, promises = [older()], log = LOG }) => {
@@ -132,6 +133,15 @@ test('an edited test no work item approved stays refused as a protected-file cha
   assert.match(v.reason, /protected Foreman files.*C5\.spec\.ts/);
   const passes = await check(newer(), { ...CHEAT, jobs: [verifyJob('C10', NEW, 1), earlierJob('success')] });
   assert.match(passes.reason, /protected Foreman files/);
+});
+
+test('an app that crashed, or an unreadable log, is never called a broken promise', async () => {
+  for (const log of [LOG.replace(/.*EARLIER-BROKEN.*/, 'Error: http://localhost:3000 is already used'), '']) {
+    const v = await check(newer(), { ...CHEAT, log });
+    assert.equal(v.status, 'rejected');
+    assert.doesNotMatch(v.reason, /BREAKS/);
+    assert.match(v.reason, /protected Foreman files/);
+  }
 });
 
 test('owner: the exact approved file, this project first, then the latest approval', () => {

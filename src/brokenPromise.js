@@ -67,7 +67,8 @@ export const breakGateMessage = (breaks, maxLen = 150) => {
 
 /**
  * Which earlier promises this run breaks.
- *   jobs: the run's jobs; readRan(job): { path, blobSha } the job says it ran, or null; blobAt(path):
+ *   jobs: the run's jobs; readRan(job): { path, blobSha, checkFailed } from
+ *   the job's log, or null; blobAt(path):
  *   the file's blob at the run's commit; summaryOf(job): one line on what failed, or null.
  *   promises: promisesInForce(); rulings, open: from the contract being checked.
  * Returns { broken: [record], settled: [paths of edited tests a person ruled on] }.
@@ -83,6 +84,8 @@ export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open 
     const outcome = m ? job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion : null;
     if (outcome !== 'failure' && outcome !== 'success') continue;
     const ran = await readRan(job);
+    // A crash, or a log Foreman can't read, is never reported as a broken promise.
+    if (outcome === 'failure' && !ran?.checkFailed) continue;
     const owner = ownerOf(promises, { hash12: m[2], blobSha: ran?.blobSha || null }, issueKey);
     if (!owner) {
       const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && (!ran?.blobSha || r.blobSha === ran.blobSha));
