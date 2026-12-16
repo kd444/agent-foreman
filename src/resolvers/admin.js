@@ -10,6 +10,8 @@ import { createContract, approveTest, addEvidence, sweepDependencies, republishA
 import { transitionToDone } from '../jira.js';
 import { rememberDemo, loadPassport, passportModel } from '../passport.js';
 import { siteToken, setSiteToken, checkRepoAccess, githubToken } from '../githubToken.js';
+import { kvs } from '@forge/kvs';
+import { withDemoLimit } from '../demoLimit.js';
 import { runAttacks } from '../attacks.js';
 import { ruleChangeRefusal } from '../actions.js';
 import { guard } from '../access.js';
@@ -80,7 +82,10 @@ resolver.define('runAttacks', adminOnly(async () => runAttacks({
 })));
 
 resolver.define('loadDemo', adminOnly(async ({ payload, context }) => {
-  const res = await loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence, transitionToDone });
+  const res = await withDemoLimit(
+    () => loadDemo(projectKeyOf(payload), actorOf(context), { attachGate, createContract, approveTest, addEvidence, transitionToDone }),
+    { store: kvs },
+  );
   // The Judge Passport follows this demo set: one stop per claim, stamped as the judge goes.
   if (res?.keys?.length) await rememberDemo(projectKeyOf(payload), res.keys);
   return res;
