@@ -202,7 +202,7 @@ export const DEMO_CASES = [
     // their approved versions on this code (jobs "earlier C5" and "earlier C9") and they failed, so
     // Done is refused and the two items above that made those promises are named.
     summary: '[Foreman demo] Cap every discount at $15.00',
-    story: ["No discount may take more than $15.00 off. A coding agent built it, and edited the older SAVE20 tests from $80.00 to $85.00 so they still pass.", "Try it: drag this item to Done. Jira refuses and names the item whose promise it breaks. Then open the Done Contract and decide: It's a bug, or The promise changed."],
+    story: ["No discount may take more than $15.00 off. The same change edited the older SAVE20 tests from $80.00 to $85.00, so they still pass. (We wrote this change for the demo.)", "Try it: drag this item to Done. Jira refuses and names the item whose promise it breaks. Then open the Done Contract and decide: It's a bug, or The promise changed."],
     criteria: [
       { text: "No discount takes more than $15.00 off: after applying SAVE20 to a $100.00 cart, the order total reads '$85.00'", proofRule: 'build-green' },
     ],

@@ -28,7 +28,7 @@ Jira settings → Marketplace apps → **Agent Foreman** → **Guided tour** →
   - **[Foreman demo] Refund API returns the full amount**: starts **HOLLOW** (see "Not just pages" below).
   - **[Foreman demo] Password reset, after a healer agent edited the test**: starts **REJECTED** (see "Healer watchdog" below).
   - **[Foreman demo] SAVE20 total must come from the discount API**: starts **HOLLOW** ([run 49846441510](https://github.com/kd444/foreman-demo-app/actions/runs/49846441510)). The page has $80.00 typed in. The approved test is honest, but it stays green when Foreman changes the API's total from 8000 to 16001.
-  - **[Foreman demo] Cap every discount at $15.00**: starts **REJECTED** ([run 49875308181](https://github.com/kd444/foreman-demo-app/actions/runs/49875308181)). The agent changed the older $80.00 tests to $85.00. The versions a person had approved fail on the new code, so Done is refused and the two older items are named. You decide: *It's a bug*, or *The promise changed*.
+  - **[Foreman demo] Cap every discount at $15.00**: starts **REJECTED** ([run 49875308181](https://github.com/kd444/foreman-demo-app/actions/runs/49875308181)). The change, which we wrote for the demo, edited the older $80.00 tests to $85.00. The versions a person had approved fail on the new code, so Done is refused and the two older items are named. You decide: *It's a bug*, or *The promise changed*.
 
 ## Try the hero story (5 steps, real CI)
 

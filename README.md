@@ -68,9 +68,9 @@ Other states: **AWAITING-MERGE** (proven on a branch, counts once merged), **STA
 
 ### When new work breaks an older promise
 
-A new ticket caps discounts at $15.00. The agent builds it, the SAVE20 total becomes $85.00, and the agent edits the older ticket's $80.00 test to match, so that test passes too. [Foreman ran the test a person had approved](https://github.com/kd444/foreman-demo-app/actions/runs/49875308181) on the new code, and it failed.
+A new ticket caps discounts at $15.00. The SAVE20 total becomes $85.00, and the older ticket's $80.00 test gets edited to match, so that test passes too. (We wrote this change for the demo.) [Foreman ran the test a person had approved](https://github.com/kd444/foreman-demo-app/actions/runs/49875308181) on the new code, and it failed.
 
-So Jira refuses Done on the new ticket and names the older one and its promise. Then a person decides, because only a person can: **It's a bug** keeps Done blocked until the approved test passes again; **The promise changed** retires the old promise and links the two tickets. Agents can read the conflict over MCP, but they can't rule on it, and merging first doesn't make it go away.
+So Jira refuses Done on the new ticket and names the older one and its promise. Then a person decides, because only a person can: **It's a bug** keeps Done blocked until the approved test passes again; **The promise changed** retires the old promise and links the two tickets. Agents can read the conflict over MCP, but they can't rule on it, and merging first doesn't make it go away: Foreman goes back to the CI run from before the merge.
 
 A failing test can mean broken code or an outdated test, and telling them apart is [a research problem of its own](https://bibtex.github.io/ECOOP-2013-HaoLZG0.html). Foreman doesn't guess: it finds whose promise it was and asks.
 
