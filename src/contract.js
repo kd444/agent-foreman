@@ -13,6 +13,7 @@ import { withStoredRuns, unpackRecordings } from './verify/stored.js';
 import storedPacked from './generated/demoGithub.js';
 import { approverConflict, challengeClear } from './trust.js';
 import { sweepCi, ciActor } from './ciSweep.js';
+import { noteContract, sweepWatched } from './ciWatch.js';
 import { loadSettings } from './settings.js';
 import { getSnap } from './verify/snap.js';
 import { criterionHash } from './verify/hash.js';
@@ -32,6 +33,7 @@ export const loadContract = async (issueKey) => (await kvs.get(keyFor(issueKey))
 export const saveContract = async (contract) => {
   contract.updatedAt = new Date().toISOString();
   await kvs.set(keyFor(contract.issueKey), contract);
+  await noteContract(contract, ciDeps.currentApproval, watchStore).catch((e) => console.warn('ci watch record not written', contract.issueKey, String(e?.message || e).slice(0, 120)));
   await publishSearchState(contract);
   return contract;
 };
@@ -392,8 +394,8 @@ export const dependencyIndex = async () => (await kvs.get(DEPS_INDEX)) || [];
  * the proof marks it STALE (evidence.drift). If the item is already Done, Foreman also comments on
  * it once per change. Never marks anything stale when it couldn't tell.
  */
-export const checkDependencies = async (issueKey, actor) => {
-  const contract = await loadContract(issueKey);
+export const checkDependencies = async (issueKey, actor, given = null) => {
+  const contract = given || await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const found = [];
   for (const c of contract.criteria) {
@@ -432,8 +434,8 @@ export const checkDependencies = async (issueKey, actor) => {
 // build-green verdict with a run, copy the frames, the attack screenshots and replay.json into Forge
 // storage (src/verify/snap.js) and mark the evidence `persisted`. Bounded per call: each copy is a
 // zip download, and a scheduled function has limited time.
-export const persistEvidence = async (issueKey, { budget = 3 } = {}) => {
-  const contract = await loadContract(issueKey);
+export const persistEvidence = async (issueKey, { budget = 3, contract: given = null } = {}) => {
+  const contract = given || await loadContract(issueKey);
   if (!contract) return { saved: 0, left: budget };
   let left = budget;
   let saved = 0;
@@ -471,15 +473,20 @@ export const sweepDependencies = async (actor = { accountId: null, via: 'depende
   const results = [];
   let budget = 3;
   for (const key of await dependencyIndex()) {
-    if (budget > 0) {
+    // One storage read per item. Re-read only after a download, which takes long enough for someone
+    // to have saved the item in the meantime.
+    let contract = await loadContract(key).catch(() => null);
+    if (budget > 0 && contract) {
       try {
-        budget = (await persistEvidence(key, { budget })).left;
+        const p = await persistEvidence(key, { budget, contract });
+        if (p.left !== budget) contract = null;
+        budget = p.left;
       } catch (e) {
         console.warn('evidence not persisted', key, String(e?.message || e).slice(0, 120));
       }
     }
     try {
-      const r = await checkDependencies(key, actor);
+      const r = await checkDependencies(key, actor, contract);
       results.push({ key, changed: (r.found || []).filter((f) => f.drift && !f.already).map((f) => f.id), error: r.error || null });
     } catch (e) {
       results.push({ key, error: String(e?.message || e).slice(0, 160) });
@@ -590,7 +597,26 @@ const ciDeps = {
   cursorSet: (n) => kvs.set(CI_CURSOR, n),
 };
 
-export const sweepCiProofs = async (opts = {}) => sweepCi(ciDeps, opts);
+const watchStore = {
+  get: (k) => kvs.get(k),
+  set: (k, v) => kvs.set(k, v),
+  delete: (k) => kvs.delete(k),
+  list: async (prefix) => {
+    const out = [];
+    let cursor;
+    do {
+      let q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
+      if (cursor) q = q.cursor(cursor);
+      const page = await q.getMany();
+      out.push(...(page.results || []).map((r) => r.value).filter(Boolean));
+      cursor = page.nextCursor;
+    } while (cursor);
+    return out;
+  },
+};
+
+// Every five minutes: opens only the contracts with a CI run they haven't been checked against (src/ciWatch.js).
+export const sweepCiProofs = async (opts = {}) => sweepWatched({ ...ciDeps, store: watchStore, loadContract }, opts);
 
 /**
  * Right after a person approves a test: look for its CI run now instead of at the next sweep. The

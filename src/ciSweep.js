@@ -21,7 +21,7 @@
 //     deadline and the next one starts where it left off.
 
 const COUNTS = new Set(['verified', 'rejected', 'awaiting-merge']);
-const STUCK_RERUN_MS = 15 * 60 * 1000;
+export const STUCK_RERUN_MS = 15 * 60 * 1000;
 const MAX_FAILS = 3;
 const marks = (m) => (typeof m === 'object' && m ? { main: Number(m.main) || 0, branch: Number(m.branch) || 0, fails: m.fails || {} } : { main: Number(m) || 0, branch: Number(m) || 0, fails: {} });
 // What a verdict is about: this test file, for this version of the promise.
@@ -34,6 +34,10 @@ const judgedAnother = (criterion, approval, ev) => {
 };
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** A branch named after the work item: FMN-57-fix is FMN-57's, not FMN-570's or XFMN-57's. */
+export const onItsBranch = (issueKey, branch) =>
+  new RegExp(`(^|[^A-Z0-9])${esc(String(issueKey).toUpperCase())}(?![0-9])`).test(String(branch || '').toUpperCase());
+
 /** The newest run worth checking for one criterion, or null. `mark`: { main, branch } highest run
  * ids already handled (a number means both). */
 export const pickRun = (runs, { issueKey, criterionId, defaultBranch, ev = null, mark = 0 }) => {
@@ -45,7 +49,6 @@ export const pickRun = (runs, { issueKey, criterionId, defaultBranch, ev = null,
   const floor = { main: Math.max(m.main, currentOnMain ? currentRunId : 0), branch: Math.max(m.branch, currentOnMain ? 0 : currentRunId) };
   const evAt = !currentRunId && ev?.at ? Date.parse(ev.at) : 0;
   const lockedOnMain = current?.status === 'verified' && current?.details?.onDefaultBranch !== false;
-  const keyRe = new RegExp(`(^|[^A-Z0-9])${esc(key)}(?![0-9])`);
   const ownDispatch = new RegExp(`\\b${esc(key)}-(C\\d+)-[a-z0-9]+\\b`, 'i');
   const ok = (r) => {
     if (r.status !== 'completed' || !String(r.name || '').startsWith('Foreman Verify')) return false;
@@ -56,7 +59,7 @@ export const pickRun = (runs, { issueKey, criterionId, defaultBranch, ev = null,
     const other = r.event === 'workflow_dispatch' ? String(r.display_title || '').match(ownDispatch)?.[1] : null;
     if (other && other.toUpperCase() !== criterionId.toUpperCase()) return false;
     if (lockedOnMain && !onMain) return false;
-    return onMain || keyRe.test(String(r.head_branch || '').toUpperCase());
+    return onMain || onItsBranch(key, r.head_branch);
   };
   const newest = (list) => list.sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
   const fit = runs.filter(ok);
@@ -124,7 +127,8 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
     if (!repos.has(k)) repos.set(k, await deps.repoInfo(repo));
     return repos.get(k);
   };
-  const out = { checked: 0, adopted: [], skipped: [], errors: [] };
+  // busy: items this sweep hasn't finished with (a run was checked or failed, or the budget ran out).
+  const out = { checked: 0, adopted: [], skipped: [], errors: [], busy: [] };
   const all = (await deps.contracts()).flatMap((c) => watched(c, deps.currentApproval, now()));
   if (!all.length) return out;
   const start = ((Number(await deps.cursorGet?.()) || 0) % all.length + all.length) % all.length;
@@ -137,7 +141,7 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
     let run = null;
     try {
       const r = await info(approval.repo);
-      if (r?.error) { out.errors.push({ ...tag, error: r.error }); continue; }
+      if (r?.error) { out.errors.push({ ...tag, error: r.error }); out.busy.push(tag.issueKey); continue; }
       const ev = contract.evidence?.[criterion.id];
       const test = testOf(criterion, approval);
       const stored = await deps.markGet(contract.issueKey, criterion.id);
@@ -147,6 +151,7 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       if (run) run.onMain = run.head_branch === r.defaultBranch;
       if (!run) continue;
       out.checked += 1;
+      out.busy.push(tag.issueKey);
       const v = await deps.check(contract, criterion, run.html_url);
       const seen = { ...tag, run: run.html_url, status: v?.status || null };
       if (shouldAdopt(past?.verification, v, run)) {
@@ -157,6 +162,7 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       await deps.markSet(contract.issueKey, criterion.id, advance(mark, run));
     } catch (e) {
       out.errors.push({ ...tag, error: String(e?.message || e).slice(0, 160) });
+      out.busy.push(tag.issueKey);
       // A run that keeps failing is given up after a few sweeps, so it can't eat the budget forever.
       if (run && mark) {
         const n = (mark.fails[run.id] || 0) + 1;
@@ -165,6 +171,7 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       }
     }
   }
+  for (let j = i; j < all.length; j += 1) out.busy.push(all[(start + j) % all.length].contract.issueKey);
   await deps.cursorSet?.((start + i) % all.length);
   return out;
 };

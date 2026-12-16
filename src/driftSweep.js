@@ -12,7 +12,7 @@ export const driftSweep = async () => {
 // verdicts on their Jira items (src/ciSweep.js).
 export const ciSweep = async () => {
   const r = await sweepCiProofs();
-  console.log(`ci sweep: ${r.checked} checked, ${r.adopted.length} adopted, ${r.errors.length} errors${r.budgetSpent ? ', budget spent' : ''}`);
+  console.log(`ci sweep: ${r.opened || 0} opened, ${r.checked} checked, ${r.adopted.length} adopted, ${r.errors.length} errors${r.budgetSpent ? ', budget spent' : ''}`);
   const kinds = [...new Set(r.errors.map((e) => e.error))].slice(0, 3);
   if (kinds.length) console.warn(`ci sweep errors: ${kinds.join(' | ')}`);
   return r;
