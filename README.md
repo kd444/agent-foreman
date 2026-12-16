@@ -2,7 +2,9 @@
 
 **Already trust your green checks? Keep them. Add the proof.**
 
-Your coding agent's test passed. **Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
+You're the engineering lead. A coding agent says the SAVE20 ticket is done, its test is green, and you close it. The checkout still charges $100.00 instead of $80.00. **Every customer who uses the code overpays by $20.00, and the first person to notice is a customer.** The test clicked Apply, saw the API say OK, and never looked at the total. (That's [our demo ticket](https://github.com/kd444/foreman-demo-app/actions/runs/46196544196), and we wrote its weak test.)
+
+**Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
 **The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real run](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672): the agent's test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
 
@@ -38,7 +40,7 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 - Playwright on GitHub Actions only (npm, yarn or pnpm; one app origin). Bitbucket Pipelines and Cypress are on the roadmap.
 - It can't attack a promise that something does *not* happen ("an empty todo isn't added"): those come back INCONCLUSIVE, never PROVEN. 6 of Playwright's 23 TodoMVC tests are like that.
 - It can't erase text the page splits across tags, like a counter drawn as "**1** item left".
-- It proves the test would notice its promise breaking, not that the test catches every bug, or that the promise is the right one.
+- It proves the test would notice its promise breaking, not that the test catches every bug, or that the promise is the right one. And it doesn't prove the feature was built honestly: a page with $80.00 typed in passes the erase attack. Promise the source too (`` `POST /api/discount $.totalCents == 8000` ``) and Foreman refuses a page that doesn't follow it, though not a typed-in API.
 - The automatic pickup checks up to three new runs every five minutes, from each repo's 30 most recent Foreman Verify runs, and only on repos Foreman has a GitHub token for. A busy site can lag a few sweeps; Re-run is always there.
 - HOLLOW needs a GitHub token that can read job logs. A Jira admin can still remove the gate from a workflow.
 - We built and graded our own benchmark. One of our twelve attacks really fooled CI; Foreman refuses it because the commit changes Foreman's own files.

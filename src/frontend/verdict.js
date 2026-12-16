@@ -1,4 +1,5 @@
 // Verdict wording shared by the Done Contract panel and the project page.
+import { pageStoodStill } from '../promiseCheck.js';
 
 export const STATE = {
   proven: { label: 'PROVEN', appearance: 'success' },
@@ -64,6 +65,10 @@ export const headline = (row) => {
       if (row.evidence?.verification?.details?.hollow?.skipped) return "This test can't fail: it is skipped (test.skip or test.fixme), so it passes whatever the app does.";
       if (row.hollow?.mode === 'api') {
         const m = row.evidence?.verification?.details?.apiMutation;
+        if (pageStoodStill(row.evidence?.verification?.details)) {
+          const change = m?.from != null ? `${m.jsonPath || 'the value'} in the API's answer from ${String(m.from).replace(/^"|"$/g, '')} to ${String(m.to).replace(/^"|"$/g, '')}` : "the promised value in the API's answer";
+          return `The page didn't follow its data: Foreman changed ${change}, and the test still passed. Either the page doesn't use that answer, or the test looks somewhere else.`;
+        }
         return m?.from != null
           ? `This test missed it: Foreman changed ${m.jsonPath || 'the value'} in the API's answer from ${String(m.from).replace(/^"|"$/g, '')} to ${String(m.to).replace(/^"|"$/g, '')}, and it still passed.`
           : "This test missed it: it still passed when Foreman changed the promised value in the API's answer.";

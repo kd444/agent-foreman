@@ -1,4 +1,5 @@
 import { crossExamine } from './claims.js';
+import { pageStoodStill } from '../promiseCheck.js';
 // Proof strip + Proof Replay view model. Pure (no Forge imports) so it is unit-tested with node:test.
 //
 // Input: Done Contract rows (src/contractRows.js) and, when the attack engine produced one, a
@@ -128,6 +129,7 @@ export const fixFor = (attack, ctx = {}) => {
     case 'crosswire':
       return "Assert the value comes from the API, not a hard-coded string: read the API's answer in the test and expect the page to show that value";
     case 'api': {
+      if (ctx.pageStill) return `First check the page shows ${ctx.field || 'the promised field'} from the API's answer, not a typed-in or separately computed value. If it does, scope the test to the element that shows it`;
       const field = ctx.field || 'the promised field';
       return `Assert the field's exact value: expect((await res.json()).${field}).toBe(${ctx.want ?? '<the promised value>'})`;
     }
@@ -264,6 +266,7 @@ export const reasonOf = (verdict, row, replay) => {
     case 'HOLLOW': {
       const missed = (replay?.attacks || []).find((a) => a.id === replay?.deciding) || (replay?.attacks || []).find((a) => a.result === 'missed');
       if (d.hollow?.skipped) return 'The test is skipped, so it passes whatever the app does.';
+      if (pageStoodStill(d)) return `The page didn't follow its data${missed?.detail ? ` (${missed.detail})` : ''}: the test still passed after Foreman changed the API's answer.`;
       if (missed) return `Still passed after Foreman ${missed.label.charAt(0).toLowerCase()}${missed.label.slice(1)}${missed.detail ? ` (${missed.detail})` : ''}.`;
       if (d.hollow?.mode === 'api') return "Still passed when Foreman changed the API's answer.";
       return 'Still passed with the promised text erased from the page.';
@@ -381,7 +384,7 @@ export const lineFor = (row, replayRaw = null) => {
   const attacks = replay?.attacks?.length ? replay.attacks : attacksFromDetails(d);
   const phrase = replay?.phrase || promiseOf(row.text);
   const api = d.apiMutation ? { field: String(d.apiMutation.jsonPath || d.apiMutation.path || '').replace(/^\$\./, '') || null, want: d.apiMutation.from != null ? literal(d.apiMutation.from) : null } : {};
-  const fixes = attacks.map((a) => ({ id: a.id, attack: SHORT[a.kind] || a.kind, fix: fixFor(a, { phrase, ...api }) })).filter((f) => f.fix);
+  const fixes = attacks.map((a) => ({ id: a.id, attack: SHORT[a.kind] || a.kind, fix: fixFor(a, { phrase, pageStill: pageStoodStill(d), ...api }) })).filter((f) => f.fix);
   const line = {
     id: row.id,
     text: row.text,

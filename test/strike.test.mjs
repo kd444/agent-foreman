@@ -45,3 +45,23 @@ test('PROVEN names only attacks that ran: a step the run never had (null) is not
   assert.match(headline(row), /the API's promised value changed/);
   assert.doesNotMatch(headline(row), /button/);
 });
+
+// Both halves promised, the erase caught and the API change missed: the page may be at fault, so the
+// wording must not say the test missed it, nor claim to know the page is faked.
+test("a page that doesn't follow its data isn't blamed on the test alone", async () => {
+  const { adviseCriterion } = await import('../src/advice.js');
+  const { lineFor } = await import('../src/replay/view.js');
+  const text = "After applying SAVE20, the order total reads '$80.00': `POST /api/discount $.totalCents == 8000`";
+  const details = (sabotage) => ({ approvedTestHash: 'b', hollow: { mode: 'api' }, counterTakes: [{ mode: 'sabotage', conclusion: sabotage }, { mode: 'api', conclusion: 'failure' }], apiMutation: { method: 'POST', path: '/api/discount', jsonPath: '$.totalCents', from: '8000', to: '16001' } });
+  const evidence = (s) => ({ criterionVersion: 1, verification: { status: 'rejected', checker: 'build-green', checkerVersion: 4, details: details(s) } });
+  const row = (s) => ({ id: 'C1', state: 'hollow', text, hollow: { mode: 'api' }, evidence: evidence(s) });
+  const crit = { id: 'C1', text, version: 1, proofRule: 'build-green', approvedTest: { repo: 'o/r', path: 't.spec.ts', blobSha: 'b', criterionVersion: 1 } };
+  const said = (s) => [headline(row(s)), adviseCriterion(crit, evidence(s)).fixHint, JSON.stringify(lineFor(row(s)))].join(' ');
+
+  assert.match(headline(row('success')), /page didn't follow its data.*8000 to 16001.*Either the page doesn't use that answer, or the test/);
+  assert.equal(adviseCriterion(crit, evidence('success')).reasonCode, 'HOLLOW_PAGE_IGNORED_API');
+  assert.doesNotMatch(said('success'), /test missed it|fake/i);
+  // Without the caught erase, the test is still the one to fix.
+  assert.match(headline(row('skipped')), /^This test missed it/);
+  assert.equal(adviseCriterion(crit, evidence('skipped')).reasonCode, 'HOLLOW_API_VALUE_CHANGED');
+});

@@ -426,6 +426,9 @@ export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
       if (hl && /skipped/i.test(hl.message || '')) {
         return { state: 'hollow', mode: survived.mode, skipped: true, reason: 'This version of the test is skipped (test.skip or test.fixme), so it passes whatever the app does.', ...at };
       }
+      if (hl && survived.mode === 'api' && applied.some((t) => t.mode === 'sabotage' && t.conclusion === 'success')) {
+        return { state: 'hollow', mode: survived.mode, reason: "This test noticed the promised text erased, but still passes with the API's answer changed. On this commit the page may not use that answer, or the test looks somewhere else.", ...at };
+      }
       if (hl) {
         return { state: 'hollow', mode: survived.mode, reason: `This version of the test still passes ${survived.label}, so it can't tell a working feature from a broken one.`, ...at };
       }
