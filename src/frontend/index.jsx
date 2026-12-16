@@ -650,12 +650,12 @@ const App = () => {
     <Stack space="space.200">
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Lozenge appearance={r.ready ? 'success' : 'removed'} isBold>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
-          <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'criterion' : 'criteria'} proven</Text>
+          <Lozenge appearance={!r.ready ? 'removed' : r.total ? 'success' : 'default'} isBold>{!r.ready ? 'DONE BLOCKED' : r.total ? 'READY FOR DONE' : 'REPLACED'}</Lozenge>
+          {r.total > 0 && <Text><Strong>{r.proven} of {r.total}</Strong> {r.total === 1 ? 'criterion' : 'criteria'} proven</Text>}
         </Inline>
-        <ProgressBar value={r.total ? r.proven / r.total : 0} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />
+        {r.total > 0 && <ProgressBar value={r.proven / r.total} appearance={r.ready ? 'success' : 'default'} ariaLabel={`${r.proven} of ${r.total} proven`} />}
         <Text><Em>{r.ready
-          ? 'Every promise is proven.'
+          ? r.total ? 'Every promise is proven.' : 'Nothing left to prove here: a person ruled that newer work replaced what this item promised.'
           : `Foreman breaks each tested promise in the running app; a test that still passes then can't close this item.${glance ? ` Still open: ${glance}.` : ''}`}</Em></Text>
       </Stack>
       {r.breaks?.length > 0 && <BrokenPromises breaks={r.breaks} onDone={load} />}

@@ -10,8 +10,8 @@ const FIELD_KEY_CACHE = 'proof-field:key';
 
 /** One short line from the search state ({ state, proven, total, criteria: ['C1:HOLLOW', ...] }). */
 export const proofLabel = (s) => {
-  if (!s || !s.total) return null;
-  const state = String(s.state || '').toUpperCase();
+  const state = String(s?.state || '').toUpperCase();
+  if (!s || (!s.total && state !== 'REPLACED')) return null;
   if (state === 'PROVEN') return `PROVEN · ${s.proven} of ${s.total}`;
   const ids = (s.criteria || []).map(String).filter((c) => c.endsWith(`:${state}`)).map((c) => c.split(':')[0]);
   return `${state}${ids.length ? ` · ${ids.slice(0, 4).join(', ')}${ids.length > 4 ? '…' : ''}` : ''}`;

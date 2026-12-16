@@ -148,6 +148,7 @@ export const readiness = (contract) => {
 // One-line summary used by check-done-ready and the panel.
 export const summarize = (issueKey, r) => {
   if (!r.hasContract) return `${issueKey} has no Done Contract, so Foreman isn't gating it and nothing about it is verified.`;
+  if (r.ready && !r.total) return `${issueKey} has no promise left to prove: a person ruled that newer work replaced each one. Nothing about it is verified.`;
   if (r.ready) return `${issueKey} is ready for Done: ${r.proven} of ${r.total} criteria proven.`;
   const parts = [
     ...((r.breaks || []).length ? [`breaks ${r.breaks.map(breakName).join(', ')}`] : []),

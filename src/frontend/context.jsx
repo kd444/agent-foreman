@@ -34,7 +34,7 @@ const App = () => {
     <Stack space="space.100">
       <Inline space="space.100" alignBlock="center">
         <Lozenge appearance={r.ready ? 'success' : 'removed'}>{r.ready ? 'READY FOR DONE' : 'DONE BLOCKED'}</Lozenge>
-        <Text>{r.proven} of {r.total} proven</Text>
+        <Text>{r.total ? `${r.proven} of ${r.total} proven` : 'Replaced by newer work'}</Text>
       </Inline>
       {(data.rows || []).map((row) => {
         const st = STATE[row.state] || STATE.unverified;
