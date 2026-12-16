@@ -113,7 +113,7 @@ export const nextStep = (row) => {
       if (pageStoodStill(row.evidence?.verification?.details)) return "make the page show the API's value, then push: Foreman picks up the CI run by itself. If it already does, approve a test that looks where it is shown.";
       return bg ? `approve a test that checks ${quotedPhrase(row.text) ? `\u201c${quotedPhrase(row.text)}\u201d` : 'what the promise says'} (button below). CI then re-checks it by itself.` : 'add proof that actually checks the promise.';
     case 'rejected':
-      if (row.broken?.length) return row.broken.some((b) => b.bug) ? 'fix the code so the earlier promise holds again, put its test back, and push.' : 'decide below whether this is a bug or the earlier promise changed.';
+      if (row.broken?.length) return row.broken.some((b) => b.bug) ? 'fix the code so the earlier promise holds again, put its test back, and push.' : 'decide above whether this is a bug or the earlier promise changed.';
       return bg ? 'fix the code and push: Foreman picks up the CI run by itself. The test is doing its job.' : 'fix it and add new proof.';
     case 'stale': return bg && row.approvedTest ? 'Re-run, or push: the next CI run is picked up by itself.' : 'add fresh proof.';
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';

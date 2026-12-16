@@ -82,3 +82,14 @@ test('agents have no way to rule', async () => {
   assert.ok(!/ruleOnBreak/.test(readFileSync(new URL('../src/actions.js', import.meta.url), 'utf8')));
   assert.ok(!/ruleOnBreak/.test(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8')));
 });
+
+test('a fully replaced item never reads as proven, anywhere', async () => {
+  await rule('changed');
+  const { statusFor } = await import('../src/contextStatus.js');
+  const { proofLabel } = await import('../src/proofField.js');
+  const { summarize, searchState } = await import('../src/verdicts.js');
+  const old = await loadContract('FMN-1');
+  assert.equal(statusFor(old).status.value.label, 'REPLACED');
+  assert.equal(proofLabel(searchState(old)), 'REPLACED · C1');
+  assert.match(summarize('FMN-1', readiness(old)), /Nothing about it is verified/);
+});
