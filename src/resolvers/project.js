@@ -11,6 +11,7 @@ import { rowsFor, worstState, STATE_ORDER } from '../contractRows.js';
 import { loadContract } from '../contract.js';
 import { getSnap } from '../verify/snap.js';
 import { criterionHash } from '../verify/hash.js';
+import { pageStoodStill } from '../promiseCheck.js';
 import { githubToken } from '../githubToken.js';
 import { loadPassport, passportModel } from '../passport.js';
 import bundledSnaps from '../generated/demoSnaps.js';
@@ -148,9 +149,9 @@ resolver.define('getItem', async ({ payload, context }) => {
         { runId: String(d.runId), repo: d.repo, hash12: d.criterionHash12 || criterionHash(withRun.text).slice(0, 12) },
         { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken(d.repo, forgeFetch) },
       );
-      snap = snap?.reel ? { criterionId: withRun.id, reel: snap.reel, runId: snap.runId } : null;
+      snap = snap?.reel && !pageStoodStill(d) ? { criterionId: withRun.id, reel: snap.reel, runId: snap.runId } : null;
     }
-    return { issueKey, rows: rows.map(({ id, text, state, evidence, hollow, failure, verificationReason, proofRule, approvedTest, challenge }) => ({ id, text, state, evidence: evidence ? { drift: evidence.drift || null, verification: { details: { hollow: evidence.verification?.details?.hollow || null } } } : null, hollow, failure, verificationReason, proofRule, approvedTest: Boolean(approvedTest), challenge })), snap };
+    return { issueKey, rows: rows.map(({ id, text, state, evidence, hollow, failure, verificationReason, proofRule, approvedTest, challenge }) => ({ id, text, state, evidence: evidence ? { drift: evidence.drift || null, verification: { details: { hollow: evidence.verification?.details?.hollow || null, counterTakes: evidence.verification?.details?.counterTakes || null } } } : null, hollow, failure, verificationReason, proofRule, approvedTest: Boolean(approvedTest), challenge })), snap };
   } catch (e) {
     console.error('project item error', e);
     return { error: 'Could not load that work item right now.' };

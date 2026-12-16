@@ -28,6 +28,7 @@ const TEXT = {
   C3: DEMO_CASES[1].criteria[0].text,
   C5: DEMO_CASES[0].criteria[0].text,
   C7: DEMO_CASES[3].criteria[0].text,
+  C9: DEMO_CASES[5].criteria[0].text,
 };
 const crit = (key) => ({ id: 'C1', text: TEXT[key], version: 1, proofRule: 'build-green' });
 const approve = async (key, ref) => {
@@ -41,10 +42,10 @@ const approve = async (key, ref) => {
 const approvals = [
   ['C5', '0f49c672fee1661371a800a0505d018fb702ba47'], ['C5', 'main'],
   ['C3', 'main'], ['C3', 'agent/reset-fixme'], ['C3', 'agent/reset-healed'],
-  ['C7', '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4'], ['C7', 'main'],
+  ['C7', '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4'], ['C7', 'main'], ['C9', 'main'],
 ];
 const RUNS = ['46676250196', '46196544196', '46196990438', '46197129899', '43764139646', '43763424789', '46302394893',
-  '46304364013', '46304386188', '46302639858', '46419231363', '46780489221', '46782320676'];
+  '46304364013', '46304386188', '46302639858', '46419231363', '46780489221', '46782320676', '49846441510'];
 
 const criteria = [];
 for (const [k, ref] of approvals) {
