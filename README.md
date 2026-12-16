@@ -66,6 +66,14 @@ Developers already don't trust AI code, and agents are known to bend the tests t
 
 Other states: **AWAITING-MERGE** (proven on a branch, counts once merged), **STALE** (the promise, the approved test or a repo it depends on changed since the proof) and **INCONCLUSIVE** (the attack couldn't visibly break the promise, so no verdict).
 
+### When new work breaks an older promise
+
+A new ticket caps discounts at $15.00. The agent builds it, the SAVE20 total becomes $85.00, and the agent edits the older ticket's $80.00 test to match, so that test passes too. [Foreman ran the test a person had approved](https://github.com/kd444/foreman-demo-app/actions/runs/49875308181) on the new code, and it failed.
+
+So Jira refuses Done on the new ticket and names the older one and its promise. Then a person decides, because only a person can: **It's a bug** keeps Done blocked until the approved test passes again; **The promise changed** retires the old promise and links the two tickets. Agents can read the conflict over MCP, but they can't rule on it, and merging first doesn't make it go away.
+
+A failing test can mean broken code or an outdated test, and telling them apart is [a research problem of its own](https://bibtex.github.io/ECOOP-2013-HaoLZG0.html). Foreman doesn't guess: it finds whose promise it was and asks.
+
 ### The hollow test, in one example
 
 The criterion: *after applying SAVE20 to a $100.00 cart, the order total reads '$80.00'.* A test like the ones coding agents write is green (we wrote this one for the demo; the real agent cases are in [Why it matters](#why-it-matters)):

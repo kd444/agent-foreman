@@ -266,7 +266,7 @@ const BrokenPromises = ({ breaks, onDone }) => {
           <Stack space="space.100">
             {b.text ? <Text><Strong>{b.text}</Strong></Text> : <Text>Open {b.issueKey} to read it.</Text>}
             {b.approvedBy && <Inline space="space.050" alignBlock="center" shouldWrap><Text>Approved by</Text><User accountId={b.approvedBy} /><Text>{ago(b.approvedAt)}</Text></Inline>}
-            <Text>This change edited that promise's test, so CI went green. Foreman ran the approved version on the new code and it failed{b.failure ? `: ${b.failure}` : ''}.</Text>
+            <Text>This change edited or removed that promise's test. Foreman ran the version a person approved on the new code, and it failed{b.failure ? `: ${b.failure}` : ''}.</Text>
             {b.bug
               ? <Text><Strong>Ruled a bug {ago(b.bug.at)}.</Strong> Done opens once {b.issueKey}'s approved test passes again.</Text>
               : <Text>Which one is wrong?</Text>}
