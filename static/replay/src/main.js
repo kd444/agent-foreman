@@ -2,8 +2,11 @@
 // Jira look: Atlassian design tokens, lozenges, plain rows. One square per real run that broke the
 // promise: green when the test failed (caught), red when it stayed green (missed).
 // Data: invoke('strip') and invoke('replay') in src/replay/resolver.js. Read-only.
-import { invoke, view, router } from '@forge/bridge';
+import { invoke as bridgeInvoke, view, router, events } from '@forge/bridge';
+import { whenChanged } from '../../../src/frontend/changed.js';
+import { withRetry } from '../../../src/frontend/retry.js';
 
+const invoke = withRetry(bridgeInvoke);
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const h = (tag, attrs = {}, ...kids) => {
@@ -315,4 +318,26 @@ const boot = async () => {
   const want = new URLSearchParams(location.search).get('open');
   if (want) document.querySelector(`.row[data-id="${want}"]`)?.click();
 };
-boot();
+
+// The contract changed while this panel was open: load it again, keeping open rows open. A failed
+// load keeps what is on screen, and only the newest of several quick reloads is drawn.
+let turn = 0;
+const refresh = async () => {
+  await booted;
+  turn += 1;
+  const mine = turn;
+  const next = await invoke('strip').catch(() => null);
+  if (mine !== turn || !next || next.error) return;
+  const focused = document.activeElement?.dataset?.id;
+  const open = [...document.querySelectorAll('.row[aria-expanded="true"]')].map((b) => b.dataset.id);
+  clearInterval(blinkTimer); blinkTimer = null;
+  replayCache.clear();
+  model = next;
+  render(model);
+  for (const b of document.querySelectorAll('.row')) {
+    if (open.includes(b.dataset.id)) b.click();
+    if (b.dataset.id === focused) b.focus({ preventScroll: true });
+  }
+};
+const booted = boot();
+whenChanged(events, refresh);

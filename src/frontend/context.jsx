@@ -3,7 +3,8 @@
 // points to the full panel for proof, approvals and Ask Foreman.
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Text, Strong, Lozenge, Stack, Inline, Spinner, Em } from '@forge/react';
-import { invoke as bridgeInvoke } from '@forge/bridge';
+import { invoke as bridgeInvoke, events } from '@forge/bridge';
+import { whenChanged } from './changed.js';
 import { withRetry } from './retry.js';
 import { pageStoodStill } from '../promiseCheck.js';
 
@@ -25,6 +26,8 @@ const App = () => {
   const [data, setData] = useState(null);
   useEffect(() => {
     invoke('getContract').then(setData).catch((e) => setData({ error: String(e?.message || e) }));
+    // A failed reload keeps what is already on screen.
+    return whenChanged(events, () => invoke('getContract').then(setData).catch(() => {}));
   }, []);
   if (!data) return <Spinner />;
   if (data.error) return <Text>{data.error}</Text>;
