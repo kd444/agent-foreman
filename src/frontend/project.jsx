@@ -4,9 +4,12 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, DynamicTable, EmptyState, Heading, Image, Inline, Link, Lozenge, ProgressTracker, SectionMessage, Stack, Strong, Text, Em,
 } from '@forge/react';
-import { invoke, view } from '@forge/bridge';
+import { invoke as bridgeInvoke, view } from '@forge/bridge';
+import { withRetry } from './retry.js';
 import { STATE, ago, headline, nextStep } from './verdict.js';
 import { caughtLine } from '../caught.js';
+
+const invoke = withRetry(bridgeInvoke);
 
 // Two colours only: red for what blocks trust, green for proven, grey for the rest.
 // Tiles at zero are hidden, except the two a lead always wants to see.

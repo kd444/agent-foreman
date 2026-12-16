@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Text, Strong, Lozenge, Stack, Inline, Box, Button, Link, Label, Select, Textfield, SectionMessage, Em, User, Image, Code, CodeBlock, ProgressBar, Heading, Strike,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke as bridgeInvoke } from '@forge/bridge';
+import { withRetry } from './retry.js';
 import { afterApproval, STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
 import { promiseCheck, attackLines } from '../promiseCheck.js';
+
+const invoke = withRetry(bridgeInvoke);
 
 const RULES = [
   { value: 'any', label: 'Any proof' },

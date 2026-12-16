@@ -1,11 +1,14 @@
 // Dashboard gadget "Done, but not proven": for one project, how many items reached Done without a
 // proof that could fail, and which promises Foreman broke while their tests stayed green.
 import React, { useEffect, useState } from 'react';
-import { invoke, view } from '@forge/bridge';
+import { invoke as bridgeInvoke, view } from '@forge/bridge';
+import { withRetry } from './retry.js';
 import ForgeReconciler, {
   Box, Button, Em, ErrorMessage, Form, Heading, Inline, Link, Lozenge, SectionMessage, Stack, Strong, Text, Textfield, useForm, useProductContext,
 } from '@forge/react';
 import { caughtLine } from '../caught.js';
+
+const invoke = withRetry(bridgeInvoke);
 
 const APPEARANCE = { hollow: 'removed', rejected: 'removed', proven: 'success', stale: 'moved', challenged: 'moved' };
 

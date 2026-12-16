@@ -3,7 +3,10 @@
 // points to the full panel for proof, approvals and Ask Foreman.
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Text, Strong, Lozenge, Stack, Inline, Spinner, Em } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke as bridgeInvoke } from '@forge/bridge';
+import { withRetry } from './retry.js';
+
+const invoke = withRetry(bridgeInvoke);
 
 const STATE = {
   proven: { label: 'PROVEN', appearance: 'success' },

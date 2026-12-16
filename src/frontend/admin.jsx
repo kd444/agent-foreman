@@ -3,7 +3,10 @@ import ForgeReconciler, {
   Box, Button, ButtonGroup, Heading, Inline, Label, Lozenge, RadioGroup, SectionMessage, Select, Stack,
   Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, List, ListItem, Link, Code, Em,
 } from '@forge/react';
-import { invoke, view } from '@forge/bridge';
+import { invoke as bridgeInvoke, view } from '@forge/bridge';
+import { withRetry } from './retry.js';
+
+const invoke = withRetry(bridgeInvoke);
 
 // linked-* rules hidden: they need Teamwork Graph scopes, which this build does not request.
 const RULES = ['any', 'pr-merged', 'build-green', 'doc-link', 'text'];
