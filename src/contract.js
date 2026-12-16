@@ -272,7 +272,7 @@ const PATH_RE = /^(?!.*\.\.)[\w./-]+$/;
 // Healer watchdog: Foreman Verify attacks the test as committed, so before pinning it we read that
 // run. A test that survived a counter-take (HOLLOW) can't be approved; other results only warn.
 // `seed` is for the demo loader, which replays recorded history on purpose.
-export const approveTest = async (issueKey, criterionId, { repo, path, ref }, actor, { seed = false } = {}) => {
+export const approveTest = async (issueKey, criterionId, { repo, path, ref, readBlobSha = null }, actor, { seed = false } = {}) => {
   const contract = await loadContract(issueKey);
   if (!contract) return { error: `No Done Contract exists for ${issueKey}.` };
   const criterion = contract.criteria.find((c) => c.id === criterionId);
@@ -288,6 +288,8 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref }, ac
   const sf = storedRunsFetch();
   const got = await fetchTestForApproval({ repo: cleanRepo, path: cleanPath, ref: String(ref || '').trim() || null }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (got.error) return { error: got.error };
+  // The person approved the file they read. If it changed since, they haven't read this one.
+  if (readBlobSha && readBlobSha !== got.blobSha) return { error: 'Not approved: this test changed on GitHub after you opened it. Close this form, open it again and read the new version.' };
   const now = new Date().toISOString();
   const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   if (watch?.state === 'hollow') {

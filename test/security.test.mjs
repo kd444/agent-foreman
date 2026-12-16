@@ -73,4 +73,6 @@ test('the attack suite lists the same MCP tools as the manifest, and its offline
   for (const id of ['weaken-rule', 'forge-identity', 'move-unproven', 'stale-proof', 'approve-own-test', 'words-not-proof']) {
     assert.equal(r.results.find((a) => a.id === id).blocked, true, id);
   }
+  // GitHub answering nothing is "couldn't run", never "the attack got in".
+  assert.deepEqual(r.results.filter((a) => !a.blocked && !a.inconclusive && !a.skipped).map((a) => a.id), []);
 });

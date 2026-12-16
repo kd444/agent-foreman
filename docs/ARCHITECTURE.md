@@ -124,7 +124,7 @@ A real `check-done-ready` answer on the hollow demo item:
 npm ci
 npm test         # unit tests
 npm run lint
-npm run attacks  # the twelve attacks, five using real CI runs (needs GITHUB_TOKEN: GitHub only shows job logs to signed-in callers)
+npm run attacks  # eleven of the twelve attacks, five using real CI runs (the twelfth needs Jira); no token needed, GITHUB_TOKEN reads job logs live
 forge deploy -e development
 forge install --site <site>.atlassian.net --product jira -e development
 ```

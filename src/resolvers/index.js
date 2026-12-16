@@ -133,7 +133,7 @@ resolver.define('addCriterion', writer((key, p, actor) => addCriterion(key, { te
 resolver.define('reverify', writer((key, p, actor, context) =>
   reverifyEvidence(key, String(p.criterionId || '').toUpperCase(), actor, graphFor(key, context))));
 resolver.define('approveTest', writer(logged('approve test', (r, c) => `${c} test approved${p_ref(r)}`, (key, p, actor) =>
-  approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref }, actor))));
+  approveTest(key, String(p.criterionId || '').toUpperCase(), { repo: p.repo, path: p.path, ref: p.ref, readBlobSha: p.readBlobSha || null }, actor))));
 // Called by the approve form once a test is approved: if CI already ran it, the verdict is there now.
 resolver.define('checkApprovedRun', writer((key, p) => checkApprovedRun(key, String(p.criterionId || '').toUpperCase())));
 // Read-only, but it reads the repo with the site's GitHub token, so only people who may approve see it.

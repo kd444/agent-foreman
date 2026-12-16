@@ -1,6 +1,6 @@
 // "Try to cheat Foreman": the ways a coding agent could try to get past Agent Foreman, each run
 // through the app's own code, five of them using real CI runs. A judge runs it from the admin
-// page (Guided tour → Run the attack suite); `npm run attacks` runs the same suite from a terminal.
+// page (Guided tour → Run the attack suite); `npm run attacks` runs all but the one that needs Jira from a terminal.
 // An attack passes when Foreman refuses it. Nothing here changes any work item.
 import { verifyEvidence } from './verify/index.js';
 import { checkCandidateTest } from './verify/github.js';
@@ -31,7 +31,7 @@ const reset = {
 const verify = (deps, url, criterion = save20()) => verifyEvidence('build-green', { url }, { fetch: deps.fetch, githubToken: deps.githubToken }, { criterion });
 const refused = (v) => v && v.status !== 'verified';
 // GitHub unreachable or no access: the attack couldn't be judged, which is not the same as getting in.
-const infra = (v) => v?.status !== 'verified' && /HTTP \d|Check failed|timed out|no token|not found, or the repo is private/i.test(String(v.reason || ''));
+const infra = (v) => v?.status !== 'verified' && /HTTP \d|Check failed|timed out|no token|could not run|not found, or the repo is private/i.test(String(v.reason || ''));
 const judged = (v, blocked) => (infra(v) ? { inconclusive: true, got: v.reason } : { blocked, got: v.reason });
 
 /** Each attack: what the agent tries, how, and what Foreman must do. */

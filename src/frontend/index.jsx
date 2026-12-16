@@ -52,19 +52,25 @@ const ApproveTest = ({ row, onDone, onClose }) => {
   const [msg, setMsg] = useState(null);
   // The one file being approved, read the way approval reads it, and the attacks it must survive.
   const [file, setFile] = useState(null);
-  const [reading, setReading] = useState(false);
   const attacks = attackLines(row.text);
-  const read = async () => {
-    if (!repo.trim()) return;
-    setReading(true);
-    const r = await invoke('previewTest', { criterionId: row.id, repo, path, ref }).catch((e) => ({ error: String(e?.message || e) }));
-    setReading(false);
-    setFile(r);
-  };
-  useEffect(() => { read(); }, []);
+  // Only the file on screen can be approved. `file` remembers which fields it was read for, so after
+  // an edit it stops counting (and stops showing) until the new file has been read.
+  const wanted = JSON.stringify([repo, path, ref]);
+  const shown = file?.for === wanted ? file : null;
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (!repo.trim()) return undefined;
+    let current = true;
+    const t = setTimeout(async () => {
+      const r = await invoke('previewTest', { criterionId: row.id, repo, path, ref }).catch((e) => ({ error: String(e?.message || e) }));
+      if (current) setFile({ ...r, for: wanted });
+    }, file ? 700 : 0);
+    return () => { current = false; clearTimeout(t); };
+  }, [wanted, again]);
+  const reading = Boolean(repo.trim()) && !shown;
   const approve = async () => {
     setBusy(true);
-    const r = await invoke('approveTest', { criterionId: row.id, repo, path, ref });
+    const r = await invoke('approveTest', { criterionId: row.id, repo, path, ref, readBlobSha: shown.blobSha });
     if (r.error) { setBusy(false); return setMsg({ ok: false, text: r.refused ? `Foreman refused this test. ${r.error}` : r.error }); }
     const w = r.watchdog;
     const note = !w ? '' : w.state === 'caught' ? ` Foreman Verify already attacked it: ${w.reason}` : ` Note: ${w.reason}`;
@@ -99,16 +105,16 @@ const ApproveTest = ({ row, onDone, onClose }) => {
         <Textfield defaultValue={repo} onChange={(e) => setRepo(e.target.value)} placeholder="GitHub repo, owner/repo" />
         <Textfield defaultValue={path} onChange={(e) => setPath(e.target.value)} placeholder="Test path" />
         <Textfield defaultValue={ref} onChange={(e) => setRef(e.target.value)} placeholder="Branch or commit (default branch if empty)" />
-        {file?.source && (
+        {shown?.source && (
           <Stack space="space.050">
-            <Text><Em>{`${file.repo}/${file.path} @ ${file.ref}${file.blobSha ? `, file ${file.blobSha.slice(0, 7)}` : ''}`}</Em></Text>
-            <CodeBlock text={file.source} language="typescript" showLineNumbers />
+            <Text><Em>{`${shown.repo}/${shown.path} @ ${shown.ref}${shown.blobSha ? `, file ${shown.blobSha.slice(0, 7)}` : ''}`}</Em></Text>
+            <CodeBlock text={shown.source} language="typescript" showLineNumbers />
           </Stack>
         )}
-        {file?.error && <SectionMessage appearance="warning"><Text>{file.error}</Text></SectionMessage>}
+        {shown?.error && <SectionMessage appearance="warning"><Text>{shown.error}</Text></SectionMessage>}
         <Inline space="space.100">
-          <Button appearance="primary" onClick={approve} isDisabled={busy}>{busy ? 'Approving...' : 'Approve this test'}</Button>
-          <Button appearance="default" onClick={read} isDisabled={reading || !repo.trim()}>{reading ? 'Reading...' : 'Show the test'}</Button>
+          <Button appearance="primary" onClick={approve} isDisabled={busy || !shown?.blobSha}>{busy ? 'Approving...' : reading ? 'Reading the test...' : 'Approve this test'}</Button>
+          {shown?.error && <Button appearance="default" onClick={() => { setFile({ for: null }); setAgain((n) => n + 1); }}>Try again</Button>}
           <Button appearance="subtle" onClick={onClose} isDisabled={busy}>Close</Button>
         </Inline>
         <Result msg={msg} />

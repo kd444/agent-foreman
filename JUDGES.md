@@ -60,7 +60,7 @@ On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding
 - **View user profiles:** show who added proof or approved a test.
 - **Manage Jira global settings:** attach the Done gate (a workflow validator) to the project's transitions into Done. Nothing else in Jira's settings is touched.
 - **App Storage:** Done Contracts, verdicts and saved Proof Replay screenshots.
-- **Share data with 2 domains:** `api.github.com` (read CI runs, logs and test files) and GitHub's artifact storage host (download the run's screenshots and recordings). Nothing is sent to an AI service.
+- **Share data with 2 domains:** `api.github.com` (read CI runs, logs and test files) and GitHub's artifact storage host (download the run's screenshots and recordings). No AI service decides a verdict; the optional Rovo agent runs on Atlassian's Rovo.
 
 ## More
 
