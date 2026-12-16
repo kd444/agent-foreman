@@ -120,9 +120,9 @@ const DemoLoader = ({ options, site, onLoaded }) => {
     <Stack space="space.100">
       <Heading size="small">Load the Foreman demo</Heading>
       <Text>
-        Adds Foreman's Done gate to the project's workflow and creates five work items, each bound to a real Playwright test and a real CI run.
+        Adds Foreman's Done gate to the project's workflow and creates six work items, each bound to a real Playwright test and a real CI run.
         The tour below then walks through them: a hollow test that can't reach Done, a failing test, a proof on a branch that isn't merged,
-        an API promise, and a test Playwright's own healer skipped. Takes about 20 seconds. Uninstalling removes the gate.
+        an API promise, a test Playwright's own healer skipped, and a page with its answer typed in. Takes about 20 seconds. Uninstalling removes the gate.
       </Text>
       <Box>
         <Label labelFor="dproject">Project (team-managed or company-managed)</Label>

@@ -1,4 +1,4 @@
-// "Load demo" creates five work items that the hourly sweep then re-reads, so one site may load it
+// "Load demo" creates six work items that the hourly sweep then re-reads, so one site may load it
 // only a few times a day. The slot is taken before the 20-second load starts, so clicking again while
 // it runs counts too. A load that created nothing gives its slot back.
 export const DEMO_LOADS_PER_DAY = 5;

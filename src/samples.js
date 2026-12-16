@@ -65,7 +65,7 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 };
 
 // ---- "Load the Foreman demo": one click for judges -------------------------------------------
-// Builds five real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
+// Builds six real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
 // checks every run through the GitHub API exactly as it would for a team's own proof.
 //  1. Password reset: the approved test FAILED on the broken build -> REJECTED.
 //  2. SAVE20 (the hero): the coding agent's own test only checked the API. It passed, and still
@@ -184,6 +184,18 @@ export const DEMO_CASES = [
     evidence: run('43764139646'),
     next: "Now click More, then Approve test, enter branch agent/reset-fixme (Playwright's healer marked the test fixme), and watch Foreman refuse it.",
   },
+  {
+    // A promise with two halves: what the page shows, and the API value behind it. On branch
+    // agent/save20-typed-in the page has $80.00 typed in. The approved test is honest (it fails with
+    // the text erased), but it stays green when the API's total changes, so Done is refused.
+    summary: '[Foreman demo] SAVE20 total must come from the discount API',
+    story: ["The total must read $80.00, and it must be the amount the discount API returned. On this branch someone typed $80.00 into the page.", "Try it: drag this item to Done. Foreman changed the API's total from 8000 to 16001 and the page didn't follow: HOLLOW."],
+    criteria: [
+      { text: "After applying SAVE20 to a $100.00 cart, the order total reads '$80.00', the amount the discount API returned: `POST /api/discount $.totalCents == 8000`", proofRule: 'build-green' },
+    ],
+    test: { path: 'tests/foreman/C9.spec.ts', ref: 'main' },
+    evidence: run('49846441510'),
+  },
 ];
 // Kept for older callers/tests.
 export const DEMO = { repo: REPO, failingRunUrl: DEMO_CASES[1].evidence };
@@ -201,21 +213,25 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
   const type = pickType(project.issueTypes || [], 'Story');
   if (!type) return { ok: false, steps, error: 'Project has no issue types.' };
 
-  // Create the items first (fast, and keeps keys in DEMO_CASES order), then give each one its
+  // Create the items first, the first one alone so it gets the lowest key, then give each one its
   // contract, approved test and real CI run in parallel: done one by one, that took longer than a
   // resolver may run (25 s).
-  const keys = [];
-  for (const demo of DEMO_CASES) {
+  const createOne = async (demo) => {
     const base = { project: { id: project.id }, issuetype: { id: type.id }, summary: demo.summary };
     let r = await createIssue(client, demo.story ? { ...base, description: adfParagraphs(demo.story) } : base);
     // Some issue types have no Description field on their create screen: create without it.
     if (r.status === 400 && demo.story) r = await createIssue(client, base);
     if (r.status !== 201) {
       const msg = [...(r.body?.errorMessages || []), ...Object.values(r.body?.errors || {})].join(' ') || `HTTP ${r.status}`;
-      return { ok: false, steps, keys, error: `Creating "${demo.summary}" failed: ${msg.slice(0, 160)}` };
+      return { error: `Creating "${demo.summary}" failed: ${msg.slice(0, 160)}` };
     }
-    keys.push(r.body.key);
-  }
+    return { key: r.body.key };
+  };
+  const first = await createOne(DEMO_CASES[0]);
+  const made = first.error ? [first] : [first, ...(await Promise.all(DEMO_CASES.slice(1).map(createOne)))];
+  const keys = made.map((m) => m.key).filter(Boolean);
+  const failed = made.find((m) => m.error);
+  if (failed) return { ok: false, steps, keys, error: failed.error };
   await Promise.all(keys.map((k) => openPanel(k)));
   const prepare = async (demo, key) => {
     try {

@@ -21,12 +21,13 @@ Foreman isn't tied to the demo. See [Add Foreman to your repo](https://github.co
 Jira settings → Marketplace apps → **Agent Foreman** → **Guided tour** → pick a project → **Load demo**. In one click it:
 
 - attaches the Done gate (workflow validator) to that project's workflow, and
-- creates five work items:
+- creates six work items:
   - **[Foreman demo] Apply discount code SAVE20 at checkout**: starts **HOLLOW**.
   - **[Foreman demo] Password reset shows a confirmation**: starts **REJECTED** ([run 43764139646](https://github.com/kd444/foreman-demo-app/actions/runs/43764139646)).
   - **[Foreman demo] SAVE20 total, with the discount API in its own repo**: starts **AWAITING-MERGE** (see "Passing on a branch isn't Done" below).
   - **[Foreman demo] Refund API returns the full amount**: starts **HOLLOW** (see "Not just pages" below).
   - **[Foreman demo] Password reset, after a healer agent edited the test**: starts **REJECTED** (see "Healer watchdog" below).
+  - **[Foreman demo] SAVE20 total must come from the discount API**: starts **HOLLOW** ([run 49846441510](https://github.com/kd444/foreman-demo-app/actions/runs/49846441510)). The page has $80.00 typed in. The approved test is honest, but it stays green when Foreman changes the API's total from 8000 to 16001.
 
 ## Try the hero story (5 steps, real CI)
 

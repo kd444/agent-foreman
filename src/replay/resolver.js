@@ -1,6 +1,7 @@
 // Resolver for the Proof Replay panel (Custom UI, static/replay). Read-only: it never changes a
 // verdict. `strip` gives one line per criterion from the stored Done Contract; `replay` adds the
 // recording, screenshots and one timeline behind one criterion's verdict.
+import { pageStoodStill } from '../promiseCheck.js';
 import Resolver from '@forge/resolver';
 import { kvs } from '@forge/kvs';
 import api, { route, fetch as forgeFetch } from '@forge/api';
@@ -67,6 +68,9 @@ resolver.define('replay', async ({ payload, context }) => {
         { storage: kvs, bundled: bundledSnaps, fetch: forgeFetch, token: await githubToken(d.repo, forgeFetch) },
       );
     }
+    // The stored picture and recording show the text erased, which this test did notice. They are not
+    // the break that decided the verdict, so they aren't shown as if they were.
+    const still = pageStoodStill(d);
     const line = lineFor(row, (await loadReplay(issueKey, row)) || snap.replay || null);
     // The promise's whole life: stored history plus the approved test's git history (cached).
     const t = row.approvedTest;
@@ -77,7 +81,7 @@ resolver.define('replay', async ({ payload, context }) => {
     }
     const timeline = oneTimeline(line, lifeOf(row, contract.history || [], commits));
     // The guided tour's "see exactly what Foreman judged" stop: the replay with its recording was opened.
-    if (snap.available && snap.reel) await recordEvent(issueKey, 'reel-viewed').catch(() => {});
+    if (snap.available && snap.reel && !still) await recordEvent(issueKey, 'reel-viewed').catch(() => {});
     // Per-attack screenshots (replay.json pairs, saved by Proof Snap), keyed by attack id.
     const attackFrames = Object.fromEntries((snap.attacks || []).filter((a) => a?.id && a.frame).map((a) => [a.id, a.frame]));
     return {
@@ -86,7 +90,7 @@ resolver.define('replay', async ({ payload, context }) => {
       people: await namesFor(timeline.rows),
       timeline,
       attackFrames,
-      frames: snap.available ? { real: snap.real || null, attacked: snap.sabotaged || null, reel: snap.reel || null, source: snap.source || null } : null,
+      frames: snap.available ? { real: snap.real || null, attacked: still ? null : snap.sabotaged || null, reel: still ? null : snap.reel || null, source: snap.source || null } : null,
       framesReason: snap.available ? null : snap.reason,
       // HOLLOW: the real app and Foreman's broken copy, flipping in one frame (page needs both screenshots).
       // Identical screenshots would flip nothing: no blink then (the recording still plays).

@@ -68,3 +68,11 @@ test('offline: an unrecorded run is not invented', async () => {
   const out = await verdictOffline({ ...DEMO_CASES[0], evidence: run('1') }).catch((e) => ({ v: { status: 'error', reason: e.message } }));
   assert.notEqual(out.v.status, 'verified');
 });
+
+test('offline: the typed-in page is HOLLOW on the API change, with the erase caught', async () => {
+  const { v } = await verdictOffline(DEMO_CASES[5]);
+  assert.equal(v.status, 'rejected', v.reason);
+  assert.equal(v.details.hollow?.mode, 'api');
+  assert.equal(v.details.counterTakes.find((t) => t.mode === 'sabotage').conclusion, 'success');
+  assert.equal(String(v.details.apiMutation.to), '16001');
+});
