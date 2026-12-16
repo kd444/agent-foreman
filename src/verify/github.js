@@ -68,7 +68,25 @@ const SIBLING_TEST_RE = /^tests\/foreman\/C\d+\.spec\.[cm]?[jt]s$/;
 // Foreman can't attack a promise that something is absent, so it never calls that test hollow.
 // The rule lives in src/promiseCheck.js, which the panel also uses to warn at writing time.
 export { negativePromise };
-const HEADER_RE = /^\/\/\s*foreman-criterion-hash:\s*([0-9a-f]{64})/m;
+// Foreman Verify takes what to break from the test file's criterion-text header, so that line has to be
+// this work item's promise, not only sit above the right hash. Reads the header the way the CI kit
+// does (foreman/criteria.mjs parseHeader); a repeated line is refused, because a reader that keeps the
+// first and one that keeps the last would see two different promises. Returns null when it is fine.
+export const headerTrouble = (source, criterion) => {
+  const seen = { 'criterion-hash': [], 'criterion-text': [] };
+  for (const line of String(source || '').split('\n')) {
+    const m = line.match(/^\/\/\s*foreman-([a-z-]+):\s*(.*)$/);
+    if (m) seen[m[1]]?.push(m[2].trim());
+    else if (line.trim() && !line.startsWith('//')) break;
+  }
+  const hash = criterionHash(criterion?.text);
+  const [hashes, texts] = [seen['criterion-hash'], seen['criterion-text']];
+  if (hashes.length > 1 || texts.length > 1) return 'Test file header states the criterion more than once';
+  if (hashes[0] !== hash) return 'Test file header is for a different criterion text';
+  if (!texts.length) return 'Test file header has no foreman-criterion-text line, so Foreman can\'t tell what it attacked';
+  if (criterionHash(texts[0]) !== hash) return 'Test file header states a different promise than the work item, so the attack broke the wrong thing';
+  return null;
+};
 
 // deps.githubToken (optional) lets the checker read private repos such as the demo app.
 const ghFor = (deps) => deps.gh || makeGh({ fetch: deps.fetch, cache: deps.cache, now: deps.nowMs, token: deps.githubToken || null });
@@ -224,9 +242,9 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (fileRes.status === 404) return done('rejected', `${approval.path} does not exist at the run's commit`);
   if (fileRes.status !== 200) return { ...ghTrouble(fileRes.status, 'test file'), details };
   const source = Buffer.from(fileRes.body.content || '', 'base64').toString('utf8');
-  const headerHash = (source.match(HEADER_RE) || [])[1];
+  const trouble = headerTrouble(source, criterion);
   Object.assign(details, { testBlobAtRun: fileRes.body.sha, approvedTestHash: approval.blobSha });
-  if (headerHash !== hash) return done('rejected', 'Test file header is for a different criterion text');
+  if (trouble) return done('rejected', trouble);
   const imported = [...siblings].find((f) => source.includes(f.split('/').pop().replace(/\.[cm]?[jt]s$/, '')));
   if (imported) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${imported} (the approved test uses it)`);
   if (fileRes.body.sha !== approval.blobSha) return done('rejected', 'Test file at the run\'s commit differs from the approved test');
@@ -355,10 +373,10 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
   if (f.status === 404) return { error: `${path} not found on ${useRef}.` };
   if (f.status !== 200) return { error: ghTrouble(f.status, 'test file').reason };
   const source = Buffer.from(f.body.content || '', 'base64').toString('utf8');
-  const headerHash = (source.match(HEADER_RE) || [])[1];
+  const trouble = headerTrouble(source, criterion);
   // `source` lets the approve screen show the reviewer exactly the file being pinned.
-  if (headerHash !== criterionHash(criterion.text)) {
-    return { error: 'That test was generated for different criterion text (header hash does not match). Regenerate it or fix the criterion.', source, blobSha: f.body.sha, ref: useRef };
+  if (trouble) {
+    return { error: `${trouble}. Regenerate the test or fix the criterion.`, source, blobSha: f.body.sha, ref: useRef };
   }
   return { blobSha: f.body.sha, ref: useRef, source };
 };

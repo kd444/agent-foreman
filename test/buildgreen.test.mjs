@@ -242,6 +242,40 @@ test('approval reads the REAL main test file and pins its blob; wrong criterion 
   assert.equal(bad.source, ok.source);
 });
 
+// The CI kit breaks whatever the criterion-text header says, so that header must be Jira's promise.
+const HASH = criterionHash(TEXT);
+const spec = (...lines) => `${lines.join('\n')}\nimport { test } from '@playwright/test';\n`;
+const EASY = "After entering an email, the user sees 'Forgot your password?'";
+const BAD_HEADERS = [
+  ['right hash, easier promise', spec(`// foreman-criterion-hash: ${HASH}`, `// foreman-criterion-text: ${EASY}`), /different promise than the work item/],
+  ['real text first, easier one last', spec(`// foreman-criterion-hash: ${HASH}`, `// foreman-criterion-text: ${TEXT}`, `// foreman-criterion-text: ${EASY}`), /more than once/],
+  ['two hashes', spec(`// foreman-criterion-hash: ${HASH}`, `// foreman-criterion-hash: ${criterionHash(EASY)}`, `// foreman-criterion-text: ${TEXT}`), /more than once/],
+  ['no text', spec(`// foreman-criterion-hash: ${HASH}`), /no foreman-criterion-text/],
+  ['text only below the code', `${spec(`// foreman-criterion-hash: ${HASH}`)}// foreman-criterion-text: ${TEXT}\n`, /no foreman-criterion-text/],
+];
+
+test('a test whose header names another promise is refused at approval and as proof', async () => {
+  const contents = (source) => ({ sha: APPROVED_BLOB, content: Buffer.from(source).toString('base64'), encoding: 'base64' });
+  const run = (source) => check('900090', {
+    [`${REPO}/actions/runs/900090`]: simRun(900090, MAIN),
+    [`${REPO}/actions/runs/900090/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, 'success')] },
+    [`${REPO}/contents/tests/foreman/C3.spec.ts?ref=${MAIN}`]: contents(source),
+  });
+  const approve = (source) => fetchTestForApproval({ repo: 'kd444/foreman-demo-app', path: 'tests/foreman/C3.spec.ts', ref: 'main' }, { text: TEXT },
+    { fetch: router({ [`${REPO}/contents/tests/foreman/C3.spec.ts?ref=main`]: contents(source) }).fetch });
+  for (const [name, source, why] of BAD_HEADERS) {
+    const { v } = await run(source);
+    assert.equal(v.status, 'rejected', name);
+    assert.match(v.reason, why, name);
+    const a = await approve(source);
+    assert.match(a.error, why, name);
+    assert.equal(a.source, source, name);
+  }
+  const good = spec(`// foreman-criterion-hash: ${HASH}`, `// foreman-criterion-text:   ${TEXT.replace(/ /g, '  ')}`);
+  assert.equal((await run(good)).v.status, 'verified');
+  assert.equal((await approve(good)).error, undefined);
+});
+
 test('readiness: build-green verified by the old (v1) checker no longer counts', () => {
   const c = buildContract('X-1', [{ text: 'CI green', proofRule: 'build-green' }, { text: 'PR', proofRule: 'pr-merged' }], {});
   c.evidence.C1 = { criterionVersion: 1, verification: { status: 'verified', checker: 'build-green' } };
@@ -424,7 +458,7 @@ test('negative promises are recognised; positive ones are not', () => {
 test('a negative promise whose test survives the erase is INCONCLUSIVE, never HOLLOW', async () => {
   const NEG = "Non-admins don't see 'Delete project'";
   const h = criterionHash(NEG);
-  const source = `// foreman-criterion-hash: ${h}\nimport { test, expect } from '@playwright/test';\n`;
+  const source = `// foreman-criterion-hash: ${h}\n// foreman-criterion-text: ${NEG}\nimport { test, expect } from '@playwright/test';\n`;
   const log = "2026-11-28T10:00:00.100Z FOREMAN-HOLLOW: C3 sabotage: the test still passed with the criterion's promised text removed from the page\n";
   const routes = {
     [`${REPO}/actions/runs/910090`]: simRun(910090, MAIN),
