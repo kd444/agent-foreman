@@ -447,5 +447,5 @@ test('sworn spec: sentences carry verdict, the erased phrase and the testimony',
   assert.equal(s.testimony.finding, 'Foreman made that exact break happen');
   const m = specModel({ issueKey: 'FMN-70', lines: [hollow, { id: 'C1', text: 'x', verdict: 'PROVEN', attacks: [] }] });
   assert.deepEqual(m.tally, { total: 2, proven: 1, hollow: 1, contradicted: 1, sworn: 1 });
-  assert.equal(m.headline, "1 of 2 promises has a test that can't fail.");
+  assert.equal(m.headline, "1 of 2 promises has a test that missed the break.");
 });

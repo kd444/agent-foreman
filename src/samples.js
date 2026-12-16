@@ -143,7 +143,7 @@ export const DEMO_CASES = [
   {
     // Passing on a branch isn't Done: the checkout on branch split-api calls the discount API in
     // another repo. The test passed and every attack failed it, but split-api isn't merged to main,
-    // so the verdict is AWAITING-MERGE and the gate refuses Done (tour stop 3).
+    // so the verdict is AWAITING-MERGE and the gate refuses Done (tour stop 4).
     summary: '[Foreman demo] SAVE20 total, with the discount API in its own repo',
     story: ["The same SAVE20 promise, with the discount API in its own repo. The test passed, and failed when Foreman broke the page, but that run was on branch split-api, which is not merged to main.", "Try it: drag this item to Done. Foreman waits until the proof is on main: AWAITING-MERGE."],
     criteria: [

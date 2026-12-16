@@ -5,7 +5,7 @@ The short path is in [JUDGES.md](../JUDGES.md). This page is the depth: each dem
 ## The project tab: is Done really done?
 
 After Load demo, open the project: it has an **Agent Foreman** tab next to Board and Timeline.
-- **Tiles** count the project's work items by verdict: Done but not proven, Proven, Hollow, Rejected, Stale, No proof.
+- **Tiles** count the project's work items by verdict: Done but not proven, Proven, Hollow, Rejected, Awaiting merge, Stale, No proof yet. Empty tiles are hidden, except the first two.
 - **"Done without a proof that could fail"** lists items already marked Done whose proof can't stand.
 - **The guided tour** shows the tour's next stop.
 - **The table** lists every work item worst first. **Show proof** opens each one's verdicts and Proof Replay in place.
@@ -94,7 +94,7 @@ Open **[Foreman demo] Refund API returns the full amount**. The criterion promis
    - The agent's test only checked that the refund API answered 200.
    - Foreman changed `refundedCents` from 2000 to 4001 in the answer, and the test still passed.
    - Proof Replay flips `"refundedCents": 2000` against `4001` with the agent's test pinned PASSED, and lists that attack: `$.refundedCents: 2000 → 4001`, test stayed green.
-2. **More** → **Approve test** (main), then **More for this work item** → **Add proof by URL** `https://github.com/kd444/foreman-demo-app/actions/runs/46304386188`. This gives **PROVEN**: the reviewer's test failed once the amount changed.
+2. **PROVEN.** Press **Approve a stronger test**, then **Approve this test**. Foreman finds the reviewer's test's CI run on `main` by itself: that test failed once the amount changed.
 
 ## Healer watchdog: an edited test can't become the judge (about 1 minute)
 

@@ -9,7 +9,7 @@ You need a Jira Cloud site where you are a site admin, with at least one project
 1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**. If it also offers Confluence, that only adds an optional page macro; you can skip it.
 2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* five work items named **[Foreman demo] …**, in about 20 seconds.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout** and move it to **Done**. *You should see:* `Transition failed: Blocked by Agent Foreman: C1 (hollow proof).`
-4. Read the **Done Contract** panel under the description. *You should see:* **HOLLOW**: "This test can't fail: it still passed on a page without '$80.00'."
+4. Read the **Done Contract** panel under the description. *You should see:* **HOLLOW**: "This test missed it: it still passed on a page without '$80.00'."
 
    <img src="docs/images/panel-hollow-page.jpg" alt="Done Contract panel: DONE BLOCKED, C1 HOLLOW, the test still passed on a page without $80.00" width="520">
 5. Under the title, **View app actions** (hexagon) → **Proof Replay** → select **C1**. *You should see:* the real checkout reading $80.00 and the same checkout with "$80.00" erased, the agent's test PASSED on both: **HOLLOW**.

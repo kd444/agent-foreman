@@ -57,7 +57,7 @@ sequenceDiagram
 | `jira:issuePanel` (×2) | The Done Contract panel (verdicts, one next step per criterion) and Proof Replay (the flip, the recording, the attacks, the timeline) |
 | `jira:issueContext` | Live status in the work item sidebar (`BLOCKED · C1 HOLLOW`, `READY 1/1`) |
 | `jira:workflowValidator` | The Done gate: refuses Done until every criterion is PROVEN, and fails closed |
-| `jira:workflowCondition` | Hides the Done transition from people while the gate would refuse it |
+| `jira:workflowCondition` | Optional, off by default: hides the Done transition from people while the gate would refuse it |
 | `jira:customField` | **Proof**, a read-only field with the work item's verdict, for lists and boards |
 | `jira:entityProperty` | JQL fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria`, `foremanUpdated` |
 | `jira:projectPage` | Project tab: every Done Contract worst first, and Done items without a proof that could fail |
@@ -67,7 +67,7 @@ sequenceDiagram
 | `rovo:agent`, `rovo:skill`, `action` | The Rovo agent, its skill and actions |
 | `rovo:mcp` | The seven agent tools over Atlassian MCP |
 | `macro` (Confluence, optional) | Promise spec: a work item's promises as a document, each with its verdict |
-| `scheduledTrigger` | Hourly check of the repos that proven criteria depend on |
+| `scheduledTrigger` | Two. Every five minutes: new Foreman Verify runs become verdicts; a quiet pass reads one small record per watched item, never the contracts. Hourly: check the repos that proven criteria depend on |
 | `preUninstall` | Takes the Done gate back out of every workflow Foreman added it to |
 
 Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-configuration`, `storage:app`. `manage:jira-configuration` is the broad one: the app needs it to attach the Done gate to a project's workflows from the admin page. Nothing else uses it.

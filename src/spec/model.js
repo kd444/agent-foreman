@@ -39,7 +39,7 @@ export const specModel = ({ issueKey, summary, url, lines }) => {
     tally: { total: sentences.length, proven: n('PROVEN'), hollow: n('HOLLOW'), contradicted, sworn: sentences.filter((s) => s.testimony).length },
     // One line a reader takes away.
     headline: !sentences.length ? 'No promises yet.'
-      : n('HOLLOW') ? `${n('HOLLOW')} of ${sentences.length} promises ${n('HOLLOW') === 1 ? 'has' : 'have'} a test that can't fail.`
+      : n('HOLLOW') ? `${n('HOLLOW')} of ${sentences.length} promises ${n('HOLLOW') === 1 ? 'has' : 'have'} a test that missed the break.`
         : n('PROVEN') === sentences.length ? `All ${sentences.length} promises proven: Foreman broke each one and its test caught it.`
           : `${n('PROVEN')} of ${sentences.length} ${sentences.length === 1 ? 'promise' : 'promises'} proven.`,
   };

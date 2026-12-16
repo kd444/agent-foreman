@@ -14,7 +14,7 @@ const P = {
 };
 
 const WHY = {
-  hollow: [P.fix, "Its test can't fail: it still passed with the promise broken"],
+  hollow: [P.fix, "Its test missed it: it still passed with the promise broken"],
   rejected: [P.next, 'The test fails on the code: the promise isn’t met yet'],
   challenged: [P.next, 'A reviewer challenged the proof'],
   stale: [P.next, 'The code, the promise or the test changed since the last verdict'],
@@ -26,7 +26,7 @@ const WHY = {
 };
 
 const DONE_BUT = {
-  hollow: "its test can't fail",
+  hollow: 'its test missed the break',
   rejected: 'its test fails on the code',
   challenged: 'a reviewer challenged the proof',
   stale: 'the proof predates a change',

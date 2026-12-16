@@ -44,7 +44,7 @@ const View = () => {
       {data.caught && <Text><Strong>{caughtLine(data.caught)}</Strong></Text>}
       <Inline space="space.150" shouldWrap>
         <Big n={data.tiles.doneNotProven} label="Done, but not proven" bad />
-        <Big n={data.tiles.hollow} label="Hollow: test can’t fail" bad />
+        <Big n={data.tiles.hollow} label="Hollow: test missed the break" bad />
         <Big n={data.tiles.proven} label="Proven" />
       </Inline>
       {flagged.length ? (

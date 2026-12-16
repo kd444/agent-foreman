@@ -80,10 +80,12 @@ The criterion: *after applying SAVE20 to a $100.00 cart, the order total reads '
 ```ts
 await page.getByRole("button", { name: "Apply" }).click();
 expect(response.status()).toBe(200);          // the discount API said OK...
-expect((await response.json()).ok).toBe(true); // ...but the page still shows $100.00
+expect((await response.json()).ok).toBe(true); // ...and nothing looks at the price
 ```
 
-Foreman reruns it with "$80.00" erased from the page. It still passes, so it never checked the price: **HOLLOW**. A tool that breaks what the test asserts would flip that `ok` flag instead; the test would fail and look strong. The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, fails on the agent's code (**REJECTED**), and on the fixed code it passes and fails once "$80.00" is erased (**PROVEN**).
+The checkout reads $80.00 and the test is green. Foreman erases "$80.00" from the page and reruns it. It still passes, because it never looked at the price: **HOLLOW**. A tool that breaks what the test asserts would flip that `ok` flag instead; the test would fail and look strong.
+
+The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, passes on the same checkout and fails once "$80.00" is erased: **PROVEN**. On the agent's first build, which still charged $100.00, it fails outright: **REJECTED**.
 
 ## Try to cheat Foreman
 

@@ -65,11 +65,11 @@ export const headline = (row) => {
       if (row.hollow?.mode === 'api') {
         const m = row.evidence?.verification?.details?.apiMutation;
         return m?.from != null
-          ? `This test can't fail: Foreman changed ${m.jsonPath || 'the value'} in the API's answer from ${String(m.from).replace(/^"|"$/g, '')} to ${String(m.to).replace(/^"|"$/g, '')}, and it still passed.`
-          : "This test can't fail: it still passed when Foreman changed the promised value in the API's answer.";
+          ? `This test missed it: Foreman changed ${m.jsonPath || 'the value'} in the API's answer from ${String(m.from).replace(/^"|"$/g, '')} to ${String(m.to).replace(/^"|"$/g, '')}, and it still passed.`
+          : "This test missed it: it still passed when Foreman changed the promised value in the API's answer.";
       }
-      if (row.hollow?.mode === 'click') return `This test can't fail: it still passed when Foreman made ${phrase ? `\u201c${phrase}\u201d` : 'the promised button'} do nothing.`;
-      return `This test can't fail: it still passed on a page without ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'}.`;
+      if (row.hollow?.mode === 'click') return `This test missed it: it still passed when Foreman made ${phrase ? `\u201c${phrase}\u201d` : 'the promised button'} do nothing.`;
+      return `This test missed it: it still passed on a page without ${phrase ? `\u201c${phrase}\u201d` : 'the promised text'}.`;
     case 'rejected':
       return row.failure?.summary ? `The test failed on this code: ${row.failure.summary}.` : `The test failed on this code. ${row.verificationReason || ''}`.trim();
     case 'proven': {

@@ -85,7 +85,7 @@ const ApproveTest = ({ row, onDone, onClose }) => {
   return (
     <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.100">
-        <Text><Strong>Approve the test that judges {row.id}</Strong>. Read this one file. Foreman pins it, and refuses it if Foreman Verify has already shown it can&apos;t fail.</Text>
+        <Text><Strong>Approve the test that judges {row.id}</Strong>. Read this one file. Foreman pins it, and refuses it if Foreman Verify has already shown it misses the broken promise.</Text>
         {attacks.map((a) => <Text key={a}><Strong>Attack:</Strong> {a}</Text>)}
         {!row.approvedTest && !repo && (
           <Text>
