@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, { Text, Strong, Lozenge, Stack, Inline, Spinner, Em } from '@forge/react';
 import { invoke as bridgeInvoke } from '@forge/bridge';
 import { withRetry } from './retry.js';
+import { pageStoodStill } from '../promiseCheck.js';
 
 const invoke = withRetry(bridgeInvoke);
 
@@ -38,7 +39,7 @@ const App = () => {
       {(data.rows || []).map((row) => {
         const st = STATE[row.state] || STATE.unverified;
         const why = row.state === 'hollow'
-          ? 'Test still passed when Foreman sabotaged it.'
+          ? (pageStoodStill(row.evidence?.verification?.details) ? "The page didn't follow the API's answer when Foreman changed it." : 'Test still passed when Foreman sabotaged it.')
           : row.failure?.summary || (['rejected', 'unverified'].includes(row.state) ? row.verificationReason : null);
         return (
           <Stack key={row.id} space="space.050">

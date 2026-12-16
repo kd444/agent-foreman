@@ -3,7 +3,7 @@
 // Approving a test is never offered: only a human does that, in the Done Contract panel.
 import { criterionState, activeChallenge, testChangedSince, verificationReason } from './verdicts.js';
 import { lineFor } from './replay/view.js';
-import { clickTargets } from './promiseCheck.js';
+import { clickTargets, pageStoodStill } from './promiseCheck.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
 // stored counter-takes or the run's replay.json. Deterministic: decided by which attack survived.
@@ -62,6 +62,15 @@ export const adviseCriterion = (criterion, evidence) => {
     if (d.hollow?.mode === 'api' || (d.apiMutation && api)) {
       const field = d.apiMutation?.jsonPath?.replace(/^\$\./, '') || api?.field || 'the promised field';
       const want = d.apiMutation?.from ?? api?.value ?? 'the promised value';
+      if (pageStoodStill(d)) {
+        return {
+          ...base,
+          reasonCode: 'HOLLOW_PAGE_IGNORED_API',
+          fixHint: `Your test noticed the promised text erased, but still passed when Foreman changed ${field} in the ${api ? `${api.method} ${api.path}` : 'API'} answer${d.apiMutation ? ` to ${d.apiMutation.to}` : ''}. First check the app: the page must show ${field} from that answer, not a typed-in or separately computed value. If it does, scope the test to the element that shows it. ${HUMAN_APPROVAL}`,
+          allowedNextTools: next('request-rerun', 'rerun-status'),
+          fixes,
+        };
+      }
       return {
         ...base,
         reasonCode: 'HOLLOW_API_VALUE_CHANGED',

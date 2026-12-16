@@ -28,6 +28,15 @@ const quoted = (text) => {
 };
 const CLICK_VERB = /\b(?:click|clicks|clicking|clicked|press|presses|pressing|pressed|tap|taps|tapping|tapped)\s+(?:on\s+)?(?:the\s+)?$/i;
 
+/**
+ * A promise with two halves, what the page shows and the API value behind it, where the test noticed
+ * the text erased but stayed green when the API's answer changed. That test does look at the page, so
+ * don't blame it alone: the page may not use the API's answer (typed in, or worked out on its own).
+ * Two runs can't tell those apart, so the wording never says which. details: a verification's details.
+ */
+export const pageStoodStill = (details) => details?.hollow?.mode === 'api' && !details.hollow.skipped
+  && (details.counterTakes || []).some((t) => t.mode === 'sabotage' && t.conclusion === 'success');
+
 /** Controls the criterion promises work: a quoted label right after click / press / tap ("clicks 'Clear completed'"). The dead-control attack makes it do nothing. */
 export const clickTargets = (text) => {
   const out = [];
