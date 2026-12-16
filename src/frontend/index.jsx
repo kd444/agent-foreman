@@ -4,6 +4,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke as bridgeInvoke } from '@forge/bridge';
 import { withRetry } from './retry.js';
+import { pageStoodStill } from '../promiseCheck.js';
 import { afterApproval, STATE, ago, headline, nextStep, strikeOf } from './verdict.js';
 import { promiseCheck, attackLines } from '../promiseCheck.js';
 
@@ -269,7 +270,7 @@ const Criterion = ({ row, onRecheck, onCheckLinked, onRerun, onCheckDeps, reload
   // Rejected and awaiting-merge wait on a push or a merge, which CI brings in by itself: Re-run stays, quietly.
   const urgent = !['proven', 'rejected', 'awaiting-merge'].includes(row.state) || primary !== 'rerun';
   const ACTIONS = {
-    approve: { label: row.state === 'hollow' ? 'Approve a stronger test' : 'Approve test', run: () => setForm(form === 'approve' ? null : 'approve') },
+    approve: { label: row.state === 'hollow' && !pageStoodStill(ev?.verification?.details) ? 'Approve a stronger test' : 'Approve test', run: () => setForm(form === 'approve' ? null : 'approve') },
     rerun: { label: `Re-run ${row.id}`, run: () => onRerun(row.id) },
     recheck: { label: 'Re-check', run: () => onRecheck(row.id) },
     linked: { label: 'Check linked work in Jira', run: () => onCheckLinked(row.id) },

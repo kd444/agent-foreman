@@ -108,7 +108,9 @@ export const headline = (row) => {
 export const nextStep = (row) => {
   const bg = row.proofRule === 'build-green';
   switch (row.state) {
-    case 'hollow': return bg ? `approve a test that checks ${quotedPhrase(row.text) ? `\u201c${quotedPhrase(row.text)}\u201d` : 'what the promise says'} (button below). CI then re-checks it by itself.` : 'add proof that actually checks the promise.';
+    case 'hollow':
+      if (pageStoodStill(row.evidence?.verification?.details)) return "make the page show the API's value, then push: Foreman picks up the CI run by itself. If it already does, approve a test that looks where it is shown.";
+      return bg ? `approve a test that checks ${quotedPhrase(row.text) ? `\u201c${quotedPhrase(row.text)}\u201d` : 'what the promise says'} (button below). CI then re-checks it by itself.` : 'add proof that actually checks the promise.';
     case 'rejected': return bg ? 'fix the code and push: Foreman picks up the CI run by itself. The test is doing its job.' : 'fix it and add new proof.';
     case 'stale': return bg && row.approvedTest ? 'Re-run, or push: the next CI run is picked up by itself.' : 'add fresh proof.';
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
