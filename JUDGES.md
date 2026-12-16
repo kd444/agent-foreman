@@ -2,7 +2,9 @@
 
 **Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.**
 
-## The 2-minute path
+<a id="the-2-minute-path"></a>
+
+## The short path
 
 You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? The [2:28 video](https://youtu.be/ZIwB2pMOLjA) shows the same path.
 
@@ -19,7 +21,9 @@ You need a Jira Cloud site where you are a site admin, with at least one project
 
    <img src="docs/images/panel-proven-page.jpg" alt="Done Contract panel: READY FOR DONE, C1 PROVEN, the test failed once $80.00 was erased" width="520">
 
-That is the whole idea: same app, same promise, a test that can fail. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
+7. Open **[Foreman demo] Cap every discount at $15.00** and move it to **Done**. This change made the total $85.00 and edited the older $80.00 tests to match, so they pass. *You should see:* Jira refuses and names the older work item whose promise it breaks. In its **Done Contract** panel, decide: **It's a bug** or **The promise changed**.
+
+That is the whole idea: same app, same promise, a test that can fail, and a promise that later work can't quietly rewrite. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
 
 ## If something looks odd
 
