@@ -5,13 +5,14 @@ import { withStoredRuns, unpackRecordings, storedPathOf } from '../src/verify/st
 import packed from '../src/generated/demoGithub.js';
 import { checkBuildGreen, fetchTestForApproval } from '../src/verify/github.js';
 import { DEMO_CASES } from '../src/samples.js';
+import { criterionHash } from '../src/verify/hash.js';
 
 const REPO = 'kd444/foreman-demo-app';
 const rec = unpackRecordings(packed);
 const down = async () => { throw new Error('GitHub unreachable'); };
 const run = (id) => `https://github.com/${REPO}/actions/runs/${id}`;
 
-const verdictOffline = async (demo) => {
+const verdictOffline = async (demo, ctx = {}) => {
   const sf = withStoredRuns(down, rec);
   const deps = { fetch: sf.fetch, githubToken: null };
   const c = { id: 'C1', text: demo.criteria[0].text, version: 1, proofRule: 'build-green' };
@@ -19,7 +20,7 @@ const verdictOffline = async (demo) => {
   assert.ok(!got.error, got.error);
   assert.match(got.source, /foreman-criterion-hash/);
   c.approvedTest = { repo: REPO, path: demo.test.path, ref: got.ref, blobSha: got.blobSha, criterionVersion: 1 };
-  const v = await checkBuildGreen({ url: demo.evidence }, deps, { criterion: c });
+  const v = await checkBuildGreen({ url: demo.evidence }, deps, { criterion: c, ...ctx });
   return { v, stored: sf.stored() };
 };
 
@@ -75,4 +76,16 @@ test('offline: the typed-in page is HOLLOW on the API change, with the erase cau
   assert.equal(v.details.hollow?.mode, 'api');
   assert.equal(v.details.counterTakes.find((t) => t.mode === 'sabotage').conclusion, 'success');
   assert.equal(String(v.details.apiMutation.to), '16001');
+});
+
+test('offline: the $15.00 cap breaks both older SAVE20 promises, from the stored run', async () => {
+  const older = async (i, issueKey) => {
+    const { v } = await verdictOffline({ ...DEMO_CASES[i], test: { ...DEMO_CASES[i].test, ref: 'main' } });
+    const text = DEMO_CASES[i].criteria[0].text;
+    return { issueKey, criterionId: 'C1', text, hash12: criterionHash(text).slice(0, 12), path: DEMO_CASES[i].test.path, blobSha: v.details.approvedTestHash };
+  };
+  const promises = [await older(2, 'KAN-3'), await older(5, 'KAN-6')];
+  const { v } = await verdictOffline(DEMO_CASES[6], { issueKey: 'KAN-7', promises: async () => promises });
+  assert.match(v.reason, /^BREAKS KAN-\d C1 and 1 more/);
+  assert.deepEqual(v.details.broken.map((b) => b.issueKey).sort(), ['KAN-3', 'KAN-6']);
 });

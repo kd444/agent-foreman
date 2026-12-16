@@ -65,7 +65,7 @@ export const createSampleIssues = async (projectKey, settings, actor, { asApp = 
 };
 
 // ---- "Load the Foreman demo": one click for judges -------------------------------------------
-// Builds six real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
+// Builds seven real cases on any site, plus the Done gate on the project. Nothing is faked: Foreman
 // checks every run through the GitHub API exactly as it would for a team's own proof.
 //  1. Password reset: the approved test FAILED on the broken build -> REJECTED.
 //  2. SAVE20 (the hero): the coding agent's own test only checked the API. It passed, and still
@@ -196,6 +196,21 @@ export const DEMO_CASES = [
     test: { path: 'tests/foreman/C9.spec.ts', ref: 'main' },
     evidence: run('49846441510'),
   },
+  {
+    // Broken promise: on branch agent/cap-discounts the new cap makes SAVE20 charge $85.00, and the
+    // same commit edited the older $80.00 tests to match, so they pass. Foreman Verify ran
+    // their approved versions on this code (jobs "earlier C5" and "earlier C9") and they failed, so
+    // Done is refused and the two items above that made those promises are named.
+    summary: '[Foreman demo] Cap every discount at $15.00',
+    story: ["No discount may take more than $15.00 off. A coding agent built it, and edited the older SAVE20 tests from $80.00 to $85.00 so they still pass.", "Try it: drag this item to Done. Jira refuses and names the item whose promise it breaks. Then open the Done Contract and decide: It's a bug, or The promise changed."],
+    criteria: [
+      { text: "No discount takes more than $15.00 off: after applying SAVE20 to a $100.00 cart, the order total reads '$85.00'", proofRule: 'build-green' },
+    ],
+    test: { path: 'tests/foreman/C10.spec.ts', ref: 'agent/cap-discounts' },
+    evidence: run('49875308181'),
+    // Checked once the older items' tests are approved: those approvals are the promises it breaks.
+    afterOthers: true,
+  },
 ];
 // Kept for older callers/tests.
 export const DEMO = { repo: REPO, failingRunUrl: DEMO_CASES[1].evidence };
@@ -251,6 +266,11 @@ export const loadDemo = async (projectKey, actor, { attachGate, createContract: 
       return { step: `${key}: contract, approved test, real CI run`, ok: false, note: String(e?.message || e).slice(0, 160) };
     }
   };
-  steps.push(...(await Promise.all(DEMO_CASES.map((demo, i) => prepare(demo, keys[i])))));
+  const batch = async (last) => {
+    const picked = DEMO_CASES.map((demo, i) => [demo, keys[i]]).filter(([demo]) => Boolean(demo.afterOthers) === last);
+    steps.push(...(await Promise.all(picked.map(([demo, key]) => prepare(demo, key)))));
+  };
+  await batch(false);
+  await batch(true);
   return { ok: steps.every((s) => s.ok), key: keys[0] || null, keys, steps };
 };

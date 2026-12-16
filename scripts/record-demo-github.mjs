@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { checkBuildGreen, fetchTestForApproval, checkCandidateTest } from '../src/verify/github.js';
 import { storedPathOf } from '../src/verify/stored.js';
 import { DEMO_CASES } from '../src/samples.js';
+import { criterionHash } from '../src/verify/hash.js';
 import { runAttacks } from '../src/attacks.js';
 import { ruleChangeRefusal } from '../src/actions.js';
 
@@ -29,6 +30,7 @@ const TEXT = {
   C5: DEMO_CASES[0].criteria[0].text,
   C7: DEMO_CASES[3].criteria[0].text,
   C9: DEMO_CASES[5].criteria[0].text,
+  C10: DEMO_CASES[6].criteria[0].text,
 };
 const crit = (key) => ({ id: 'C1', text: TEXT[key], version: 1, proofRule: 'build-green' });
 const approve = async (key, ref) => {
@@ -42,10 +44,14 @@ const approve = async (key, ref) => {
 const approvals = [
   ['C5', '0f49c672fee1661371a800a0505d018fb702ba47'], ['C5', 'main'],
   ['C3', 'main'], ['C3', 'agent/reset-fixme'], ['C3', 'agent/reset-healed'],
-  ['C7', '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4'], ['C7', 'main'], ['C9', 'main'],
+  ['C7', '2257647be7fb2d5715c3b9ad4a53cc2bc08e0db4'], ['C7', 'main'], ['C9', 'main'], ['C10', 'agent/cap-discounts'],
 ];
 const RUNS = ['46676250196', '46196544196', '46196990438', '46197129899', '43764139646', '43763424789', '46302394893',
-  '46304364013', '46304386188', '46302639858', '46419231363', '46780489221', '46782320676', '49846441510'];
+  '46304364013', '46304386188', '46302639858', '46419231363', '46780489221', '46782320676', '49846441510', '49875308181'];
+// The older promises the last demo item breaks, so its "earlier" jobs' logs are recorded too.
+const promises = async () => criteria.filter((c) => c.approvedTest.ref === 'main').map((c, i) => ({
+  issueKey: `DEMO-${i + 1}`, criterionId: 'C1', text: c.text, hash12: criterionHash(c.text).slice(0, 12), path: c.approvedTest.path, blobSha: c.approvedTest.blobSha,
+}));
 
 const criteria = [];
 for (const [k, ref] of approvals) {
@@ -55,7 +61,7 @@ for (const [k, ref] of approvals) {
 // Every run against every approval: the extra answers are harmless, and a judge may paste any run.
 for (const run of RUNS) {
   for (const c of criteria) {
-    const v = await checkBuildGreen({ url: `https://github.com/${REPO}/actions/runs/${run}` }, deps, { criterion: c }).catch((e) => ({ status: 'error', reason: e.message }));
+    const v = await checkBuildGreen({ url: `https://github.com/${REPO}/actions/runs/${run}` }, deps, { criterion: c, issueKey: 'DEMO-9', promises }).catch((e) => ({ status: 'error', reason: e.message }));
     if (c.approvedTest.ref === 'main' || v.status !== 'rejected') console.log(run, c.approvedTest.path, c.approvedTest.ref.slice(0, 12), '->', v.status, v.details?.hollow ? 'HOLLOW' : '', String(v.reason).slice(0, 80));
   }
 }

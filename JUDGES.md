@@ -7,7 +7,7 @@
 You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? The [2:28 video](https://youtu.be/ZIwB2pMOLjA) shows the same path.
 
 1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**. If it also offers Confluence, that only adds an optional page macro; you can skip it.
-2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* six work items named **[Foreman demo] …**, in about 20 seconds.
+2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* seven work items named **[Foreman demo] …**, in about 20 seconds.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout** and move it to **Done**. *You should see:* `Transition failed: Blocked by Agent Foreman: C1 (hollow proof).`
 4. Read the **Done Contract** panel under the description. *You should see:* **HOLLOW**: "This test missed it: it still passed on a page without '$80.00'."
 

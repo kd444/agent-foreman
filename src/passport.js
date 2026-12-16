@@ -12,7 +12,7 @@ const APP_ID = '84dc554b-9ad6-4e19-a05c-89cf0a2be268';
 const gh = (p) => `https://github.com/${p}`;
 
 // Roles of the Load demo items, in DEMO_CASES order (src/samples.js).
-export const DEMO_ROLES = ['hollow', 'reset', 'stale', 'refund', 'healer', 'typed'];
+export const DEMO_ROLES = ['hollow', 'reset', 'stale', 'refund', 'healer', 'typed', 'breaks'];
 
 export const eventKey = (issueKey, type) => `passport:event:${issueKey}:${type}`;
 const DEMO_KEY = 'passport:demo';
