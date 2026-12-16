@@ -2,7 +2,7 @@
 // only what the run showed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strikeOf, headline } from '../src/frontend/verdict.js';
+import { strikeOf, headline, nextStep } from '../src/frontend/verdict.js';
 
 const SAVE20 = "After applying the discount code SAVE20 to a $100.00 cart, the order total reads '$80.00'";
 
@@ -61,6 +61,8 @@ test("a page that doesn't follow its data isn't blamed on the test alone", async
   assert.match(headline(row('success')), /page didn't follow its data.*8000 to 16001.*Either the page doesn't use that answer, or the test/);
   assert.equal(adviseCriterion(crit, evidence('success')).reasonCode, 'HOLLOW_PAGE_IGNORED_API');
   assert.doesNotMatch(said('success'), /test missed it|fake/i);
+  assert.match(nextStep(row('success')), /make the page show the API's value/);
+  assert.match(nextStep(row('skipped')), /^add proof|^approve a test/);
   // Without the caught erase, the test is still the one to fix.
   assert.match(headline(row('skipped')), /^This test missed it/);
   assert.equal(adviseCriterion(crit, evidence('skipped')).reasonCode, 'HOLLOW_API_VALUE_CHANGED');

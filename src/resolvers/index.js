@@ -2,7 +2,7 @@
 import Resolver from '@forge/resolver';
 import { recordActivity, loadActivity } from '../activity.js';
 import api, { route } from '@forge/api';
-import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, checkApprovedRun, previewTest, rerunCriterion, rerunStatus, challengeCriterion, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
+import { loadContract, readiness, createContract, addEvidence, editCriterion, addCriterion, reverifyEvidence, approveTest, checkApprovedRun, previewTest, rerunCriterion, rerunStatus, challengeCriterion, ruleOnBreak, checkDependencies, startCriterionTrial, criterionTrialStatus } from '../contract.js';
 import { TRIAL_REPO } from '../trials.js';
 import { recordEvent } from '../passport.js';
 import { rowsFor } from '../contractRows.js';
@@ -147,5 +147,12 @@ resolver.define('rerunStatus', writer((key, p, actor) =>
 resolver.define('checkDependencies', writer((key, p, actor) => checkDependencies(key, actor)));
 resolver.define('challengeCriterion', writer(logged('challenge', (r, c) => `${c} challenged`, (key, p, actor) =>
   challengeCriterion(key, String(p.criterionId || '').toUpperCase(), { reason: p.reason }, actor))));
+
+// Ruling that an earlier promise changed also edits that earlier item, so it takes permission on both.
+resolver.define('ruleOnBreak', writer(logged('rule on a broken promise', (r) => (r.decision === 'bug' ? "it's a bug" : 'the promise changed'), async (key, p, actor) => {
+  const earlierKey = String(p.earlierKey || '').toUpperCase();
+  if (p.decision === 'changed' && !(await canEdit(earlierKey))) return { error: `You need edit permission on ${earlierKey} to say its promise changed.` };
+  return ruleOnBreak(key, { earlierKey, criterionId: String(p.earlierCriterionId || '').toUpperCase(), decision: p.decision }, actor);
+})));
 
 export const handler = resolver.getDefinitions();

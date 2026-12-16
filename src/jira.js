@@ -35,3 +35,13 @@ export const addAppComment = async (issueKey, text) => {
   });
   return res.status === 201;
 };
+
+// Links two work items as related, as the app ("Relates" exists on every Jira site unless removed).
+export const relateIssues = async (from, to) => {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issueLink`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: { name: 'Relates' }, inwardIssue: { key: from }, outwardIssue: { key: to } }),
+  });
+  return res.status === 201;
+};

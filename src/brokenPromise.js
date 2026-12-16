@@ -1,0 +1,111 @@
+// Broken promises: new work that makes an earlier work item's approved test fail. Pure (no Forge
+// imports) so it is unit-tested.
+//
+// An agent whose change breaks an older test often edits that test to match, and CI goes green.
+// Foreman Verify therefore runs the default branch's version of every test a change edited (job
+// "earlier Cn criterion:<hash>"). When that fails, Foreman finds the work item whose approved test it
+// is and refuses Done on the new one until a person rules: it's a bug, or the promise changed.
+// Whether a failing test means a bug or an obsolete test: Hao et al., ECOOP 2013.
+import { criterionHash } from './verify/hash.js';
+
+export const EARLIER_JOB_RE = /^earlier (C\d+) criterion:([0-9a-f]{12})$/;
+export const EARLIER_STEP_NAME = 'Run approved test';
+const projectOf = (key) => String(key || '').split('-')[0].toUpperCase();
+const short = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1).trimEnd()}…` : String(s));
+
+/** A person ruled that this promise was replaced by a newer work item, for this version of its text. */
+export const replacedBy = (criterion) => {
+  const r = criterion?.replacedBy;
+  return r?.issueKey && r.criterionVersion === criterion.version ? r : null;
+};
+
+/** The approved promises on one repo that are still in force, over all contracts but this work item's. */
+export const promisesInForce = (contracts, repo, exceptIssue) => (contracts || [])
+  .filter((c) => c?.issueKey && c.issueKey !== String(exceptIssue || '').toUpperCase())
+  .flatMap((c) => (c.criteria || []).map((k) => ({ c, k, a: k.approvedTest })))
+  .filter(({ k, a }) => a?.blobSha && a.criterionVersion === k.version && !replacedBy(k)
+    && String(a.repo).toLowerCase() === String(repo).toLowerCase())
+  .map(({ c, k, a }) => ({
+    issueKey: c.issueKey, criterionId: k.id, text: k.text, hash12: criterionHash(k.text).slice(0, 12),
+    path: a.path, blobSha: a.blobSha, approvedBy: a.approvedBy || null, approvedAt: a.at || null,
+  }));
+
+/** Whose promise a test run was about: the exact approved file, this project first, then the latest approval. */
+export const ownerOf = (promises, { hash12, blobSha }, issueKey) => {
+  const same = (p) => (projectOf(p.issueKey) === projectOf(issueKey) ? 1 : 0);
+  return promises
+    .filter((p) => p.hash12 === hash12 && (!blobSha || p.blobSha === blobSha))
+    .sort((a, b) => same(b) - same(a) || String(b.approvedAt || '').localeCompare(String(a.approvedAt || '')))[0] || null;
+};
+
+const sameTest = (a, b) => a.hash12 === b.hash12 && a.blobSha === b.blobSha;
+export const ruledChanged = (rulings, b) => (rulings || []).some((r) => r.decision === 'changed' && sameTest(r, b));
+
+/** Broken promises on a work item nobody has settled yet. "It's a bug" keeps them open until a run passes. */
+export const openBreaks = (contract) => (contract?.breaks || []).filter((b) => !ruledChanged(contract.rulings, b));
+
+// Another project's wording may not be everyone's to read, so only its key is kept.
+export const breakRecord = (owner, issueKey, run) => ({
+  issueKey: owner.issueKey, criterionId: owner.criterionId, hash12: owner.hash12, path: owner.path, blobSha: owner.blobSha,
+  ...(projectOf(owner.issueKey) === projectOf(issueKey) ? { text: owner.text, approvedBy: owner.approvedBy, approvedAt: owner.approvedAt } : {}),
+  ...run,
+});
+
+/** "FMN-1 C1" */
+export const breakName = (b) => `${b.issueKey} ${b.criterionId}`;
+
+/** Jira cuts long text in its refusal message: whose promise, the words, and who decides. */
+export const breakGateMessage = (breaks, maxLen = 150) => {
+  const [b] = breaks;
+  const more = breaks.length > 1 ? ` and ${breaks.length - 1} more` : '';
+  const head = `Blocked by Agent Foreman: this breaks ${breakName(b)}${more}`;
+  const tail = '. Decide in the Done Contract panel.';
+  const quote = String(b.text || '').match(/[^,:]*'[^']{3,80}'/)?.[0]?.trim() || b.text;
+  const room = maxLen - head.length - tail.length - 4;
+  return `${head}${quote && room > 20 ? `: “${short(quote, room)}”` : ''}${tail}`;
+};
+
+/**
+ * Which earlier promises this run breaks.
+ *   jobs: the run's jobs; readRan(job): { path, blobSha, checkFailed } from
+ *   the job's log, or null; blobAt(path):
+ *   the file's blob at the run's commit; summaryOf(job): one line on what failed, or null.
+ *   promises: promisesInForce(); rulings, open: from the contract being checked.
+ * Returns { broken: [record], settled: [paths of edited tests a person ruled on] }.
+ * An open break is only cleared by a run where that same approved test passed, so merging first, or
+ * pasting a run that never tried it, clears nothing.
+ */
+export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open = [], readRan, blobAt, summaryOf }) => {
+  const broken = [];
+  const settled = [];
+  const passed = [];
+  for (const job of jobs) {
+    const m = String(job.name).match(EARLIER_JOB_RE);
+    const outcome = m ? job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion : null;
+    if (outcome !== 'failure' && outcome !== 'success') continue;
+    const ran = await readRan(job);
+    // A crash, or a log Foreman can't read, is never reported as a broken promise.
+    if (outcome === 'failure' && !ran?.checkFailed) continue;
+    const owner = ownerOf(promises, { hash12: m[2], blobSha: ran?.blobSha || null }, issueKey);
+    if (!owner) {
+      const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && (!ran?.blobSha || r.blobSha === ran.blobSha));
+      if (ruled) settled.push(ruled.path);
+      continue;
+    }
+    if (outcome === 'success') passed.push(owner);
+    else if (ruledChanged(rulings, owner)) settled.push(owner.path);
+    else {
+      const before = open.find((b) => sameTest(b, owner));
+      broken.push(breakRecord(owner, issueKey, { jobUrl: job.html_url || null, failure: await summaryOf(job), ...(before?.bug ? { bug: before.bug } : {}) }));
+    }
+  }
+  for (const b of open) {
+    if (broken.some((x) => sameTest(x, b)) || passed.some((x) => sameTest(x, b)) || ruledChanged(rulings, b)) continue;
+    if (!promises.some((p) => sameTest(p, b))) continue; // withdrawn, reworded, or already replaced
+    const own = jobs.find((j) => new RegExp(`^verify C\\d+ criterion:${b.hash12}$`).test(j.name));
+    const ok = own?.steps.find((s) => s.name === 'Run criterion test')?.conclusion === 'success';
+    if (ok && (await blobAt(b.path)) === b.blobSha) continue;
+    broken.push(b);
+  }
+  return { broken, settled };
+};

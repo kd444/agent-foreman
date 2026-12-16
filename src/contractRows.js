@@ -1,6 +1,7 @@
 // One row per criterion, as the Done Contract panel and the project page show it.
 import { ruleOf, criterionState, verificationStatus, verificationReason, activeChallenge } from './verdicts.js';
 import { currentApproval } from './verify/github.js';
+import { replacedBy } from './brokenPromise.js';
 import { criterionHash } from './verify/hash.js';
 import { trialMenu } from './trials.js';
 
@@ -21,6 +22,8 @@ export const rowsFor = (contract) => (contract?.criteria || []).map((c) => {
     approvedTest: currentApproval(c),
     hash12: criterionHash(c.text).slice(0, 12),
     challenge: activeChallenge(c),
+    broken: ev?.verification?.details?.broken || [],
+    replacedBy: replacedBy(c),
     pendingRun: contract.pendingRuns?.[c.id] ? { ref: contract.pendingRuns[c.id].ref, since: contract.pendingRuns[c.id].since } : null,
     trials: trialMenu(c),
     testimony: contract.testimony?.[c.id] || null,

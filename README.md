@@ -35,20 +35,11 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 
 **Isn't this mutation testing?** Same family, and we say so: Atlassian [uses mutation testing on Jira's own code](https://www.atlassian.com/blog/how-we-build/rovo-dev-cli-and-mutation-testing-to-write-better-tests). The difference is who picks the break. Mutation testing typically derives it from the code, and some tools from the test's own assertion, so a test that asserts the wrong thing can still catch its own mutation. Foreman derives it from the Jira criterion a person approved, so it breaks what the ticket promised even when the test never looked at it. The criterion is the unit, and a workflow validator makes Done wait for the result.
 
-## What Foreman can't do (yet)
-
-- Playwright on GitHub Actions only (npm, yarn or pnpm; one app origin). Bitbucket Pipelines and Cypress are on the roadmap.
-- It can't attack a promise that something does *not* happen ("an empty todo isn't added"): those come back INCONCLUSIVE, never PROVEN. 6 of Playwright's 23 TodoMVC tests are like that.
-- It can't erase text the page splits across tags, like a counter drawn as "**1** item left".
-- It proves the test would notice its promise breaking, not that the test catches every bug, or that the promise is the right one. And it doesn't prove the feature was built honestly: a page with $80.00 typed in passes the erase attack. Promise the source too (`` `POST /api/discount $.totalCents == 8000` ``) and Foreman refuses a page that doesn't follow it, though not a typed-in API.
-- The automatic pickup checks up to three new runs every five minutes, from each repo's 30 most recent Foreman Verify runs, and only on repos Foreman has a GitHub token for. A busy site can lag a few sweeps; Re-run is always there.
-- HOLLOW needs a GitHub token that can read job logs. A Jira admin can still remove the gate from a workflow.
-- We built and graded our own benchmark. One of our twelve attacks really fooled CI; Foreman refuses it because the commit changes Foreman's own files.
-
 ## Why it matters
 
 Developers already don't trust AI code, and agents are known to bend the tests that judge them:
 
+- **86,156 test patches written by five coding agents (June 2026):** 80.2% had weak checks or none, across 2,807 GitHub repositories. [arXiv 2606.18168](https://arxiv.org/abs/2606.18168)
 - **Vendor survey, Jan 2026:** in Sonar's survey of over 1,100 developers, 96% don't fully trust AI-generated code and only 48% always verify it before committing. [source](https://www.sonarsource.com/blog/state-of-code-developer-survey-report-the-current-reality-of-ai-coding/)
 - **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
 - **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly by modifying the tests. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
@@ -111,7 +102,7 @@ Every call lands on the work item's **Activity** log with the route and the Jira
 
 Any repo with Playwright tests in GitHub Actions: copy two paths and write one test per promise ([how](https://github.com/kd444/foreman-demo-app/blob/main/docs/ADD_TO_YOUR_REPO.md)).
 
-Limits: [What Foreman can't do (yet)](#what-foreman-cant-do-yet).
+Scope and limits: [docs/LIMITS.md](docs/LIMITS.md).
 
 ## More
 
