@@ -378,7 +378,8 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         }
         return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
-      details.inconclusive = { mode: t.mode, step: t.step };
+      const said = log.find((l) => l.kind === 'error' && l.mode === t.mode);
+      details.inconclusive = { mode: t.mode, step: t.step, ...(said ? { message: said.message } : {}) };
       return done('unverified', `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
     }
     const odd = applied.find((t) => t.conclusion !== 'success');

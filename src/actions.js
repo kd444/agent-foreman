@@ -248,7 +248,7 @@ const NEXT = {
   UNVERIFIED: 'request-rerun; if it repeats, read the reason in check-done-ready.',
   MISSING: 'Run the approved test in CI, then submit-evidence or request-rerun.',
   'AWAITING-MERGE': 'Merge the change: the default branch\'s CI run is picked up by itself.',
-  INCONCLUSIVE: 'request-rerun; Foreman could not confirm its attack broke the app.',
+  INCONCLUSIVE: 'Read the advice in check-done-ready: it says whether another run can settle it, or the promise or test has to change.',
 };
 const hasContracts = async (projectKey) => {
   const jql = `project = "${projectKey}" AND foremanState is not EMPTY`;

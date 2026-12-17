@@ -1,5 +1,6 @@
 // Verdict wording shared by the Done Contract panel and the project page.
 import { pageStoodStill } from '../promiseCheck.js';
+import { triage } from '../triage.js';
 
 export const STATE = {
   proven: { label: 'PROVEN', appearance: 'success' },
@@ -98,8 +99,11 @@ export const headline = (row) => {
       const d = row.evidence?.verification?.details || {};
       return `Passed every attack on ${String(d.headSha || '').slice(0, 7) || 'its commit'}, but that commit isn't on ${d.defaultBranch || 'the default branch'} yet, so it proves code that doesn't ship.`;
     }
-    case 'inconclusive':
+    case 'inconclusive': {
+      const t = triage(row, row.evidence);
+      if (t && t.cause !== 'not-run') return `This run proves nothing either way: ${t.why}.`;
       return `Foreman couldn't confirm its attack really broke the page, so this run proves nothing either way. ${row.verificationReason || ''}`.trim();
+    }
     default:
       return `Foreman couldn't check this proof: ${row.verificationReason || 'no reason recorded'}.`;
   }
@@ -119,8 +123,11 @@ export const nextStep = (row) => {
     case 'missing': return bg && !row.approvedTest ? 'Approve test, then Re-run.' : bg ? 'Re-run.' : 'add proof (Add proof by URL).';
     case 'challenged': return 'add new proof that answers the challenge.';
     case 'awaiting-merge': return 'merge the change: the default branch\'s CI run is picked up by itself.';
-    case 'inconclusive': return 'Re-run; if it stays inconclusive, quote a promise Foreman can visibly break.';
-    case 'unverified': return 'Re-check, or Re-run for a fresh run.';
+    case 'inconclusive':
+    case 'unverified': {
+      const t = triage(row, row.evidence);
+      return t ? t.fix : 'Re-check, or Re-run for a fresh run.';
+    }
     default: return null;
   }
 };

@@ -21,6 +21,9 @@ Agent Foreman blocks Jira's Done until every acceptance criterion is proven by a
    - **DEPENDENCY_CHANGED** or **TEST_REAPPROVED**: the proof is out of date. Go to step 3.
    - **NO_PROOF**: go to step 3 if `request-rerun` is in `allowedNextTools`; otherwise attach proof with `submit-evidence`.
    - **CHALLENGED**: a reviewer disputes the proof. Address their reason first.
+   - **PROMISE_NOT_BREAKABLE**: Foreman has nothing to break in this promise as written (for example, it says something is absent). Re-running won't change that. Suggest the wording in the fixHint and stop: a person decides whether to change the promise.
+   - **BREAK_NEVER_APPLIED**: Foreman's break never reached what the test looks at; the fixHint says why. Propose a fixed test, then ask the person to approve it. Re-running the same test won't help.
+   - **INCONCLUSIVE**: the attack didn't finish, or the test stopped before it checked anything. Re-run once; if it repeats, stop and report it.
    - **UNVERIFIED**: Foreman couldn't check the proof. Report the reason.
 3. Call `request-rerun` with the issue key and criterion id (and `branch`, if your fix is on its own branch). Then call `rerun-status` about every 30 seconds until `phase` is `done` (usually 2 to 3 minutes).
 4. Report the new `verification.status` and `reason` exactly, then the `summary` of whether Done is allowed.

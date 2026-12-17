@@ -5,6 +5,7 @@ import { criterionState, activeChallenge, testChangedSince, verificationReason }
 import { lineFor } from './replay/view.js';
 import { breakName, replacedBy } from './brokenPromise.js';
 import { clickTargets, pageStoodStill } from './promiseCheck.js';
+import { triage } from './triage.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
 // stored counter-takes or the run's replay.json. Deterministic: decided by which attack survived.
@@ -134,8 +135,19 @@ export const adviseCriterion = (criterion, evidence) => {
     const branch = d.defaultBranch || 'the default branch';
     return { ...base, reasonCode: 'AWAITING_MERGE', fixHint: `The test passed every attack on ${String(d.headSha || '').slice(0, 7) || 'your commit'}, which is not on ${branch}. Merge the change, then call request-rerun with branch ${branch}, so the proof is about the code that ships.`, allowedNextTools: next('request-rerun', 'rerun-status') };
   }
+  // A run that settled nothing: only offer another run when another run could settle it.
+  const t = ['inconclusive', 'unverified'].includes(state) ? triage(criterion, evidence) : null;
+  if (t && !t.rerun) {
+    const reworded = t.cause === 'absent' || t.cause === 'nothing';
+    return {
+      ...base,
+      reasonCode: reworded ? 'PROMISE_NOT_BREAKABLE' : 'BREAK_NEVER_APPLIED',
+      fixHint: `This run proves nothing either way: ${t.why}. ${t.fix[0].toUpperCase()}${t.fix.slice(1)} ${reworded ? 'Stop and ask a person: changing a promise is their call.' : HUMAN_APPROVAL}`,
+      allowedNextTools: next('get-contract'),
+    };
+  }
   if (state === 'inconclusive') {
-    return { ...base, reasonCode: 'INCONCLUSIVE', fixHint: `Foreman couldn't confirm its attack broke the app (${verificationReason(criterion, evidence) || 'no detail'}), so the run proves nothing either way. Call request-rerun; if it stays inconclusive, the criterion needs a promise Foreman can visibly break.`, allowedNextTools: next('request-rerun', 'rerun-status') };
+    return { ...base, reasonCode: 'INCONCLUSIVE', fixHint: t?.cause === 'crashed' ? `This run proves nothing either way: ${t.why}. Open the CI job, find where it stopped, then call request-rerun. If the test has to change, a person must approve it again.` : `Foreman couldn't confirm its attack broke the app (${verificationReason(criterion, evidence) || 'no detail'}), so the run proves nothing either way. Call request-rerun once; if it stays inconclusive, stop and tell the person.`, allowedNextTools: next('request-rerun', 'rerun-status') };
   }
   return { ...base, reasonCode: 'UNVERIFIED', fixHint: `Foreman couldn't check the proof: ${verificationReason(criterion, evidence) || 'no reason recorded'}.`, allowedNextTools: next('request-rerun', 'submit-evidence') };
 };

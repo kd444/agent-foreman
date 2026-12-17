@@ -502,3 +502,15 @@ test('test fails with the promised button doing nothing -> not hollow', async ()
   assert.notEqual(v.status, 'rejected');
   assert.equal(v.details.hollow, undefined);
 });
+
+test('an attack that errored keeps the kit\'s own reason, so triage can name it', async () => {
+  const log = '2026-11-28T10:00:00.100Z FOREMAN-COUNTER-TAKE-ERROR: C3 sabotage: "$80.00": the sabotage script never ran on the page\n';
+  const routes = {
+    [`${REPO}/actions/runs/910091`]: simRun(910091, MAIN),
+    [`${REPO}/actions/runs/910091/jobs?per_page=100`]: { jobs: [job(`verify C3 criterion:${HASH12}`, 'failure', 'success', { sabotage: 'failure', base: 'skipped' })] },
+    [LOG_URL]: { log },
+  };
+  const { v } = await check('910091', routes, undefined, { githubToken: 't' });
+  assert.equal(v.status, 'unverified', v.reason);
+  assert.match(v.details.inconclusive.message, /sabotage script never ran/);
+});
