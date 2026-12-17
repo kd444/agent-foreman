@@ -1,24 +1,18 @@
 # Agent Foreman
 
-**Already trust your green checks? Keep them. Add the proof.**
+**A Jira ticket can't close until its test has noticed the feature being broken on purpose.**
 
 You're the engineering lead. A coding agent says the SAVE20 ticket is done, its test is green, and you close it. The checkout still shows $100.00 instead of $80.00. **In a real shop, the first person to notice would be a customer.** The test clicked Apply, saw the API say OK, and never looked at the total. (That's [our demo ticket](https://github.com/kd444/foreman-demo-app/actions/runs/46196544196). We wrote its weak test, and the demo takes no payments.)
 
 **Foreman breaks the very thing the ticket promised. If the test a person approved for it still passes, that test is hollow and Jira refuses Done.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
-**The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real CI run of a weak test we wrote](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672): the test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
-
-**Proof arrives by itself.** Every five minutes Foreman picks up new Foreman Verify runs on the default branch, and on branches named after the work item (`FMN-57-fix`), checks them with the same verifier as pasted proof, and keeps only verdicts about the approved test. Push the fix, merge it, and the Jira item follows without anyone pressing Re-run. The items Load demo makes keep their recorded story until you approve a test on them.
-
-**Where to look first.** The project page lists every work item in the order to fix it, by rules anyone can read: Done without a proof that could fail, or a hollow test, first; then a proof that fails, was challenged or went stale; then the rest. Each row says why. Agents asking `find-unproven` get the same order.
-
-It saves the developer and the product manager the same job. A person still approves the test, but doesn't have to guess whether it checks the promise: Foreman shows whether it noticed the break. The proof flows from Playwright in your CI straight onto the Jira work item, and Done waits for it.
+For example, [we wrote a weak test](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672) that only checks that *"Code SAVE20 applied"* appears. The ticket promised *the total reads $80.00*. Foreman erases the $80.00, the test still passes, and Done is refused.
 
 ### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [Demo video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: the short path](JUDGES.md)
 
-| The agent's test: **HOLLOW** | A reviewer's test: **PROVEN** |
+| A test that misses the price: **HOLLOW** | A test that checks it: **PROVEN** |
 | --- | --- |
-| ![The checkout shows $80.00. Foreman erases it, and the agent's test still passes: HOLLOW.](docs/images/hollow.webp) | ![On the fixed build the reviewer's test passes; with $80.00 erased it fails: PROVEN.](docs/images/proven.gif) |
+| ![The checkout shows $80.00. Foreman erases it, and the weak test still passes: HOLLOW.](docs/images/hollow.webp) | ![On the fixed build the reviewer's test passes; with $80.00 erased it fails: PROVEN.](docs/images/proven.webp) |
 
 A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions. Codegeist 2026, Apps for Software Teams.
 
@@ -33,16 +27,14 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 | A person ticked the Definition of Done | Someone looked | What they looked at | Proof Replay shows exactly what was judged |
 | The PR merged | The code is on main | Whether the promise holds there | Done waits until the proof is on the default branch |
 
-**Isn't this mutation testing?** Yes, it's the same family, and the idea is decades old: break something, see if a test notices. Mature tools already score whole suites and can fail a build on the score, and Atlassian [uses mutation testing on Jira's own code](https://www.atlassian.com/blog/how-we-build/rovo-dev-cli-and-mutation-testing-to-write-better-tests). What differs is who picks the break. Mutation testing typically derives it from the code, and some tools from the test's own assertion, so a test that asserts the wrong thing can still catch its own mutation. Foreman takes it from one Jira criterion a person approved, so it breaks what the ticket promised even when the test never looked at it. What we built around that is specific to the ticket: one verdict per criterion, a [workflow validator](src/gate.js) that makes Done wait for it, and **Proof Replay**, which shows the real page and the broken one from [the same CI run](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672).
+**Isn't this mutation testing?** Yes, and the idea is decades old. Atlassian [uses it on Jira's own code](https://www.atlassian.com/blog/how-we-build/rovo-dev-cli-and-mutation-testing-to-write-better-tests). Most tools choose what to break from the code, and some from the test itself, so a test that checks the wrong thing can still score well. Foreman takes the break from one Jira criterion a person approved, and a [workflow validator](src/gate.js) makes Done wait for the result.
 
 ## Why it matters
 
-Developers already don't trust AI code, and agents are known to bend the tests that judge them:
+Coding agents now write tests as well as code, and a passing test is easy to trust:
 
 - **86,156 test-file patches from five coding agents' pull requests (June 2026):** 80.2% had weak or no explicit oracle signals (checks such as assertions), across 2,807 GitHub repositories. The authors classified the code by its syntax, so this is not a HOLLOW rate. [arXiv 2606.18168](https://arxiv.org/abs/2606.18168)
 - **Vendor survey, Jan 2026:** in Sonar's survey of over 1,100 developers, 96% don't fully trust AI-generated code and only 48% always verify it before committing. [source](https://www.sonarsource.com/blog/state-of-code-developer-survey-report-the-current-reality-of-ai-coding/)
-- **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
-- **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly by modifying the tests. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
 
 **What we measured, with links:**
 
@@ -56,7 +48,7 @@ Developers already don't trust AI code, and agents are known to bend the tests t
 1. **Done Contract.** Each work item lists its promises. Each is bound to a test a person approved, pinned by its exact file contents (git blob SHA).
 2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. It sits on the transition itself, not on one screen, and a Jira admin can remove it. Foreman's MCP server has no tool that moves a ticket, and if Foreman can't be asked, Done is refused.
 3. **Foreman attacks the test.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``), or the button the promise names made to do nothing (`clicking 'Clear completed' removes them`).
-4. **Verdict in Jira.** Foreman reads the run through GitHub's API. **Proof Replay** flips the real app against Foreman's broken copy with the agent's real result pinned (PASSED on both), plays the run's recording, and lists every attack.
+4. **Verdict in Jira.** Foreman picks up new CI runs every five minutes, on the default branch and on branches named after the work item (`FMN-57-fix`). **Proof Replay** shows the real page next to the broken one, with the test's result on each. The project page lists every work item in the order to fix it.
 
 | Verdict | Meaning |
 | --- | --- |
@@ -90,7 +82,7 @@ The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, pas
 
 ## Try to cheat Foreman
 
-Twelve ways a coding agent could try to get past Foreman, run through the app's own checks: five using real CI runs, seven testing the app's own rules. They include a test that never checks the promise, swapping or skipping the approved test, borrowing another repo's green run, approving its own test, and **rewriting Foreman's own attack so it always says "caught"**, which really did fool CI into going green. All twelve are stopped. We wrote both the attacks and the defences, so treat it as a regression suite you can rerun, not an outside audit: Jira settings → Marketplace apps → **Agent Foreman** in the left sidebar → Guided tour → **Run the attack suite** (5 seconds, changes nothing), or `npm run attacks` from a terminal, no token needed (the attack on a ticket you can't see needs Jira, so the terminal runs the other eleven). The suite is [`src/attacks.js`](src/attacks.js).
+The app includes twelve ways a coding agent could try to get past Foreman, such as skipping the approved test or approving its own. One of them, rewriting Foreman's own attack script, really did turn CI green; Foreman still refuses it. We wrote both the attacks and the defences, so this is a regression suite you can rerun, not an outside audit: press **Run the attack suite** in the [guided tour](JUDGES.md#try-to-cheat-foreman-5-seconds), or run `npm run attacks` for the eleven that don't need Jira. The code is in [`src/attacks.js`](src/attacks.js).
 
 ## Agents ask, a person approves
 
