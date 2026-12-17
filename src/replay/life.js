@@ -11,12 +11,22 @@ const WEAK = /\.(toBeDefined|toBeTruthy|toBeVisible|toBeAttached|toBeGreaterThan
 const SKIP = /\b(test|it|describe)\.(skip|fixme|only)\b|\btest\.fail\(/g;
 const count = (src, re) => (String(src || '').match(re) || []).length;
 
-export const strengthOf = (src) => ({
-  expects: count(src, /\bexpect(\.soft)?\(/g),
-  strong: count(src, STRONG),
-  weak: count(src, WEAK),
-  skips: count(src, SKIP),
-});
+// expect(page.getByText('$80.00')).toBeVisible() pins the value on the page: an exact check, not a
+// vague one. Counting it as vague called the fix for a hollow test "weakened".
+const PINNED = /\bgetByText\(\s*(['"`])[^'"`]*\d[^'"`]*\1[^;\n]*\)\s*\.toBeVisible\b/g;
+// Says only that the call was accepted, so it isn't an exact check of any promise.
+const STATUS_ONLY = /\bexpect\([^;\n]*(?:\.status\(\)|\.ok(?:\(\))?)\s*\)\s*\.toBe\(\s*(?:2\d\d|true)\s*\)/g;
+
+export const strengthOf = (src) => {
+  const pinned = count(src, PINNED);
+  const accepted = count(src, STATUS_ONLY);
+  return {
+    expects: count(src, /\bexpect(\.soft)?\(/g),
+    strong: count(src, STRONG) - accepted + pinned,
+    weak: count(src, WEAK) - pinned + accepted,
+    skips: count(src, SKIP),
+  };
+};
 
 /** Plain reasons the newer version checks less than the older one; [] when it doesn't. */
 export const weakenedBy = (before, after) => {
@@ -24,7 +34,8 @@ export const weakenedBy = (before, after) => {
   const out = [];
   if (after.skips > before.skips) out.push('a test was skipped');
   if (after.strong < before.strong) out.push(`exact checks went from ${before.strong} to ${after.strong}`);
-  if (after.expects < before.expects) out.push(`assertions went from ${before.expects} to ${after.expects}`);
+  // Fewer checks that pin more is not a weaker test.
+  if (after.expects < before.expects && after.strong <= before.strong) out.push(`assertions went from ${before.expects} to ${after.expects}`);
   if (after.weak > before.weak && after.strong <= before.strong) out.push('a vaguer check was added');
   return out;
 };

@@ -293,6 +293,16 @@ test('test strength: exact checks, vague checks, skips', () => {
   assert.deepEqual(weakenedBy(null, strict), []);
 });
 
+test('test strength: replacing a hollow test with one that reads the total is not called weakened', () => {
+  // The demo's own two versions of tests/foreman/C5.spec.ts (0f49c67, then 5e8d8c7).
+  const hollow = strengthOf("expect(response.status()).toBe(200);\nexpect((await response.json()).ok).toBe(true);");
+  const honest = strengthOf('await expect(page.getByText("$80.00")).toBeVisible({ timeout: 2000 });');
+  assert.deepEqual(hollow, { expects: 2, strong: 0, weak: 2, skips: 0 });
+  assert.deepEqual(honest, { expects: 1, strong: 1, weak: 0, skips: 0 });
+  assert.deepEqual(weakenedBy(hollow, honest), []);
+  assert.ok(weakenedBy(honest, hollow).length, 'the other way round is still flagged');
+});
+
 test('life: runs, approvals and test versions, newest first, weakening flagged', () => {
   const history = [
     { at: '2026-12-11T10:00:00Z', actor: { accountId: 'lead' }, event: 'test-approved', criterionId: 'C2', blobSha: 'abc1234def', watchdog: 'caught' },
