@@ -39,7 +39,7 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 
 Developers already don't trust AI code, and agents are known to bend the tests that judge them:
 
-- **86,156 test patches written by five coding agents (June 2026):** 80.2% had weak checks or none, across 2,807 GitHub repositories. [arXiv 2606.18168](https://arxiv.org/abs/2606.18168)
+- **86,156 test-file patches from five coding agents' pull requests (June 2026):** 80.2% had weak or no explicit oracle signals (checks such as assertions), across 2,807 GitHub repositories. The authors classified the code by its syntax, so this is not a HOLLOW rate. [arXiv 2606.18168](https://arxiv.org/abs/2606.18168)
 - **Vendor survey, Jan 2026:** in Sonar's survey of over 1,100 developers, 96% don't fully trust AI-generated code and only 48% always verify it before committing. [source](https://www.sonarsource.com/blog/state-of-code-developer-survey-report-the-current-reality-of-ai-coding/)
 - **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
 - **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly by modifying the tests. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
