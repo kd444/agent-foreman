@@ -218,7 +218,13 @@ const runsBeforeMerge = async (gh, base, path, headSha, defaultBranch) => {
     if (![404, 409, 422].includes(r?.status)) unread = true;
     return null;
   };
-  const touches = (await ok(`/commits?sha=${headSha}&path=${path}&per_page=${TOUCHES}`, pickTouches)) || [];
+  const touches = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const more = (await ok(`/commits?sha=${headSha}&path=${path}&per_page=${TOUCHES}${page > 1 ? `&page=${page}` : ''}`, pickTouches)) || [];
+    touches.push(...more);
+    if (more.length < TOUCHES) break;
+    if (page === 10) unread = true; // more history than Foreman reads
+  }
   // The newest few and the first one; the ones between count as not covered.
   const look = touches.length > 5 ? [...touches.slice(0, 4), touches[touches.length - 1]] : touches;
   const covered = new Set();
@@ -352,8 +358,10 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const onMain = ['behind', 'identical'].includes(cmp.status);
   const asks = outcome === 'success' && ctx.promises;
   const beforeMerge = asks && onMain ? await runsBeforeMerge(gh, base, approval.path, run.head_sha, defaultBranch) : { runs: [], unread: false, since: null };
-  // The demo has to work on its recorded runs, whose stored answers don't hold these lookups.
-  const recorded = Boolean(deps.fetch?.holds?.(`${base}/actions/runs/${runId}`));
+  // The demo has to work on its recorded runs when GitHub doesn't answer: the stored copy doesn't hold
+  // these lookups. Only silence is excused, never something GitHub did say, and the verdict then
+  // carries the stored-run label.
+  const excused = () => Boolean(deps.fetch?.leanOnStored?.(`${base}/actions/runs/${runId}`));
   const merged = beforeMerge.runs.filter((r) => r.jobs.length || r.edits.length);
   if (asks && (ctx.openBreaks?.length || merged.length || beforeMerge.since || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
     const readLogOf = (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) });
@@ -412,7 +420,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     }
     // On a branch, an edited test that isn't explained is refused below. On main nothing looks edited, so
     // what Foreman couldn't settle has to stop here: a change is never proven on a guess.
-    if (onMain && !edited.broken.length && !recorded) {
+    if (onMain && !edited.broken.length) {
       if (beforeMerge.since && !unclear.length) {
         const others = people.filter((p) => !passed.some((x) => x.blobSha === p.blobSha && x.order < beforeMerge.sinceOrder));
         const unseen = others.length ? await replacedUnseen(gh, base, others, beforeMerge.since, run.head_sha) : [];
@@ -424,10 +432,10 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         details.inconclusive = { mode: 'earlier', earlier: breakName(p), message: `${breakName(p)}'s approved test was changed on ${defaultBranch}, and no run shows it passing on this code` };
         return done('unverified', `INCONCLUSIVE: ${breakName(p)}'s approved test was changed and no run shows it passing on this code. Put it back and push, or have a person approve the new version on ${p.issueKey}`);
       }
-      if (unread) return cantTell();
+      if (unread && !excused()) return cantTell();
     }
     details.broken = edited.broken;
-  } else if (beforeMerge.unread && !recorded) return cantTell();
+  } else if (beforeMerge.unread && !excused()) return cantTell();
   const explained = new Set([...edited.settled, ...edited.broken.map((b) => b.path)]);
   const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && f !== approval.path && !siblings.has(f) && !explained.has(f) && PROTECTED_PATHS.some((re) => re.test(f)));
   if (touched.length) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${touched.slice(0, 3).join(', ')}`);

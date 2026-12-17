@@ -2,7 +2,7 @@
 
 **Already trust your green checks? Keep them. Add the proof.**
 
-You're the engineering lead. A coding agent says the SAVE20 ticket is done, its test is green, and you close it. The checkout still charges $100.00 instead of $80.00. **Every customer who uses the code overpays by $20.00, and the first person to notice is a customer.** The test clicked Apply, saw the API say OK, and never looked at the total. (That's [our demo ticket](https://github.com/kd444/foreman-demo-app/actions/runs/46196544196), and we wrote its weak test.)
+You're the engineering lead. A coding agent says the SAVE20 ticket is done, its test is green, and you close it. The checkout still shows $100.00 instead of $80.00. **In a real shop, the first person to notice would be a customer.** The test clicked Apply, saw the API say OK, and never looked at the total. (That's [our demo ticket](https://github.com/kd444/foreman-demo-app/actions/runs/46196544196). We wrote its weak test, and the demo takes no payments.)
 
 **Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
@@ -86,7 +86,7 @@ expect((await response.json()).ok).toBe(true); // ...and nothing looks at the pr
 
 The checkout reads $80.00 and the test is green. Foreman erases "$80.00" from the page and reruns it. It still passes, because it never looked at the price: **HOLLOW**. A tool that breaks what the test asserts would flip that `ok` flag instead; the test would fail and look strong.
 
-The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, passes on the same checkout and fails once "$80.00" is erased: **PROVEN**. On the agent's first build, which still charged $100.00, it fails outright: **REJECTED**.
+The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, passes on the same checkout and fails once "$80.00" is erased: **PROVEN**. On the agent's first build, which still showed $100.00, it fails outright: **REJECTED**.
 
 ## Try to cheat Foreman
 

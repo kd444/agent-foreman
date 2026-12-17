@@ -51,8 +51,9 @@ export const withStoredRuns = (liveFetch, recordings) => {
     return responseOf(saved);
   };
   fetchFn.servesStoredLogs = Object.keys(answers).length > 0;
-  // Whether this exact GitHub answer ships with the app (a recorded demo run).
-  fetchFn.holds = (path) => Boolean(answers[path]);
+  // GitHub went silent on a lookup the stored copy doesn't hold. A recorded demo run may go on without
+  // it, and counts as stored from then on. False for every other run.
+  fetchFn.leanOnStored = (path) => Boolean(answers[path]) && Boolean(used.add(path));
   return {
     fetch: fetchFn,
     stored: () => (used.size ? { recordedAt: recordings.recordedAt, paths: used.size } : null),

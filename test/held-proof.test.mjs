@@ -316,3 +316,51 @@ test('a test file with two criterion ids is refused', () => {
   assert.equal(headerTrouble(`// foreman-criterion-id: C1\n${src}`, { text: T }), null);
   assert.match(headerTrouble(`// foreman-criterion-id: C1\n// foreman-criterion-id: C2\n${src}`, { text: T }), /criterion-id/);
 });
+
+// ---- 5. What GitHub didn't list, and what a recorded demo run may skip ---------------------------------
+test('merged: a change older than the first page of history is still looked at', async () => {
+  const sha = (i) => i.toString(16).padStart(40, 'e');
+  const page = Array.from({ length: 30 }, (_, i) => ({ sha: sha(i), parents: [{ sha: sha(i + 1) }] }));
+  const list = `/commits?sha=${HEAD}&path=${PATH}&per_page=30`;
+  const dirs = { [`/contents/tests/foreman?ref=${sha(30)}`]: [{ path: FIVE, sha: EDITED }] };
+  history({ over: { [list]: page, [`${list}&page=2`]: [{ sha: sha(30), parents: [{ sha: PAR }] }], ...dirs } });
+  assert.match((await nine('unverified', 'the 31st change replaced it')).verification.reason, /FMN-1 C1/);
+  history({ over: { [list]: page, [`${list}&page=2`]: 500, ...dirs } });
+  await nine('unverified', 'GitHub did not list the rest');
+  history({ now: OB, over: { [list]: page, [`${list}&page=2`]: [], [`/contents/tests/foreman?ref=${sha(30)}`]: [{ path: FIVE, sha: OB }] } });
+  await nine('verified', 'thirty changes exactly, and nothing was replaced');
+});
+
+test("a recorded demo run skips the merge history only when GitHub didn't answer, and says so", async () => {
+  const { checkBuildGreen, fetchTestForApproval } = await import('../src/verify/github.js');
+  const { withStoredRuns, unpackRecordings } = await import('../src/verify/stored.js');
+  const { DEMO_APPROVED_RUN } = await import('../src/demoRepos.js');
+  const { DEMO_CASES } = await import('../src/samples.js');
+  const rec = unpackRecordings((await import('../src/generated/demoGithub.js')).default);
+  const repo = 'kd444/foreman-demo-app';
+  const c = { id: 'C1', text: DEMO_CASES[0].criteria[0].text, version: 1 };
+  // GitHub answers everything it is asked (with the recorded bytes), and the history as given.
+  const check = async (history) => {
+    const fetch = async (url) => {
+      const path = String(url).replace('https://api.github.com', '');
+      const own = history(path.replace(`/repos/${repo}`, ''));
+      const a = own === undefined ? rec.answers[path] : own === null ? { status: 503, body: '{}' } : { status: 200, body: JSON.stringify(own) };
+      return { status: a?.status || 404, json: async () => JSON.parse(a?.body || '{}'), text: async () => a?.body || '' };
+    };
+    const sf = withStoredRuns(fetch, rec);
+    const deps = { fetch: sf.fetch, githubToken: 't' };
+    const got = await fetchTestForApproval({ repo, path: FIVE, ref: 'main' }, c, deps);
+    const criterion = { ...c, approvedTest: { repo, path: FIVE, ref: got.ref, blobSha: got.blobSha, criterionVersion: 1 } };
+    const old = { issueKey: 'FMN-1', criterionId: 'C1', text: 'x', hash12: 'b'.repeat(12), path: 'tests/foreman/C8.spec.ts', blobSha: OB };
+    const v = await checkBuildGreen({ url: DEMO_APPROVED_RUN }, deps, { criterion, issueKey: 'FMN-9', promises: async () => [old], rulings: [], openBreaks: [] });
+    return { v, stored: sf.stored() };
+  };
+  const merged = (p) => (/^\/commits\?/.test(p) ? [{ sha: NEWER, parents: [{ sha: PAR }] }] : /^\/commits\/\w+\/pulls/.test(p) ? [] : /^\/actions\/runs\?/.test(p) ? { workflow_runs: [] }
+    : /^\/contents\/tests\/foreman\?/.test(p) ? [{ path: 'tests/foreman/C8.spec.ts', sha: p.endsWith(PAR) ? OB : EDITED }] : undefined);
+  const live = await check(merged);
+  assert.equal(live.v.status, 'unverified', `GitHub answered, and an approved test was replaced: ${live.v.reason}`);
+  assert.equal(live.stored, null);
+  const down = await check((p) => (/^\/commits\?/.test(p) ? null : undefined));
+  assert.equal(down.v.status, 'verified', down.v.reason);
+  assert.ok(down.stored?.recordedAt, 'the verdict says it leaned on the recorded run');
+});
