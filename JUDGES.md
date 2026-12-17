@@ -21,7 +21,7 @@ You need a Jira Cloud site where you are a site admin, with at least one project
 
    <img src="docs/images/panel-proven-page.jpg" alt="Done Contract panel: READY FOR DONE, C1 PROVEN, the test failed once $80.00 was erased" width="520">
 
-7. Open **[Foreman demo] Cap every discount at $15.00** and move it to **Done**. This change made the total $85.00 and edited the older $80.00 tests to match, so they pass. *You should see:* Jira refuses and names the older work item whose promise it breaks. In its **Done Contract** panel, press **It's a bug**: Done stays blocked until that older promise holds again. (**The promise changed** would retire it instead.)
+7. Open **[Foreman demo] Cap every discount at $15.00** and move it to **Done**. This change made the total $85.00 and edited the older $80.00 tests to match, so they pass. *You should see:* Jira refuses and names an older SAVE20 work item whose promise it breaks, "and 1 more". In its **Done Contract** panel, press **It's a bug**: Done stays blocked until that older promise holds again. (**The promise changed** would retire it instead.)
 
 That is the whole idea: same app, same promise, a test that can fail, and a promise that later work can't quietly rewrite. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
 
@@ -29,7 +29,7 @@ That is the whole idea: same app, same promise, a test that can fail, and a prom
 
 - **A red run on GitHub is expected.** On a HOLLOW run the agent's test passed but the sabotaged-page step failed, so GitHub shows the job red. That red job is the point.
 - **Use Re-run in Jira, not GitHub's "Re-run jobs".** GitHub's button changes the demo's recorded runs; **Re-run C1** in the panel starts a fresh one.
-- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, marked **Stored run · recorded 2026-12-14**. Your own repos are always read live.
+- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, marked **Stored run** with the date it was recorded. Your own repos are always read live.
 - **Panels not showing?** Both panels live under **View app actions** under the issue title. Jira remembers them after the first time. The sidebar item **Agent Foreman · Done Contract** shows the verdict without opening anything.
 - **Uninstalling:** Foreman takes its Done gate back out of every workflow it added it to. If Done is still blocked, remove the Agent Foreman validator and condition from that workflow's Done transition, or use admin page → **Protected projects** → **Remove gate** first.
 - **Rovo agent:** needs a Jira plan that includes Rovo. Everything else works on a free site. Team-managed and company-managed projects both work.
