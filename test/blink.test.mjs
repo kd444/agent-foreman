@@ -8,7 +8,7 @@ const page = { verdict: 'HOLLOW', runUrl: run, phrase: '$80.00', attacks: [{ kin
 test('page blink: the real app vs the promise erased, the real run pinned', () => {
   const b = blinkOf(page, true);
   assert.equal(b.kind, 'page');
-  assert.equal(b.pinned, "Agent's test: still PASSED on this broken page");
+  assert.equal(b.pinned, "Agent's test: PASSED on both pages");
   assert.equal(b.a.label, 'Real app');
   assert.equal(b.b.label, '“$80.00” erased by Foreman');
   assert.match(b.changed, /passed on both/);

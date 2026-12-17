@@ -437,10 +437,11 @@ export const blinkOf = (line, pagePair = false) => {
   if (line?.verdict !== 'HOLLOW') return null;
   const lead = (line.attacks || []).find((a) => !a.supporting && a.result === 'missed');
   if (!lead) return null;
-  const pinned = "Agent's test: still PASSED on this broken page";
+  // Pinned over both frames, so it has to be true of the real one too.
+  const pinned = "Agent's test: PASSED on both pages";
   if (lead.kind === 'api' && line.api?.from != null && line.api?.to != null) {
     return {
-      kind: 'api', pinned, request: line.api.request, field: line.api.field,
+      kind: 'api', pinned: "Agent's test: PASSED on both answers", request: line.api.request, field: line.api.field,
       a: { label: 'Real answer', value: line.api.from },
       b: { label: 'Changed by Foreman', value: line.api.to },
       changed: `${line.api.field || 'The value'}: ${line.api.from} \u2192 ${line.api.to}. The test passed on both.`,
