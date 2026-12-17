@@ -1,7 +1,7 @@
 // GitHub checkers using the GitHub REST API (unauthenticated, or with a token for private repos).
 // Anything other than a clear answer from GitHub is "unverified", never "verified".
 import { makeGh, ghTrouble } from './gh.js';
-import { criterionHash } from './hash.js';
+import { criterionHash, idOfPath } from './hash.js';
 import { negativePromise } from '../promiseCheck.js';
 import { EARLIER_JOB_RE, findBroken, breakName } from '../brokenPromise.js';
 
@@ -67,9 +67,7 @@ export const PROTECTED_PATHS = [
   /^node_modules\//,
 ];
 const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
-// tests/foreman/C5.spec.ts is C5's test; the header inside the file has the last word.
-const idOfPath = (path) => String(path || '').match(/(?:^|\/)(C\d+)\.spec\.[cm]?[jt]s$/)?.[1] || null;
-const idOfHeader = (source) => String(source || '').match(/^\/\/\s*foreman-criterion-id:\s*(C\d+)\s*$/m)?.[1] || null;
+export { idOfPath };
 // A new test for another criterion may ride on the same branch: CI runs only this criterion's
 // file, so a brand-new sibling spec can't change this run unless the approved test imports it.
 const SIBLING_TEST_RE = /^tests\/foreman\/C\d+\.spec\.[cm]?[jt]s$/;
@@ -81,13 +79,19 @@ export { negativePromise };
 // this work item's promise, not only sit above the right hash. Reads the header the way the CI kit
 // does (foreman/criteria.mjs parseHeader); a repeated line is refused, because a reader that keeps the
 // first and one that keeps the last would see two different promises. Returns null when it is fine.
-export const headerTrouble = (source, criterion) => {
-  const seen = { 'criterion-hash': [], 'criterion-text': [] };
+const headerOf = (source) => {
+  const seen = { 'criterion-id': [], 'criterion-hash': [], 'criterion-text': [] };
   for (const line of String(source || '').split('\n')) {
     const m = line.match(/^\/\/\s*foreman-([a-z-]+):\s*(.*)$/);
     if (m) seen[m[1]]?.push(m[2].trim());
     else if (line.trim() && !line.startsWith('//')) break;
   }
+  return seen;
+};
+const idOfHeader = (source) => headerOf(source)['criterion-id'].find((id) => /^C\d+$/.test(id)) || null;
+export const headerTrouble = (source, criterion) => {
+  const seen = headerOf(source);
+  if (seen['criterion-id'].length > 1) return 'Test file has more than one foreman-criterion-id line';
   const hash = criterionHash(criterion?.text);
   const [hashes, texts] = [seen['criterion-hash'], seen['criterion-text']];
   if (hashes.length > 1 || texts.length > 1) return 'Test file header states the criterion more than once';
@@ -174,18 +178,22 @@ const pickCompare = (c) => ({
 const pickRuns = (j) => (j.workflow_runs || []).map((r) => ({ id: r.id, name: r.name, path: r.path, status: r.status, head_branch: r.head_branch }));
 const pickTouches = (l) => l.map((c) => ({ sha: c.sha, parent: c.parents?.[0]?.sha || null }));
 const pickDir = (l) => (Array.isArray(l) ? l : []).map((f) => ({ path: f.path, sha: f.sha }));
-const pickPulls = (prs) => (Array.isArray(prs) ? prs : []).filter((p) => p.merged_at).map((p) => p.head?.sha).filter(Boolean);
+const pickPulls = (prs) => (Array.isArray(prs) ? prs : []).filter((p) => p.merged_at && p.head?.sha).map((p) => ({ head: p.head.sha, base: p.base?.sha || null }));
+// Tests this change edited, deleted or renamed, as the kit lists them; null when GitHub cut the list short.
+const pickEdits = (c) => ((c.files || []).length >= 300 ? null : (c.files || [])
+  .filter((f) => f.status !== 'added').map((f) => f.previous_filename || f.filename).filter((f) => /^tests\/foreman\/.*\.spec\.[cm]?[jt]s$/.test(f)));
 
 // GitHub lists at most 100 jobs a page, and a test for every promise can be more than that.
+// short: GitHub said there are more jobs than it listed, so one that matters may be missing.
 const allJobs = async (read) => {
   const first = await read(1);
   const jobs = [...(first?.jobs || [])];
-  for (let page = 2; first && first.total > jobs.length && page <= 5; page += 1) {
+  for (let page = 2; first && first.total > jobs.length && page <= 10; page += 1) {
     const more = (await read(page))?.jobs || [];
     if (!more.length) break;
     jobs.push(...more);
   }
-  return jobs;
+  return { jobs, short: Boolean(first) && first.total > jobs.length };
 };
 const jobsPath = (runId, page) => `/actions/runs/${runId}/jobs?per_page=100${page > 1 ? `&page=${page}` : ''}`;
 
@@ -196,10 +204,12 @@ const TOUCHES = 30;
  * default branch nothing looks edited any more, so a change merged before Foreman read its branch would
  * hide what it broke. Every commit that touched the approved test, or its merged pull request, may still
  * have that run: a later touch-up of the test must not hide what the first change did.
- * Returns { jobs, unread, since }. unread: GitHub didn't answer something. since: the commit on main
- * before the oldest change no such run covers (pushed straight to main, or CI never finished), or null.
+ * Returns { runs, unread, since, sinceOrder }. runs: the newest change first, each { order, jobs, edits, base }:
+ * its "earlier" jobs, and the tests it edited since `base` (a run can stop before those jobs exist, and
+ * finding the tests isn't running them). unread: GitHub didn't answer something. since: the commit on
+ * main before the oldest change no such run covers (pushed straight to main, or CI never finished), or null.
  */
-const jobsBeforeMerge = async (gh, base, path, headSha, defaultBranch) => {
+const runsBeforeMerge = async (gh, base, path, headSha, defaultBranch) => {
   let unread = false;
   const ok = async (p, pick) => {
     const r = await gh.get(`${base}${p}`, { ttlSec: 3600, pick }).catch(() => null);
@@ -212,26 +222,33 @@ const jobsBeforeMerge = async (gh, base, path, headSha, defaultBranch) => {
   // The newest few and the first one; the ones between count as not covered.
   const look = touches.length > 5 ? [...touches.slice(0, 4), touches[touches.length - 1]] : touches;
   const covered = new Set();
-  const found = await Promise.all(look.map(async ({ sha: commit }) => {
-    const heads = (await ok(`/commits/${commit}/pulls`, pickPulls)) || [];
-    const jobs = [];
-    for (const sha of new Set([...heads, commit])) {
+  const found = await Promise.all(look.map(async ({ sha: commit, parent }) => {
+    const pulls = (await ok(`/commits/${commit}/pulls`, pickPulls)) || [];
+    const heads = new Map([[commit, parent], ...pulls.map((p) => [p.head || p, p.base || null])]); // an answer remembered by an older version is just the sha
+    const out = [];
+    for (const [sha, from] of heads) {
       const runs = ((await ok(`/actions/runs?head_sha=${sha}&per_page=30`, pickRuns)) || [])
         .filter((r) => r.status === 'completed' && String(r.path || '').startsWith(WORKFLOW_PATH)).sort((x, y) => y.id - x.id);
+      let newest = null;
       for (const run of runs.slice(0, 3)) {
         const got = await allJobs((page) => ok(jobsPath(run.id, page), pickJobs));
-        const earlier = got.filter((j) => EARLIER_JOB_RE.test(j.name));
-        jobs.push(...earlier);
+        if (got.short) unread = true;
+        const jobs = got.jobs.filter((j) => EARLIER_JOB_RE.test(j.name));
         // A run on the default branch compares it with itself, so it says nothing about what changed.
-        const compared = run.head_branch !== defaultBranch && got.some((j) => j.name === DISCOVER_JOB && j.conclusion === 'success');
-        if (earlier.length || compared) covered.add(commit);
-        if (earlier.length) break;
+        const compared = run.head_branch !== defaultBranch && got.jobs.some((j) => j.name === DISCOVER_JOB && j.conclusion === 'success');
+        if (jobs.length || compared) newest = { id: run.id, jobs };
+        if (jobs.length) break;
       }
+      if (!newest) continue;
+      const edits = from ? await ok(`/compare/${from}...${sha}`, pickEdits) : null;
+      if (newest.jobs.length || edits) covered.add(commit);
+      out.push({ ...newest, order: touches.findIndex((t) => t.sha === commit), edits: edits || [], base: from });
     }
-    return jobs;
+    return out.sort((a, b) => b.id - a.id);
   }));
   const open = touches.filter((t) => !covered.has(t.sha));
-  return { jobs: found.flat(), unread, since: open.length ? open[open.length - 1].parent : null };
+  const oldest = open[open.length - 1];
+  return { runs: found.flat(), unread, since: oldest?.parent || null, sinceOrder: oldest ? touches.indexOf(oldest) : -1 };
 };
 
 /** Approved tests that were on main before this change and aren't any more, with no run that tried them. */
@@ -288,12 +305,13 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   if (run.status !== 'completed') return done('unverified', `Run is still ${run.status}`);
 
   let jobsRes = null;
-  const jobs = await allJobs(async (page) => {
+  const { jobs, short } = await allJobs(async (page) => {
     const r = await gh.get(`${base}${jobsPath(runId, page)}`, { pick: pickJobs, noCache });
     if (!jobsRes || r.status !== 200) jobsRes = r;
     return r.status === 200 ? r.body : null;
   });
   if (jobsRes.status !== 200) return { ...ghTrouble(jobsRes.status, 'run jobs'), details };
+  if (short) return done('unverified', `GitHub couldn't list all of this run's jobs (${jobs.length} so far), so Foreman can't tell which result is the approved test's. Press Re-check in a few minutes`);
   // Two tests can state the same promise, and only one of them is the approved one.
   const claims = jobs.filter((j) => String(j.name).match(JOB_RE)?.[2] === hash12);
   const job = claims.find((j) => String(j.name).match(JOB_RE)[1] === idOfPath(approval.path)) || claims[0];
@@ -333,16 +351,17 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   let edited = { broken: [], settled: [] };
   const onMain = ['behind', 'identical'].includes(cmp.status);
   const asks = outcome === 'success' && ctx.promises;
-  const beforeMerge = asks && onMain ? await jobsBeforeMerge(gh, base, approval.path, run.head_sha, defaultBranch) : { jobs: [], unread: false, since: null };
+  const beforeMerge = asks && onMain ? await runsBeforeMerge(gh, base, approval.path, run.head_sha, defaultBranch) : { runs: [], unread: false, since: null };
   // The demo has to work on its recorded runs, whose stored answers don't hold these lookups.
   const recorded = Boolean(deps.fetch?.holds?.(`${base}/actions/runs/${runId}`));
-  const merged = beforeMerge.jobs;
+  const merged = beforeMerge.runs.filter((r) => r.jobs.length || r.edits.length);
   if (asks && (ctx.openBreaks?.length || merged.length || beforeMerge.since || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
     const readLogOf = (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) });
+    // {}: no log to read, now or later (deleted, or no token). null: GitHub didn't answer.
     const logOf = async (j) => {
-      if (!gh.authenticated || !j.id) return null;
+      if (!gh.authenticated || !j.id) return {};
       const r = await gh.get(`${base}/actions/jobs/${j.id}/logs`, { raw: true, ttlSec: 3600, pick: readLogOf }).catch(() => null);
-      return r?.status === 200 ? r.body : null;
+      return r?.status === 200 ? r.body : [404, 410].includes(r?.status) ? {} : null;
     };
     const repoName = `${owner}/${repo}`;
     const look = {
@@ -357,26 +376,47 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       summaryOf: async (j) => (await logOf(j))?.failure?.summary || null,
       blobAt: async (p) => (await gh.get(`${base}/contents/${p}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents })).body?.sha || null,
     };
+    // What main had at a path before a change: its blob, null when it wasn't there, undefined when GitHub can't say.
+    const blobBefore = async (p, ref) => {
+      const r = await gh.get(`${base}/contents/${p}?ref=${ref}`, { ttlSec: 3600, pick: pickContents }).catch(() => null);
+      return r?.status === 200 ? r.body.sha : r?.status === 404 ? null : undefined;
+    };
     edited = await findBroken({ ...look, jobs, open: ctx.openBreaks });
     const sameTest = (x, y) => x.hash12 === y.hash12 && x.blobSha === y.blobSha;
-    const before = await findBroken({ ...look, jobs: merged, open: [] });
-    for (const b of before.broken) {
-      // Already known, or the approved test is back on this commit, where its own work item's run judges it.
-      if (edited.broken.some((x) => sameTest(x, b)) || (await look.blobAt(b.path)) === b.blobSha) continue;
-      edited.broken.push(b);
+    // Newest change first. A pass speaks for the code it ran on, so it settles what older changes left
+    // unclear, never what a later one did.
+    const passed = edited.passed.map((p) => ({ ...p, order: -1 }));
+    const unclear = [];
+    let unread = beforeMerge.unread || edited.unread > 0;
+    const gone = async (p) => !passed.some((x) => sameTest(x, p)) && (await look.blobAt(p.path)) !== p.blobSha;
+    for (const p of edited.unclear) if (await gone(p)) unclear.push(p);
+    // Approvals Load demo replays were never on main in that order; a person's are.
+    const people = [...look.promises, ...look.reworded].filter((p) => p.path && !p.seeded);
+    const samePath = (p) => (x) => x.path === p.path && x.blobSha === p.blobSha;
+    for (const r of merged) {
+      const said = await findBroken({ ...look, jobs: r.jobs, open: [] });
+      for (const b of said.broken) {
+        // Already known, or the approved test is back on this commit, where its own work item's run judges it.
+        if (edited.broken.some((x) => sameTest(x, b)) || (await look.blobAt(b.path)) === b.blobSha) continue;
+        edited.broken.push(b);
+      }
+      if (said.unread) unread = true;
+      for (const p of said.unclear) if (await gone(p)) unclear.push(p);
+      for (const p of people.filter((x) => r.edits.includes(x.path) && ![...said.passed, ...said.unclear, ...said.broken].some(samePath(x)))) {
+        if (passed.some(samePath(p)) || (await look.blobAt(p.path)) === p.blobSha) continue;
+        const was = await blobBefore(p.path, r.base);
+        if (was === undefined) unread = true;
+        else if (was === p.blobSha) unclear.push(p);
+      }
+      passed.push(...said.passed.map((p) => ({ ...p, order: r.order })));
     }
     // On a branch, an edited test that isn't explained is refused below. On main nothing looks edited, so
     // what Foreman couldn't settle has to stop here: a change is never proven on a guess.
     if (onMain && !edited.broken.length && !recorded) {
-      const passed = [...edited.passed, ...before.passed];
-      const unclear = [];
-      for (const p of [...edited.unclear, ...before.unclear]) if (!passed.some((x) => sameTest(x, p)) && (await look.blobAt(p.path)) !== p.blobSha) unclear.push(p);
-      let unread = beforeMerge.unread || edited.unread || before.unread;
       if (beforeMerge.since && !unclear.length) {
-        // Approvals Load demo replays were never on main in that order; a person's are.
-        const others = [...look.promises, ...look.reworded].filter((p) => p.path && !p.seeded && !passed.some((x) => x.blobSha === p.blobSha));
-        const gone = others.length ? await replacedUnseen(gh, base, others, beforeMerge.since, run.head_sha) : [];
-        if (gone) unclear.push(...gone);
+        const others = people.filter((p) => !passed.some((x) => x.blobSha === p.blobSha && x.order < beforeMerge.sinceOrder));
+        const unseen = others.length ? await replacedUnseen(gh, base, others, beforeMerge.since, run.head_sha) : [];
+        if (unseen) unclear.push(...unseen);
         else unread = true;
       }
       if (unclear.length) {
@@ -561,7 +601,7 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
   if (trouble) {
     return { error: `${trouble}. Regenerate the test or fix the criterion.`, source, blobSha: f.body.sha, ref: useRef };
   }
-  return { blobSha: f.body.sha, ref: useRef, source };
+  return { blobSha: f.body.sha, ref: useRef, source, testId: idOfHeader(source) || idOfPath(path) };
 };
 
 // Before a human approves a test, look up the latest Foreman Verify run on the commit the test
@@ -569,7 +609,8 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
 // edited test (say, one a healer agent "repaired") is judged before it can become the judge.
 // Returns { state, reason, runUrl? }: 'hollow' blocks approval; 'caught' is good; 'failing',
 // 'pending', 'not-attacked' and 'unknown' only warn. Never throws.
-export const checkCandidateTest = async ({ repo, ref, path = null }, criterion, deps) => {
+// testId: the id in the test's header, when the caller has read the file.
+export const checkCandidateTest = async ({ repo, ref, path = null, testId = idOfPath(path) }, criterion, deps) => {
   const gh = ghFor(deps);
   const base = `/repos/${repo}`;
   const hash12 = criterionHash(criterion.text).slice(0, 12);
@@ -588,12 +629,19 @@ export const checkCandidateTest = async ({ repo, ref, path = null }, criterion, 
         ? { state: 'pending', reason: `${WORKFLOW_NAME} is still attacking this test on ${sha.slice(0, 7)}.`, runUrl: runs.body.runs[0].html_url }
         : { state: 'not-attacked', reason: `No ${WORKFLOW_NAME} run on ${sha.slice(0, 7)} yet, so Foreman hasn't tried to make this test fail.` };
     }
-    const jobsRes = await gh.get(`${base}/actions/runs/${run.id}/jobs?per_page=100`, { noCache: true, pick: pickJobs });
-    if (jobsRes.status !== 200) return { state: 'unknown', reason: "Couldn't read the run's jobs.", runUrl: run.html_url };
-    const claims = jobsRes.body.jobs.filter((j) => (String(j.name).match(JOB_RE) || [])[2] === hash12);
-    const job = claims.find((j) => String(j.name).match(JOB_RE)[1] === idOfPath(path)) || claims[0];
-    if (claims.length > 1 && String(job.name).match(JOB_RE)[1] !== idOfPath(path)) return { state: 'unknown', reason: `${claims.length} tests in that run claim this promise, so Foreman can't tell which result is this one's.`, runUrl: run.html_url };
-    if (!job) return { state: 'not-attacked', reason: `The run on ${sha.slice(0, 7)} didn't test this criterion version.`, runUrl: run.html_url };
+    let refused = false;
+    const { jobs, short } = await allJobs(async (page) => {
+      const r = await gh.get(`${base}${jobsPath(run.id, page)}`, { noCache: true, pick: pickJobs });
+      if (r.status !== 200) refused = true;
+      return r.status === 200 ? r.body : null;
+    });
+    if (refused || short) return { state: 'unknown', reason: "Couldn't read the run's jobs.", runUrl: run.html_url };
+    const claims = jobs.filter((j) => (String(j.name).match(JOB_RE) || [])[2] === hash12);
+    // Another test's result says nothing about this file, even when it claims the same promise.
+    const own = testId ? claims.filter((j) => String(j.name).match(JOB_RE)[1] === testId) : claims;
+    if (own.length > 1) return { state: 'unknown', reason: `${own.length} tests in that run claim this promise, so Foreman can't tell which result is this one's.`, runUrl: run.html_url };
+    const [job] = own;
+    if (!job) return { state: 'not-attacked', reason: claims.length ? `The run on ${sha.slice(0, 7)} tested this promise with another file, not this one.` : `The run on ${sha.slice(0, 7)} didn't test this criterion version.`, runUrl: run.html_url };
     const step = (name) => job.steps.find((s) => s.name === name)?.conclusion || null;
     const at = { runUrl: job.html_url || run.html_url, sha };
     if (step(TEST_STEP_NAME) === 'failure') return { state: 'failing', reason: `The test fails on ${sha.slice(0, 7)}.`, ...at };

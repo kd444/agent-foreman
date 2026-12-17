@@ -6,7 +6,7 @@
 // "earlier Cn criterion:<hash>"). When that fails, Foreman finds the work item whose approved test it
 // is and refuses Done on the new one until a person rules: it's a bug, or the promise changed.
 // Whether a failing test means a bug or an obsolete test: Hao et al., ECOOP 2013.
-import { criterionHash } from './verify/hash.js';
+import { criterionHash, idOfPath } from './verify/hash.js';
 
 export const EARLIER_JOB_RE = /^earlier (C\d+) criterion:([0-9a-f]{12})$/;
 export const EARLIER_STEP_NAME = 'Run approved test';
@@ -80,12 +80,12 @@ export const breakGateMessage = (breaks, maxLen = 150) => {
 /**
  * Which earlier promises this run breaks.
  *   jobs: the run's jobs; readRan(job): { path, blobSha, checkFailed } from
- *   the job's log, or null; blobAt(path):
+ *   the job's log, {} when the log is gone or names no file, null when GitHub didn't answer; blobAt(path):
  *   the file's blob at the run's commit; summaryOf(job): one line on what failed, or null.
  *   promises: promisesInForce(); rulings, open: from the contract being checked.
- * Returns { broken: [record], settled: [paths of edited tests a person ruled on], unread: jobs that
- * failed and whose log Foreman couldn't read, unclear: [promises whose approved test stopped without
- * reaching a failed check, or was cancelled], passed: [promises whose approved test passed] }.
+ * Returns { broken: [record], settled: [paths of edited tests a person ruled on], unread: jobs whose log
+ * GitHub didn't show, unclear: [promises whose approved test stopped without
+ * reaching a failed check, was cancelled, or whose log is gone], passed: [promises whose approved test passed] }.
  * An open break is only cleared by a run where that same approved test passed, so merging first, or
  * pasting a run that never tried it, clears nothing.
  */
@@ -98,26 +98,32 @@ export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open 
   // Rewording the older ticket after its test was approved doesn't free anyone to break it.
   const ownerFor = (hash12, blobSha) => ownerOf(promises, { hash12, blobSha }, issueKey)
     || (blobSha && reworded.filter((r) => r.blobSha === blobSha).map((r) => ({ ...r, hash12 }))[0]) || null;
+  // Without the file's blob, the job's name is all there is: the words' hash, and the test's id for a
+  // promise reworded since (a person's approvals before the ones Load demo replays).
+  const couldBe = ([, id, hash12], blobSha) => {
+    if (blobSha) return [ownerFor(hash12, blobSha)].filter(Boolean);
+    const named = [...promises.filter((p) => p.hash12 === hash12), ...reworded.filter((p) => [id, null].includes(idOfPath(p.path))).map((p) => ({ ...p, hash12 }))];
+    const people = named.filter((p) => !p.seeded);
+    return people.length ? people : [ownerFor(hash12, null)].filter(Boolean);
+  };
   for (const job of jobs) {
     const m = String(job.name).match(EARLIER_JOB_RE);
     if (!m) continue;
     const outcome = job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion;
     const ended = outcome === 'failure' || outcome === 'success';
     const ran = await readRan(job);
-    // The job name identifies the words, not the file. Only a pinned result can settle a ruling.
-    if (ended && !ran?.blobSha) { unread += 1; continue; }
-    // A crash, a cancelled job or a log Foreman can't read is never reported as a broken promise, and
+    // GitHub may show the log later. Only a person's approved file can be at stake, so a log that is gone
+    // for good counts against the promises it could have been about (below), not against every check.
+    if (ended && !ran) { unread += 1; continue; }
+    // A crash, a cancelled job or a log that names no file is never reported as a broken promise, and
     // never as a kept one either.
-    if (!ended || (outcome === 'failure' && !ran?.checkFailed)) {
-      const whose = ownerFor(m[2], ran?.blobSha || null);
-      // A cancelled job may stop before logging its blob. A reworded promise has no current hash.
-      if (!whose && !ran?.blobSha && reworded.some((p) => p.path?.endsWith('/' + m[1] + '.spec.ts'))) unread += 1;
-      else if (whose && !ruledChanged(rulings, whose)) unclear.push(whose);
+    if (!ended || !ran?.blobSha || (outcome === 'failure' && !ran.checkFailed)) {
+      for (const p of couldBe(m, ran?.blobSha)) if (!ruledChanged(rulings, p)) unclear.push(p);
       continue;
     }
-    const owner = ownerFor(m[2], ran?.blobSha || null);
+    const owner = ownerFor(m[2], ran.blobSha);
     if (!owner) {
-      const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && (!ran?.blobSha || r.blobSha === ran.blobSha));
+      const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && r.blobSha === ran.blobSha);
       if (ruled) settled.push(ruled.path);
       continue;
     }
