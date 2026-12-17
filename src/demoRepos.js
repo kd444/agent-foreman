@@ -7,4 +7,6 @@ export const DEMO_APP_REPO = 'kd444/foreman-demo-app';
 export const DEMO_API_REPO = 'kd444/foreman-demo-api';
 export const DEMO_TODOMVC_REPO = 'kd444/foreman-todomvc';
 export const PRODUCT_REPO = 'kd444/agent-foreman';
+// The recorded run of the demo's reviewer-approved SAVE20 test on main, for when GitHub can't be asked.
+export const DEMO_APPROVED_RUN = `https://github.com/${DEMO_APP_REPO}/actions/runs/46782320676`;
 export const DEMO_REPOS = [DEMO_APP_REPO, DEMO_API_REPO, DEMO_TODOMVC_REPO];

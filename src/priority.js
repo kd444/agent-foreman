@@ -23,6 +23,7 @@ const WHY = {
   unverified: [P.wait, 'The last proof couldn’t be checked; run it again'],
   missing: [P.wait, 'No proof yet'],
   proven: [P.ok, 'Every promise is proven'],
+  replaced: [{ ...P.ok, label: 'Replaced', appearance: 'default' }, 'A newer work item replaced its promises'],
 };
 
 const DONE_BUT = {
@@ -36,7 +37,7 @@ const DONE_BUT = {
 /** item: { state (lower-case Foreman state), done (Jira status category is Done) }. */
 export const priorityOf = ({ state, done = false }) => {
   const s = String(state || 'missing').toLowerCase();
-  if (done && s !== 'proven') return { ...P.fix, why: `Closed as Done, but ${DONE_BUT[s] || 'nothing proves it yet'}` };
+  if (done && !['proven', 'replaced'].includes(s)) return { ...P.fix, why: `Closed as Done, but ${DONE_BUT[s] || 'nothing proves it yet'}` };
   const [p, why] = WHY[s] || WHY.missing;
   return { ...p, why };
 };

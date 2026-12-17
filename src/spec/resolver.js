@@ -40,13 +40,14 @@ resolver.define('spec', async ({ context }) => {
     if (!seen) { blocks.push({ issueKey, hidden: true }); continue; }
     const contract = await loadContract(issueKey).catch(() => null);
     if (!contract) { blocks.push({ issueKey, summary: seen.summary, empty: true }); continue; }
-    const rows = rowsFor(contract);
+    const all = rowsFor(contract);
+    const rows = all.filter((r) => !r.replacedBy);
     const replays = {};
     for (const r of rows) {
       const rp = await loadReplay(issueKey, r).catch(() => null);
       if (rp) replays[r.id] = rp;
     }
-    blocks.push(specModel({ issueKey, summary: seen.summary, url: base ? `${base}/browse/${issueKey}` : null, lines: stripModel(rows, replays).lines }));
+    blocks.push(specModel({ issueKey, summary: seen.summary, url: base ? `${base}/browse/${issueKey}` : null, lines: stripModel(rows, replays).lines, replaced: all.length - rows.length }));
   }
   return { blocks, checkedAt: new Date().toISOString() };
 });

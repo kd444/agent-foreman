@@ -1,5 +1,5 @@
 // Verdict wording shared by the Done Contract panel and the project page.
-import { pageStoodStill } from '../promiseCheck.js';
+import { pageStoodStill, sabotagePhrases, clickTargets } from '../promiseCheck.js';
 import { triage } from '../triage.js';
 
 export const STATE = {
@@ -15,13 +15,13 @@ export const STATE = {
   'awaiting-merge': { label: 'AWAITING-MERGE', appearance: 'default' },
   // An attack's breakage couldn't be confirmed: neither hollow nor proven.
   inconclusive: { label: 'INCONCLUSIVE', appearance: 'default' },
+  // Every promise on the item was replaced by a newer work item (a person ruled so).
+  replaced: { label: 'REPLACED', appearance: 'default' },
 };
 
 
-export const quotedPhrase = (text) => {
-  const m = String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|\u201c([^\u201d]{3,80})\u201d/);
-  return m ? (m[1] || m[2] || m[3]) : null;
-};
+// Read exactly as the attack reads them: the words it erased, or else the button it broke.
+export const quotedPhrase = (text) => sabotagePhrases(text)[0] || clickTargets(text)[0] || null;
 
 // Strike the promise: for a HOLLOW criterion, the promise split around the words the agent's test never
 // defended, and one plain line saying what the run showed. Null when there is nothing to strike.

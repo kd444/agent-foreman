@@ -2,8 +2,10 @@
 // carries its verdict, the attacks Foreman ran on it, and the agent's testimony with Foreman's
 // ruling. Pure: the same lines (src/replay/view.js lineFor) the Jira panel shows.
 
+import { sabotagePhrases, clickTargets } from '../promiseCheck.js';
+
 // The text a promise quotes ('$80.00'): what Foreman erased or changed on the page.
-export const quotedPhrase = (text) => (String(text || '').match(/'([^']{3,80})'|"([^"]{3,80})"|`([^`]{3,120})`/) || []).slice(1).find(Boolean) || null;
+export const quotedPhrase = (text) => sabotagePhrases(text)[0] || clickTargets(text)[0] || (String(text || '').match(/`([^`]{3,120})`/) || [])[1] || null;
 
 const STAMP = { PROVEN: 'Proven', HOLLOW: 'Hollow', FAILING: 'Rejected', UNVERIFIED: 'Unverified', STALE: 'Stale', INCONCLUSIVE: 'Inconclusive', 'AWAITING-MERGE': 'Awaiting merge', 'NO PROOF': 'No proof', CHALLENGED: 'Challenged', REJECTED: 'Rejected' };
 
@@ -29,7 +31,7 @@ export const sentenceOf = (line) => {
 };
 
 /** The whole spec block for one work item. */
-export const specModel = ({ issueKey, summary, url, lines }) => {
+export const specModel = ({ issueKey, summary, url, lines, replaced = 0 }) => {
   const sentences = (lines || []).map(sentenceOf);
   const n = (v) => sentences.filter((s) => s.verdict === v).length;
   const contradicted = sentences.filter((s) => s.testimony?.verdict === 'CONTRADICTED').length;
@@ -38,9 +40,9 @@ export const specModel = ({ issueKey, summary, url, lines }) => {
     sentences,
     tally: { total: sentences.length, proven: n('PROVEN'), hollow: n('HOLLOW'), contradicted, sworn: sentences.filter((s) => s.testimony).length },
     // One line a reader takes away.
-    headline: !sentences.length ? 'No promises yet.'
+    headline: !sentences.length ? (replaced ? 'A newer work item replaced every promise here.' : 'No promises yet.')
       : n('HOLLOW') ? `${n('HOLLOW')} of ${sentences.length} promises ${n('HOLLOW') === 1 ? 'has' : 'have'} a test that missed the break.`
-        : n('PROVEN') === sentences.length ? `All ${sentences.length} promises proven: Foreman broke each one and its test caught it.`
+        : n('PROVEN') === sentences.length ? `${sentences.length === 1 ? 'The promise is proven: Foreman broke it' : `All ${sentences.length} promises proven: Foreman broke each one`} and its test caught it.`
           : `${n('PROVEN')} of ${sentences.length} ${sentences.length === 1 ? 'promise' : 'promises'} proven.`,
   };
 };

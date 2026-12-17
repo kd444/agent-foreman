@@ -4,7 +4,7 @@
 import { criterionState, activeChallenge, testChangedSince, verificationReason } from './verdicts.js';
 import { lineFor } from './replay/view.js';
 import { breakName, replacedBy } from './brokenPromise.js';
-import { clickTargets, pageStoodStill } from './promiseCheck.js';
+import { clickTargets, pageStoodStill, sabotagePhrases } from './promiseCheck.js';
 import { triage } from './triage.js';
 
 // One line per attack the test missed (same text as Proof Replay's "Fix the test"), from the
@@ -18,10 +18,8 @@ const attackFixes = (criterion, evidence) => {
   }
 };
 
-const quoted = (text) => {
-  const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/'([^']{3,80})'|"([^"]{3,80})"|“([^”]{3,80})”/);
-  return m ? m[1] || m[2] || m[3] : null;
-};
+// The words Foreman erased: read exactly as the attack reads them.
+const quoted = (text) => sabotagePhrases(text)[0] || null;
 const apiPromise = (text) => {
   const m = String(text || '').match(/`(GET|POST|PUT|PATCH|DELETE) (\/[^\s`]*) \$((?:\.[A-Za-z_]\w*|\[\d+\])+) == ([^`]+)`/);
   return m ? { method: m[1], path: m[2], field: m[3].replace(/^\./, ''), value: m[4].trim() } : null;

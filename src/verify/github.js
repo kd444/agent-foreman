@@ -3,6 +3,7 @@
 import { makeGh, ghTrouble } from './gh.js';
 import { criterionHash } from './hash.js';
 import { negativePromise } from '../promiseCheck.js';
+import { DEMO_APP_REPO } from '../demoRepos.js';
 import { EARLIER_JOB_RE, findBroken, breakName } from '../brokenPromise.js';
 
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
@@ -176,20 +177,24 @@ const pickPulls = (prs) => (Array.isArray(prs) ? prs : []).filter((p) => p.merge
  * broke. The commit that brought the approved test in, or its merged pull request, still has that run.
  */
 const jobsBeforeMerge = async (gh, base, path, headSha) => {
+  let unread = false;
   const ok = async (p, pick) => {
     const r = await gh.get(`${base}${p}`, { ttlSec: 3600, pick }).catch(() => null);
-    return r?.status === 200 ? r.body : null;
+    if (r?.status === 200) return r.body;
+    // "Not there" is an answer; anything else means Foreman doesn't know what this change broke.
+    if (![404, 409, 422].includes(r?.status)) unread = true;
+    return null;
   };
   const [commit] = (await ok(`/commits?sha=${headSha}&path=${path}&per_page=1`, (l) => l.map((c) => c.sha))) || [];
-  if (!commit) return [];
+  if (!commit) return { jobs: [], unread };
   const heads = (await ok(`/commits/${commit}/pulls`, pickPulls)) || [];
   for (const sha of new Set([...heads, commit])) {
     const runs = (await ok(`/actions/runs?head_sha=${sha}&per_page=30`, pickRuns)) || [];
     const run = runs.filter((r) => r.status === 'completed' && String(r.path || '').startsWith(WORKFLOW_PATH)).sort((a, b) => b.id - a.id)[0];
     const jobs = run ? (await ok(`/actions/runs/${run.id}/jobs?per_page=100`, pickJobs))?.jobs || [] : [];
-    if (jobs.some((j) => EARLIER_JOB_RE.test(j.name))) return jobs;
+    if (jobs.some((j) => EARLIER_JOB_RE.test(j.name))) return { jobs, unread: false };
   }
-  return [];
+  return { jobs: [], unread };
 };
 const pickContents = (c) => ({ sha: c.sha, content: c.content, encoding: c.encoding });
 
@@ -267,8 +272,13 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   // An earlier work item's test this change edited. Its approved version ran against this code
   // (src/brokenPromise.js): a failure names that work item, and a person's ruling settles the edit.
   let edited = { broken: [], settled: [] };
-  const merged = outcome === 'success' && ctx.promises && ['behind', 'identical'].includes(cmp.status)
-    ? await jobsBeforeMerge(gh, base, approval.path, run.head_sha) : [];
+  const beforeMerge = outcome === 'success' && ctx.promises && ['behind', 'identical'].includes(cmp.status)
+    ? await jobsBeforeMerge(gh, base, approval.path, run.head_sha) : { jobs: [], unread: false };
+  const merged = beforeMerge.jobs;
+  // The demo has to work on its stored answers, which don't hold these lookups.
+  const isDemo = approval.repo.toLowerCase() === DEMO_APP_REPO.toLowerCase();
+  const cantTell = () => done('unverified', "GitHub couldn't show the run from before this change was merged, so Foreman can't tell whether it broke an earlier promise. Press Re-check in a few minutes");
+  if (beforeMerge.unread && !isDemo) return cantTell();
   if (outcome === 'success' && ctx.promises && (ctx.openBreaks?.length || merged.length || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
     const logOf = async (j, pick) => {
       if (!gh.authenticated || !j.id) return null;
@@ -277,10 +287,12 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     };
     const look = {
       issueKey: ctx.issueKey, promises: await ctx.promises(`${owner}/${repo}`), rulings: ctx.rulings,
+      reworded: ctx.reworded && ctx.openBreaks?.length ? await ctx.reworded(`${owner}/${repo}`) : [],
       readRan: async (j) => {
-        const takes = (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.takes || [];
-        const ran = takes.find((l) => l.kind === 'earlier');
-        return ran ? { ...ran, checkFailed: takes.some((l) => l.kind === 'earlier-broken') } : null;
+        const log = await logOf(j, (l) => ({ takes: extractCounterTakes(l), failure: extractPlaywrightFailure(l) }));
+        if (!log) return null;
+        const takes = log.takes || [];
+        return { ...takes.find((l) => l.kind === 'earlier'), checkFailed: takes.some((l) => l.kind === 'earlier-broken') };
       },
       summaryOf: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.failure?.summary || null,
       blobAt: async (p) => (await gh.get(`${base}/contents/${p}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents })).body?.sha || null,
@@ -288,6 +300,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     edited = await findBroken({ ...look, jobs, open: ctx.openBreaks });
     if (merged.length) {
       const before = await findBroken({ ...look, jobs: merged, open: [] });
+      if (before.unread && !isDemo) return cantTell();
       for (const b of before.broken) {
         // Already known, or the approved test is back on this commit, where its own work item's run judges it.
         if (edited.broken.some((x) => x.hash12 === b.hash12 && x.blobSha === b.blobSha) || (await look.blobAt(b.path)) === b.blobSha) continue;
@@ -380,7 +393,9 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       }
       const said = log.find((l) => l.kind === 'error' && l.mode === t.mode);
       details.inconclusive = { mode: t.mode, step: t.step, ...(said ? { message: said.message } : {}) };
-      return done('unverified', `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`);
+      return done('unverified', gh.authenticated
+        ? `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`
+        : `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" step failed and Foreman has no GitHub token to read why. A Jira admin adds one in settings`);
     }
     const odd = applied.find((t) => t.conclusion !== 'success');
     if (odd) {
