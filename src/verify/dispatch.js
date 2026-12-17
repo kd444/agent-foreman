@@ -120,6 +120,7 @@ export const dispatchForemanVerify = async ({ repo, ref, criterionId, runId, onl
     return { error: `Workflow ${WORKFLOW_PATH} not found on ${cleanRepo}, or the token cannot see it. Add the Foreman kit to the repo (docs: Add Foreman to your repo), or, for a private repo, add this site's GitHub token in Agent Foreman settings → GitHub access.` };
   }
   if (res.status === 422) {
+    if (/no ref found/i.test(await res.text().catch(() => ''))) return { error: `${cleanRef} no longer exists on ${cleanRepo} (merged and deleted?). Re-run on the default branch, or add a run by URL.` };
     return { error: `The Foreman Verify workflow on ${cleanRef} can't be started from Jira (that branch predates the Re-run trigger). Attach a run URL with Add proof instead.` };
   }
   if (res.status === 401 || res.status === 403) {

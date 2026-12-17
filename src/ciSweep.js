@@ -23,6 +23,8 @@
 const COUNTS = new Set(['verified', 'rejected', 'awaiting-merge']);
 export const STUCK_RERUN_MS = 15 * 60 * 1000;
 const MAX_FAILS = 3;
+// GitHub didn't answer, or not yet: says nothing about the run, so it is tried again, not passed over.
+const noAnswer = (v) => v?.status === 'unverified' && /^(Check failed|GitHub (rate limit|returned|couldn't)|Run is still)/.test(String(v.reason || ''));
 const marks = (m) => (typeof m === 'object' && m ? { main: Number(m.main) || 0, branch: Number(m.branch) || 0, fails: m.fails || {} } : { main: Number(m) || 0, branch: Number(m) || 0, fails: {} });
 // What a verdict is about: this test file, for this version of the promise.
 const testOf = (criterion, approval) => `${approval?.blobSha || ''}:${criterion?.version ?? ''}`;
@@ -155,6 +157,7 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       out.checked += 1;
       out.busy.push(tag.issueKey);
       const v = await deps.check(contract, criterion, run.html_url);
+      if (noAnswer(v)) throw new Error(v.reason);
       const seen = { ...tag, run: run.html_url, status: v?.status || null };
       if (shouldAdopt(past?.verification, v, run)) {
         await deps.adopt(contract.issueKey, criterion.id, run.html_url, v, ev || null);

@@ -30,6 +30,17 @@ export const promisesInForce = (contracts, repo, exceptIssue) => (contracts || [
     path: a.path, blobSha: a.blobSha, approvedBy: a.approvedBy || null, approvedAt: a.at || null,
   }));
 
+/**
+ * Promises whose text was edited after their test was approved, with no new approval yet. Rewording the
+ * older ticket is not a ruling: a break already found stays open until a person rules, approves a test
+ * for the new text, or the approved test passes again.
+ */
+export const rewordedPromises = (contracts, repo, exceptIssue) => (contracts || [])
+  .filter((c) => c?.issueKey && c.issueKey !== String(exceptIssue || '').toUpperCase())
+  .flatMap((c) => (c.criteria || []).filter((k) => k.approvedTest?.blobSha && k.approvedTest.criterionVersion !== k.version && !replacedBy(k)
+    && String(k.approvedTest.repo).toLowerCase() === String(repo).toLowerCase())
+    .map((k) => ({ issueKey: c.issueKey, criterionId: k.id, blobSha: k.approvedTest.blobSha })));
+
 /** Whose promise a test run was about: the exact approved file, this project first, then the latest approval. */
 export const ownerOf = (promises, { hash12, blobSha }, issueKey) => {
   const same = (p) => (projectOf(p.issueKey) === projectOf(issueKey) ? 1 : 0);
@@ -71,21 +82,26 @@ export const breakGateMessage = (breaks, maxLen = 150) => {
  *   the job's log, or null; blobAt(path):
  *   the file's blob at the run's commit; summaryOf(job): one line on what failed, or null.
  *   promises: promisesInForce(); rulings, open: from the contract being checked.
- * Returns { broken: [record], settled: [paths of edited tests a person ruled on] }.
+ * Returns { broken: [record], settled: [paths of edited tests a person ruled on], unread: jobs that
+ * failed and whose log Foreman couldn't read }.
  * An open break is only cleared by a run where that same approved test passed, so merging first, or
  * pasting a run that never tried it, clears nothing.
  */
-export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open = [], readRan, blobAt, summaryOf }) => {
+export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open = [], reworded = [], readRan, blobAt, summaryOf }) => {
   const broken = [];
   const settled = [];
   const passed = [];
+  let unread = 0;
   for (const job of jobs) {
     const m = String(job.name).match(EARLIER_JOB_RE);
     const outcome = m ? job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion : null;
     if (outcome !== 'failure' && outcome !== 'success') continue;
     const ran = await readRan(job);
     // A crash, or a log Foreman can't read, is never reported as a broken promise.
-    if (outcome === 'failure' && !ran?.checkFailed) continue;
+    if (outcome === 'failure' && !ran?.checkFailed) {
+      if (!ran) unread += 1;
+      continue;
+    }
     const owner = ownerOf(promises, { hash12: m[2], blobSha: ran?.blobSha || null }, issueKey);
     if (!owner) {
       const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && (!ran?.blobSha || r.blobSha === ran.blobSha));
@@ -101,11 +117,12 @@ export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open 
   }
   for (const b of open) {
     if (broken.some((x) => sameTest(x, b)) || passed.some((x) => sameTest(x, b)) || ruledChanged(rulings, b)) continue;
-    if (!promises.some((p) => sameTest(p, b))) continue; // withdrawn, reworded, or already replaced
+    const justReworded = reworded.some((r) => r.issueKey === b.issueKey && r.criterionId === b.criterionId && r.blobSha === b.blobSha);
+    if (!justReworded && !promises.some((p) => sameTest(p, b))) continue; // withdrawn, approved anew, or already replaced
     const own = jobs.find((j) => new RegExp(`^verify C\\d+ criterion:${b.hash12}$`).test(j.name));
     const ok = own?.steps.find((s) => s.name === 'Run criterion test')?.conclusion === 'success';
     if (ok && (await blobAt(b.path)) === b.blobSha) continue;
     broken.push(b);
   }
-  return { broken, settled };
+  return { broken, settled, unread };
 };

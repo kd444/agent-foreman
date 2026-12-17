@@ -1,5 +1,5 @@
 import { crossExamine } from './claims.js';
-import { pageStoodStill } from '../promiseCheck.js';
+import { pageStoodStill, sabotagePhrases, clickTargets } from '../promiseCheck.js';
 // Proof strip + Proof Replay view model. Pure (no Forge imports) so it is unit-tested with node:test.
 //
 // Input: Done Contract rows (src/contractRows.js) and, when the attack engine produced one, a
@@ -98,7 +98,10 @@ const boxOf = (b) => {
 
 /** The first quoted promise in a criterion ('$80.00', "3 items", “…”), outside `code`. */
 export const promiseOf = (text) => {
-  const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/'([^']{2,80})'|"([^"]{2,80})"|“([^”]{2,80})”/);
+  const read = sabotagePhrases(text)[0] || clickTargets(text)[0];
+  if (read) return read;
+  // Two-character quotes are too short to attack, but still name the promise.
+  const m = String(text || '').replace(/`[^`]*`/g, ' ').match(/(?<!\w)'([^']{2})'(?!\w)|"([^"]{2})"|“([^”]{2})”/);
   return m ? m[1] || m[2] || m[3] : null;
 };
 // A JS literal for an expected value: numeric text becomes a number (the API answers 2000, and the

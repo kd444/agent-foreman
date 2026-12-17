@@ -68,9 +68,10 @@ const overviewFor = async (projectKey) => {
     const oldDemo = (c) => demo && String(issues[c.issueKey]?.summary || '').startsWith('[Foreman demo]') && !current.has(c.issueKey);
     const shown = contracts.filter((c) => issues[c.issueKey] && !oldDemo(c));
     const items = shown.map((c) => {
-      const rows = rowsFor(c);
+      // A promise a newer work item replaced is neither proven nor open here.
+      const rows = rowsFor(c).filter((x) => !x.replacedBy);
       const r = readiness(c);
-      const state = r.ready ? 'proven' : worstState(rows);
+      const state = !r.ready ? worstState(rows) : r.total ? 'proven' : 'replaced';
       const last = Object.values(c.evidence || {}).map((e) => e?.verification?.checkedAt || e?.at).filter(Boolean).sort().pop() || null;
       return {
         issueKey: c.issueKey, ...issues[c.issueKey], state, proven: r.proven, total: r.total,

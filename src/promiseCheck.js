@@ -13,7 +13,8 @@ export const ATTACKED_RULES = ['build-green'];
 
 // "Non-admins don't see 'Delete project'": erasing the phrase leaves a correct test passing.
 const NEGATIVE_RE = /\b(not|never|no longer|without|hidden|cannot|can't|can’t|doesn't|doesn’t|don't|don’t|isn't|isn’t|won't|won’t|nor)\b/i;
-export const negativePromise = (text) => NEGATIVE_RE.test(String(text || ''));
+// Words inside the quoted text don't count: "the page reads 'Card not accepted'" promises something is there.
+export const negativePromise = (text) => NEGATIVE_RE.test(quoted(text).reduce((s, { phrase }) => s.split(phrase).join(' '), String(text || '')));
 
 // Quoted phrases with the text before each. A single quote only counts outside a word, so "user's" is not a quote.
 const quoted = (text) => {

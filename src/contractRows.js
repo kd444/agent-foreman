@@ -31,5 +31,5 @@ export const rowsFor = (contract) => (contract?.criteria || []).map((c) => {
 });
 
 // Worst first: what a lead should look at before anything else.
-export const STATE_ORDER = ['hollow', 'rejected', 'challenged', 'stale', 'inconclusive', 'awaiting-merge', 'unverified', 'missing', 'proven'];
+export const STATE_ORDER = ['hollow', 'rejected', 'challenged', 'stale', 'inconclusive', 'awaiting-merge', 'unverified', 'missing', 'proven', 'replaced'];
 export const worstState = (rows) => rows.map((r) => r.state).sort((a, b) => STATE_ORDER.indexOf(a) - STATE_ORDER.indexOf(b))[0] || 'missing';

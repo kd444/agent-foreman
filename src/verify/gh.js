@@ -7,6 +7,7 @@ export const DEFAULT_TTL_SEC = 300;
 
 export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now(), token = null }) => {
   let calls = 0;
+  const keepOut = (b) => Boolean(b?.head_sha && b.status && b.status !== 'completed');
   // opts.raw: read the body as text (job logs) instead of JSON.
   const get = async (path, { ttlSec = DEFAULT_TTL_SEC, pick = (b) => b, noCache = false, raw = false } = {}) => {
     const key = `ghcache:${sha256Hex(path)}`;
@@ -24,7 +25,8 @@ export const makeGh = ({ fetch: fetchFn, cache = null, now = () => Date.now(), t
     const res = await fetchFn(`https://api.github.com${path}`, { headers });
     const status = res.status;
     const body = status === 200 ? pick(raw ? await res.text() : await res.json()) : null;
-    if (cache && (status === 200 || status === 404)) {
+    // A run that hasn't finished changes by the minute: never remembered.
+    if (cache && (status === 200 || status === 404) && !keepOut(body)) {
       try {
         await cache.set(key, { status, body, expiresAt: now() + ttlSec * 1000 });
       } catch {
