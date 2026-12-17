@@ -74,7 +74,7 @@ Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-conf
 
 ## Security model
 - **Agents act as the person who connected them.** Every MCP and Rovo action first checks, through Jira, that the caller can see the work item, and can edit it for anything that writes. If Jira can't be asked, the action does nothing.
-- **Agents can ask, not approve.** No agent tool approves a test, changes a proof rule or moves an item past the gate.
+- **Agents ask, a person approves.** No Foreman tool for agents approves a test, changes a proof rule or moves an item past the gate.
 - **GitHub tokens.** A Jira admin can store the site's own fine-grained token as a Forge secret; it never reaches the browser. The app's own token is used only for the demo repos.
 - **Outside calls:** `api.github.com` and GitHub's artifact storage, nothing else.
 

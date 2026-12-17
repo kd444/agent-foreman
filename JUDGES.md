@@ -9,7 +9,7 @@
 You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? Here is the [demo video](https://youtu.be/ZIwB2pMOLjA). Not a site admin, or no time to install? Open the [recorded runs](https://kd444.github.io/foreman-demo-app/try/) in your browser.
 
 1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**. If it also offers Confluence, that only adds an optional page macro; you can skip it.
-2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* seven work items named **[Foreman demo] …**, in about 20 seconds.
+2. Jira settings (gear) → **Marketplace apps** → in the left sidebar, under **Apps**, **Agent Foreman** → pick any project → **Load demo**. (Jira opens on a page saying "App management has moved". Ignore it. If there's no sidebar, open it with the icon at the top left.) *You should see:* seven work items named **[Foreman demo] …**, in about 20 seconds.
 3. Open **[Foreman demo] Apply discount code SAVE20 at checkout** and move it to **Done**. *You should see:* `Transition failed: Blocked by Agent Foreman: C1 (hollow proof).`
 4. Read the **Done Contract** panel under the description. *You should see:* **HOLLOW**: "This test missed it: it still passed on a page without '$80.00'."
 
@@ -29,7 +29,9 @@ That is the whole idea: same app, same promise, a test that can fail, and a prom
 
 - **A red run on GitHub is expected.** On a HOLLOW run the agent's test passed but the sabotaged-page step failed, so GitHub shows the job red. That red job is the point.
 - **Use Re-run in Jira, not GitHub's "Re-run jobs".** GitHub's button changes the demo's recorded runs; **Re-run C1** in the panel starts a fresh one.
-- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, marked **Stored run** with the date it was recorded. Your own repos are always read live.
+- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, and the panel's **Show details** says so, with the date they were recorded. Your own repos are always read live.
+- **Load demo once.** A second load adds a second set with the same names.
+- **Opening a run on GitHub:** the result is public, but GitHub asks you to sign in to read the logs.
 - **Panels not showing?** Both panels live under **View app actions** under the issue title. Jira remembers them after the first time. The sidebar item **Agent Foreman · Done Contract** shows the verdict without opening anything.
 - **Uninstalling:** Foreman takes its Done gate back out of every workflow it added it to. If Done is still blocked, remove the Agent Foreman validator and condition from that workflow's Done transition, or use admin page → **Protected projects** → **Remove gate** first.
 - **Rovo agent:** needs a Jira plan that includes Rovo. Everything else works on a free site. Team-managed and company-managed projects both work.
@@ -44,7 +46,7 @@ Why each permission is needed is [below](#why-agent-foreman-asks-for-these-permi
 
 ## Start here: the Guided tour (about 10 minutes)
 
-Jira settings → Marketplace apps → **Agent Foreman** opens on the **Guided tour** tab. Pick a project and press **Load demo**. The tour then walks you through five stops, one per claim Agent Foreman makes:
+Jira settings → Marketplace apps → **Agent Foreman** (left sidebar) opens on the **Guided tour** tab. Pick a project and press **Load demo**. The tour then walks you through five stops, one per claim Agent Foreman makes:
 
 1. A hollow proof can't reach Done.
 2. See exactly what Foreman judged (Proof Replay).
@@ -64,7 +66,7 @@ On the **Guided tour** tab, press **Run the attack suite**. Twelve ways a coding
 - **View user profiles:** show who added proof or approved a test.
 - **Manage Jira global settings:** attach the Done gate (a workflow validator) to the project's transitions into Done. Nothing else in Jira's settings is touched.
 - **App Storage:** Done Contracts, verdicts and saved Proof Replay screenshots.
-- **Share data with 2 domains:** `api.github.com` (read CI runs, logs and test files) and GitHub's artifact storage host (download the run's screenshots and recordings). No AI service decides a verdict; the optional Rovo agent runs on Atlassian's Rovo.
+- **Share data with 2 domains:** `api.github.com` (read CI runs, logs and test files) and `*.blob.core.windows.net` (where GitHub keeps run logs and artifacts, such as the screenshots and recordings). No AI service decides a verdict; the optional Rovo agent runs on Atlassian's Rovo.
 
 ## More
 
