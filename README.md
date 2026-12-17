@@ -28,12 +28,12 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 | --- | --- | --- | --- |
 | CI is green | The test passed | Whether the test could ever fail | Breaks the promise in the running app and reruns the same test |
 | High line coverage | The lines ran | Whether anything was checked | Shows whether the test notices the broken promise |
-| The agent says "verified" | The agent believes it | Whether the agent is right | Agents can ask Foreman over MCP, never approve |
+| The agent says "verified" | The agent believes it | Whether the agent is right | Agents ask over MCP; none of Foreman's tools lets them approve a test |
 | A second agent reviewed it | Another opinion | Proof | Two real test runs; no AI decides |
 | A person ticked the Definition of Done | Someone looked | What they looked at | Proof Replay shows exactly what was judged |
 | The PR merged | The code is on main | Whether the promise holds there | Done waits until the proof is on the default branch |
 
-**Isn't this mutation testing?** Same family, and we say so: Atlassian [uses mutation testing on Jira's own code](https://www.atlassian.com/blog/how-we-build/rovo-dev-cli-and-mutation-testing-to-write-better-tests). The difference is who picks the break. Mutation testing typically derives it from the code, and some tools from the test's own assertion, so a test that asserts the wrong thing can still catch its own mutation. Foreman derives it from the Jira criterion a person approved, so it breaks what the ticket promised even when the test never looked at it. The criterion is the unit, and a workflow validator makes Done wait for the result.
+**Isn't this mutation testing?** Same family, and we say so: Atlassian [uses mutation testing on Jira's own code](https://www.atlassian.com/blog/how-we-build/rovo-dev-cli-and-mutation-testing-to-write-better-tests). What differs is who picks the break. Mutation testing typically derives it from the code, and some tools from the test's own assertion, so a test that asserts the wrong thing can still catch its own mutation. Foreman derives it from the Jira criterion a person approved, so it breaks what the ticket promised even when the test never looked at it. The criterion is the unit, and a workflow validator makes Done wait for the result.
 
 ## Why it matters
 
@@ -46,7 +46,7 @@ Developers already don't trust AI code, and agents are known to bend the tests t
 
 **What we measured, with links:**
 
-- **Playwright's own AI-written tests.** We bound [all 23 tests](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) in Playwright's TodoMVC example to the promises in its test plan ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)). Of the 17 Foreman could attack, 16 check their promise and one is hollow: its *Clear completed* test still [passes with the button dead](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). No false alarm on the 16. The strengthened test [fails when it should](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703), and Jira allowed Done only then.
+- **Playwright's own AI-written tests.** We bound [all 23 tests](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) in Playwright's TodoMVC example to the promises in its test plan ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)). Of the 17 Foreman could attack, 16 check their promise and one is hollow: its *Clear completed* test still [passes with the button dead](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). No false alarm on the 16. The strengthened test [fails when it should](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703).
 - **A real coding agent, ten times.** Claude Code implemented one ticket with three promises ten times: [30 of 30 PROVEN](https://github.com/kd444/foreman-demo-app/tree/main/agent-trials).
 - **Agents fixing a failing test.** 1 of 30 Claude healers weakened its test to green, and Playwright's test healer skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW.
 - **Our [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md)**, bugs planted by us: 140 of 140 judged correctly, no false alarm on 122 honest tests.
@@ -54,7 +54,7 @@ Developers already don't trust AI code, and agents are known to bend the tests t
 ## How it works
 
 1. **Done Contract.** Each work item lists its promises. Each is bound to a test a person approved, pinned by its exact file contents (git blob SHA).
-2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. The board, REST, Rovo, Automation and MCP all hit the same gate, and if Foreman can't be asked, Done is refused.
+2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. The board, REST, Rovo and Automation all go through it, Foreman's MCP server has no tool that moves a ticket, and if Foreman can't be asked, Done is refused.
 3. **Foreman attacks the test.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``), or the button the promise names made to do nothing (`clicking 'Clear completed' removes them`).
 4. **Verdict in Jira.** Foreman reads the run through GitHub's API. **Proof Replay** flips the real app against Foreman's broken copy with the agent's real result pinned (PASSED on both), plays the run's recording, and lists every attack.
 
@@ -90,9 +90,9 @@ The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, pas
 
 ## Try to cheat Foreman
 
-Twelve ways a coding agent could try to get past Foreman, run through the app's own checks: five using real CI runs, seven testing the app's own rules. They include a test that never checks the promise, swapping or skipping the approved test, borrowing another repo's green run, approving its own test, and **rewriting Foreman's own attack so it always says "caught"**, which really did fool CI into going green. All twelve are stopped. We wrote both the attacks and the defences, so treat it as a regression suite you can rerun, not an outside audit: Jira settings → Marketplace apps → Agent Foreman → Guided tour → **Run the attack suite** (5 seconds, changes nothing), or `npm run attacks` from a terminal, no token needed (the attack on a ticket you can't see needs Jira, so the terminal runs the other eleven). The suite is [`src/attacks.js`](src/attacks.js).
+Twelve ways a coding agent could try to get past Foreman, run through the app's own checks: five using real CI runs, seven testing the app's own rules. They include a test that never checks the promise, swapping or skipping the approved test, borrowing another repo's green run, approving its own test, and **rewriting Foreman's own attack so it always says "caught"**, which really did fool CI into going green. All twelve are stopped. We wrote both the attacks and the defences, so treat it as a regression suite you can rerun, not an outside audit: Jira settings → Marketplace apps → **Agent Foreman** in the left sidebar → Guided tour → **Run the attack suite** (5 seconds, changes nothing), or `npm run attacks` from a terminal, no token needed (the attack on a ticket you can't see needs Jira, so the terminal runs the other eleven). The suite is [`src/attacks.js`](src/attacks.js).
 
-## Agents can ask, never approve
+## Agents ask, a person approves
 
 Agent Foreman exposes seven tools through Atlassian's MCP server, the standard way AI coding agents call outside tools: `find-unproven`, `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun`, `rerun-status` and `get-attack-report`. None approves a test, changes a proof rule or overrides the gate.
 
@@ -102,9 +102,9 @@ Agent Foreman exposes seven tools through Atlassian's MCP server, the standard w
 | --- | --- |
 | A person, on the board | Jira refuses: `Blocked by Agent Foreman: C1 (hollow proof)` |
 | The Rovo agent (`move-to-done`) | HTTP 400 with the same message |
-| A coding agent over MCP | `check-done-ready` says why and what to fix; it can re-run CI and submit proof, never approve |
+| A coding agent over MCP | `check-done-ready` says why and what to fix; it can re-run CI and submit proof; no tool approves a test or moves the item |
 
-Every call lands on the work item's **Activity** log with the route and the Jira user the agent acts for. The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill teaches agents the loop: ask, fix, re-run, never approve.
+Every call lands on the work item's **Activity** log with the route and the Jira user the agent acts for. The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill teaches agents the loop: ask, fix, re-run, leave approval to a person.
 
 ## Use it on your repo
 
