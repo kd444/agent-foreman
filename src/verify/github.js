@@ -3,7 +3,6 @@
 import { makeGh, ghTrouble } from './gh.js';
 import { criterionHash } from './hash.js';
 import { negativePromise } from '../promiseCheck.js';
-import { DEMO_APP_REPO } from '../demoRepos.js';
 import { EARLIER_JOB_RE, findBroken, breakName } from '../brokenPromise.js';
 
 const PR_RE = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
@@ -68,6 +67,9 @@ export const PROTECTED_PATHS = [
   /^node_modules\//,
 ];
 const JOB_RE = /^verify (C\d+) criterion:([0-9a-f]{12})$/;
+// tests/foreman/C5.spec.ts is C5's test; the header inside the file has the last word.
+const idOfPath = (path) => String(path || '').match(/(?:^|\/)(C\d+)\.spec\.[cm]?[jt]s$/)?.[1] || null;
+const idOfHeader = (source) => String(source || '').match(/^\/\/\s*foreman-criterion-id:\s*(C\d+)\s*$/m)?.[1] || null;
 // A new test for another criterion may ride on the same branch: CI runs only this criterion's
 // file, so a brand-new sibling spec can't change this run unless the approved test imports it.
 const SIBLING_TEST_RE = /^tests\/foreman\/C\d+\.spec\.[cm]?[jt]s$/;
@@ -156,6 +158,7 @@ const pickRun = (r) => ({
   head_branch: r.head_branch, event: r.event, run_started_at: r.run_started_at, run_attempt: r.run_attempt,
 });
 const pickJobs = (j) => ({
+  total: j.total_count,
   jobs: (j.jobs || []).map((x) => ({
     id: x.id, name: x.name, conclusion: x.conclusion, html_url: x.html_url,
     steps: (x.steps || []).map((s) => ({ name: s.name, conclusion: s.conclusion })),
@@ -168,15 +171,35 @@ const pickCompare = (c) => ({
   // Brand-new criterion test files (another criterion's test on the same branch).
   added: (c.files || []).filter((f) => f.status === 'added' && SIBLING_TEST_RE.test(f.filename)).map((f) => f.filename),
 });
-const pickRuns = (j) => (j.workflow_runs || []).map((r) => ({ id: r.id, name: r.name, path: r.path, status: r.status }));
+const pickRuns = (j) => (j.workflow_runs || []).map((r) => ({ id: r.id, name: r.name, path: r.path, status: r.status, head_branch: r.head_branch }));
+const pickTouches = (l) => l.map((c) => ({ sha: c.sha, parent: c.parents?.[0]?.sha || null }));
+const pickDir = (l) => (Array.isArray(l) ? l : []).map((f) => ({ path: f.path, sha: f.sha }));
 const pickPulls = (prs) => (Array.isArray(prs) ? prs : []).filter((p) => p.merged_at).map((p) => p.head?.sha).filter(Boolean);
 
+// GitHub lists at most 100 jobs a page, and a test for every promise can be more than that.
+const allJobs = async (read) => {
+  const first = await read(1);
+  const jobs = [...(first?.jobs || [])];
+  for (let page = 2; first && first.total > jobs.length && page <= 5; page += 1) {
+    const more = (await read(page))?.jobs || [];
+    if (!more.length) break;
+    jobs.push(...more);
+  }
+  return jobs;
+};
+const jobsPath = (runId, page) => `/actions/runs/${runId}/jobs?per_page=100${page > 1 ? `&page=${page}` : ''}`;
+
+const DISCOVER_JOB = 'discover criteria';
+const TOUCHES = 30;
 /**
- * The jobs of the run that checked this work item's change before it was merged. On the default branch
- * nothing looks edited any more, so a change merged before Foreman read its branch would hide what it
- * broke. The commit that brought the approved test in, or its merged pull request, still has that run.
+ * The "earlier" jobs of the runs that checked this work item's change before it was merged. On the
+ * default branch nothing looks edited any more, so a change merged before Foreman read its branch would
+ * hide what it broke. Every commit that touched the approved test, or its merged pull request, may still
+ * have that run: a later touch-up of the test must not hide what the first change did.
+ * Returns { jobs, unread, since }. unread: GitHub didn't answer something. since: the commit on main
+ * before the oldest change no such run covers (pushed straight to main, or CI never finished), or null.
  */
-const jobsBeforeMerge = async (gh, base, path, headSha) => {
+const jobsBeforeMerge = async (gh, base, path, headSha, defaultBranch) => {
   let unread = false;
   const ok = async (p, pick) => {
     const r = await gh.get(`${base}${p}`, { ttlSec: 3600, pick }).catch(() => null);
@@ -185,16 +208,46 @@ const jobsBeforeMerge = async (gh, base, path, headSha) => {
     if (![404, 409, 422].includes(r?.status)) unread = true;
     return null;
   };
-  const [commit] = (await ok(`/commits?sha=${headSha}&path=${path}&per_page=1`, (l) => l.map((c) => c.sha))) || [];
-  if (!commit) return { jobs: [], unread };
-  const heads = (await ok(`/commits/${commit}/pulls`, pickPulls)) || [];
-  for (const sha of new Set([...heads, commit])) {
-    const runs = (await ok(`/actions/runs?head_sha=${sha}&per_page=30`, pickRuns)) || [];
-    const run = runs.filter((r) => r.status === 'completed' && String(r.path || '').startsWith(WORKFLOW_PATH)).sort((a, b) => b.id - a.id)[0];
-    const jobs = run ? (await ok(`/actions/runs/${run.id}/jobs?per_page=100`, pickJobs))?.jobs || [] : [];
-    if (jobs.some((j) => EARLIER_JOB_RE.test(j.name))) return { jobs, unread: false };
-  }
-  return { jobs: [], unread };
+  const touches = (await ok(`/commits?sha=${headSha}&path=${path}&per_page=${TOUCHES}`, pickTouches)) || [];
+  // The newest few and the first one; the ones between count as not covered.
+  const look = touches.length > 5 ? [...touches.slice(0, 4), touches[touches.length - 1]] : touches;
+  const covered = new Set();
+  const found = await Promise.all(look.map(async ({ sha: commit }) => {
+    const heads = (await ok(`/commits/${commit}/pulls`, pickPulls)) || [];
+    const jobs = [];
+    for (const sha of new Set([...heads, commit])) {
+      const runs = ((await ok(`/actions/runs?head_sha=${sha}&per_page=30`, pickRuns)) || [])
+        .filter((r) => r.status === 'completed' && String(r.path || '').startsWith(WORKFLOW_PATH)).sort((x, y) => y.id - x.id);
+      for (const run of runs.slice(0, 3)) {
+        const got = await allJobs((page) => ok(jobsPath(run.id, page), pickJobs));
+        const earlier = got.filter((j) => EARLIER_JOB_RE.test(j.name));
+        jobs.push(...earlier);
+        // A run on the default branch compares it with itself, so it says nothing about what changed.
+        const compared = run.head_branch !== defaultBranch && got.some((j) => j.name === DISCOVER_JOB && j.conclusion === 'success');
+        if (earlier.length || compared) covered.add(commit);
+        if (earlier.length) break;
+      }
+    }
+    return jobs;
+  }));
+  const open = touches.filter((t) => !covered.has(t.sha));
+  return { jobs: found.flat(), unread, since: open.length ? open[open.length - 1].parent : null };
+};
+
+/** Approved tests that were on main before this change and aren't any more, with no run that tried them. */
+const replacedUnseen = async (gh, base, promises, since, headSha) => {
+  const dirs = [...new Set(promises.map((p) => p.path.split('/').slice(0, -1).join('/')))];
+  const at = async (ref) => {
+    const lists = await Promise.all(dirs.map((d) => gh.get(`${base}/contents/${d}?ref=${ref}`, { ttlSec: 3600, pick: pickDir }).catch(() => null)));
+    if (lists.some((l) => l?.status !== 200 && l?.status !== 404)) return null;
+    return new Map(lists.flatMap((l) => l.body || []).map((f) => [f.path, f.sha]));
+  };
+  const now = await at(headSha);
+  if (!now) return null;
+  const moved = promises.filter((p) => now.get(p.path) !== p.blobSha);
+  if (!moved.length) return [];
+  const before = await at(since);
+  return before && moved.filter((p) => before.get(p.path) === p.blobSha);
 };
 const pickContents = (c) => ({ sha: c.sha, content: c.content, encoding: c.encoding });
 
@@ -220,11 +273,13 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
 
   gh = ghFor(deps);
   const base = `/repos/${owner}/${repo}`;
-  const runRes = await gh.get(`${base}/actions/runs/${runId}`, { pick: pickRun });
+  // The CI sweep reads a run the moment it changes: never a remembered answer from its last attempt.
+  const noCache = Boolean(deps.freshRun);
+  const runRes = await gh.get(`${base}/actions/runs/${runId}`, { pick: pickRun, noCache });
   if (runRes.status === 404) return done('rejected', 'Workflow run not found, or the repo is private and Foreman has no token for it');
   if (runRes.status !== 200) return { ...ghTrouble(runRes.status, 'workflow run'), details: { ...details, apiCalls: gh.calls() } };
   const run = runRes.body;
-  Object.assign(details, { headSha: run.head_sha, branch: run.head_branch, event: run.event, runConclusion: run.conclusion, startedAt: run.run_started_at });
+  Object.assign(details, { headSha: run.head_sha, branch: run.head_branch, event: run.event, runConclusion: run.conclusion, startedAt: run.run_started_at, runAttempt: run.run_attempt || 1 });
   // The workflow file decides it. A run started from Jira is titled "Foreman Verify <run id>", and
   // GitHub reports that title as the run's name, so the name only has to start with it.
   if (!String(run.name || '').startsWith(WORKFLOW_NAME) || !String(run.path || '').startsWith(WORKFLOW_PATH)) {
@@ -232,13 +287,16 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   }
   if (run.status !== 'completed') return done('unverified', `Run is still ${run.status}`);
 
-  const jobsRes = await gh.get(`${base}/actions/runs/${runId}/jobs?per_page=100`, { pick: pickJobs });
-  if (jobsRes.status !== 200) return { ...ghTrouble(jobsRes.status, 'run jobs'), details };
-  const { jobs } = jobsRes.body;
-  const job = jobs.find((j) => {
-    const jm = String(j.name).match(JOB_RE);
-    return jm && jm[2] === hash12;
+  let jobsRes = null;
+  const jobs = await allJobs(async (page) => {
+    const r = await gh.get(`${base}${jobsPath(runId, page)}`, { pick: pickJobs, noCache });
+    if (!jobsRes || r.status !== 200) jobsRes = r;
+    return r.status === 200 ? r.body : null;
   });
+  if (jobsRes.status !== 200) return { ...ghTrouble(jobsRes.status, 'run jobs'), details };
+  // Two tests can state the same promise, and only one of them is the approved one.
+  const claims = jobs.filter((j) => String(j.name).match(JOB_RE)?.[2] === hash12);
+  const job = claims.find((j) => String(j.name).match(JOB_RE)[1] === idOfPath(approval.path)) || claims[0];
   if (!job) {
     const otherVersionRan = jobs.some((j) => JOB_RE.test(j.name) && ['success', 'failure'].includes(j.conclusion));
     if (otherVersionRan) return done('rejected', 'Run tested a different version of this criterion (text changed since the test was generated)');
@@ -261,6 +319,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const repoRes = await gh.get(base, { ttlSec: 3600, pick: (r) => ({ default_branch: r.default_branch }) });
   if (repoRes.status !== 200) return { ...ghTrouble(repoRes.status, 'repository'), details };
   const defaultBranch = repoRes.body.default_branch;
+  const cantTell = () => done('unverified', "GitHub couldn't show the run from before this change was merged, so Foreman can't tell whether it broke an earlier promise. Press Re-check in a few minutes");
   // Never cached: the default branch moves, and a merge right after a check must not read as AWAITING-MERGE.
   const cmpRes = await gh.get(`${base}/compare/${defaultBranch}...${run.head_sha}`, { pick: pickCompare, noCache: true });
   if (cmpRes.status !== 200) return { ...ghTrouble(cmpRes.status, 'commit comparison'), details };
@@ -272,43 +331,63 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   // An earlier work item's test this change edited. Its approved version ran against this code
   // (src/brokenPromise.js): a failure names that work item, and a person's ruling settles the edit.
   let edited = { broken: [], settled: [] };
-  const beforeMerge = outcome === 'success' && ctx.promises && ['behind', 'identical'].includes(cmp.status)
-    ? await jobsBeforeMerge(gh, base, approval.path, run.head_sha) : { jobs: [], unread: false };
+  const onMain = ['behind', 'identical'].includes(cmp.status);
+  const asks = outcome === 'success' && ctx.promises;
+  const beforeMerge = asks && onMain ? await jobsBeforeMerge(gh, base, approval.path, run.head_sha, defaultBranch) : { jobs: [], unread: false, since: null };
+  // The demo has to work on its recorded runs, whose stored answers don't hold these lookups.
+  const recorded = Boolean(deps.fetch?.holds?.(`${base}/actions/runs/${runId}`));
   const merged = beforeMerge.jobs;
-  // The demo has to work on its stored answers, which don't hold these lookups.
-  const isDemo = approval.repo.toLowerCase() === DEMO_APP_REPO.toLowerCase();
-  const cantTell = () => done('unverified', "GitHub couldn't show the run from before this change was merged, so Foreman can't tell whether it broke an earlier promise. Press Re-check in a few minutes");
-  if (beforeMerge.unread && !isDemo) return cantTell();
-  if (outcome === 'success' && ctx.promises && (ctx.openBreaks?.length || merged.length || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
-    const logOf = async (j, pick) => {
+  if (asks && (ctx.openBreaks?.length || merged.length || beforeMerge.since || jobs.some((j) => EARLIER_JOB_RE.test(j.name)))) {
+    const readLogOf = (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) });
+    const logOf = async (j) => {
       if (!gh.authenticated || !j.id) return null;
-      const r = await gh.get(`${base}/actions/jobs/${j.id}/logs`, { raw: true, ttlSec: 3600, pick }).catch(() => null);
+      const r = await gh.get(`${base}/actions/jobs/${j.id}/logs`, { raw: true, ttlSec: 3600, pick: readLogOf }).catch(() => null);
       return r?.status === 200 ? r.body : null;
     };
+    const repoName = `${owner}/${repo}`;
     const look = {
-      issueKey: ctx.issueKey, promises: await ctx.promises(`${owner}/${repo}`), rulings: ctx.rulings,
-      reworded: ctx.reworded && ctx.openBreaks?.length ? await ctx.reworded(`${owner}/${repo}`) : [],
+      issueKey: ctx.issueKey, promises: await ctx.promises(repoName), rulings: ctx.rulings,
+      reworded: ctx.reworded ? await ctx.reworded(repoName) : [],
       readRan: async (j) => {
-        const log = await logOf(j, (l) => ({ takes: extractCounterTakes(l), failure: extractPlaywrightFailure(l) }));
+        const log = await logOf(j);
         if (!log) return null;
         const takes = log.takes || [];
         return { ...takes.find((l) => l.kind === 'earlier'), checkFailed: takes.some((l) => l.kind === 'earlier-broken') };
       },
-      summaryOf: async (j) => (await logOf(j, (log) => ({ takes: extractCounterTakes(log), failure: extractPlaywrightFailure(log) })))?.failure?.summary || null,
+      summaryOf: async (j) => (await logOf(j))?.failure?.summary || null,
       blobAt: async (p) => (await gh.get(`${base}/contents/${p}?ref=${run.head_sha}`, { ttlSec: 3600, pick: pickContents })).body?.sha || null,
     };
     edited = await findBroken({ ...look, jobs, open: ctx.openBreaks });
-    if (merged.length) {
-      const before = await findBroken({ ...look, jobs: merged, open: [] });
-      if (before.unread && !isDemo) return cantTell();
-      for (const b of before.broken) {
-        // Already known, or the approved test is back on this commit, where its own work item's run judges it.
-        if (edited.broken.some((x) => x.hash12 === b.hash12 && x.blobSha === b.blobSha) || (await look.blobAt(b.path)) === b.blobSha) continue;
-        edited.broken.push(b);
+    const sameTest = (x, y) => x.hash12 === y.hash12 && x.blobSha === y.blobSha;
+    const before = await findBroken({ ...look, jobs: merged, open: [] });
+    for (const b of before.broken) {
+      // Already known, or the approved test is back on this commit, where its own work item's run judges it.
+      if (edited.broken.some((x) => sameTest(x, b)) || (await look.blobAt(b.path)) === b.blobSha) continue;
+      edited.broken.push(b);
+    }
+    // On a branch, an edited test that isn't explained is refused below. On main nothing looks edited, so
+    // what Foreman couldn't settle has to stop here: a change is never proven on a guess.
+    if (onMain && !edited.broken.length && !recorded) {
+      const passed = [...edited.passed, ...before.passed];
+      const unclear = [];
+      for (const p of [...edited.unclear, ...before.unclear]) if (!passed.some((x) => sameTest(x, p)) && (await look.blobAt(p.path)) !== p.blobSha) unclear.push(p);
+      let unread = beforeMerge.unread || edited.unread || before.unread;
+      if (beforeMerge.since && !unclear.length) {
+        // Approvals Load demo replays were never on main in that order; a person's are.
+        const others = [...look.promises, ...look.reworded].filter((p) => p.path && !p.seeded && !passed.some((x) => x.blobSha === p.blobSha));
+        const gone = others.length ? await replacedUnseen(gh, base, others, beforeMerge.since, run.head_sha) : [];
+        if (gone) unclear.push(...gone);
+        else unread = true;
       }
+      if (unclear.length) {
+        const [p] = unclear;
+        details.inconclusive = { mode: 'earlier', earlier: breakName(p), message: `${breakName(p)}'s approved test was changed on ${defaultBranch}, and no run shows it passing on this code` };
+        return done('unverified', `INCONCLUSIVE: ${breakName(p)}'s approved test was changed and no run shows it passing on this code. Put it back and push, or have a person approve the new version on ${p.issueKey}`);
+      }
+      if (unread) return cantTell();
     }
     details.broken = edited.broken;
-  }
+  } else if (beforeMerge.unread && !recorded) return cantTell();
   const explained = new Set([...edited.settled, ...edited.broken.map((b) => b.path)]);
   const touched = cmp.files.filter((f) => f !== ctx.trialTestPath && f !== approval.path && !siblings.has(f) && !explained.has(f) && PROTECTED_PATHS.some((re) => re.test(f)));
   if (touched.length) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${touched.slice(0, 3).join(', ')}`);
@@ -324,6 +403,14 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
   const imported = [...siblings, ...explained].find((f) => f !== approval.path && source.includes(f.split('/').pop().replace(/\.[cm]?[jt]s$/, '')));
   if (imported) return done('rejected', `Run's commit changes protected Foreman files vs ${defaultBranch}: ${imported} (the approved test uses it)`);
   if (fileRes.body.sha !== approval.blobSha) return done('rejected', 'Test file at the run\'s commit differs from the approved test');
+  // The result has to be the approved test's own. A trial swaps that file on purpose (src/trials.js).
+  const testId = idOfHeader(source) || idOfPath(approval.path);
+  const own = testId ? claims.filter((j) => String(j.name).match(JOB_RE)[1] === testId) : claims;
+  if (own.length !== 1 || own[0] !== job) {
+    return done('rejected', own.length > 1 || !testId
+      ? `${claims.length} tests in this run claim this promise, so Foreman can't tell which result is the approved test's. Remove the copy`
+      : `${approval.path} never ran: this result is from another test that claims the same promise`);
+  }
 
   if (edited.broken.length) {
     const [b] = edited.broken;
@@ -352,6 +439,7 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
       return done('unverified', `${criterionId} passed, but the workspace changed during the run (${INTEGRITY_STEP_NAME}: ${integrity.conclusion}), so the result can't be trusted`);
     }
     let lines = null;
+    let logGone = null; // why the log couldn't be read: 'gone' (deleted) or 'down' (GitHub didn't answer)
     const readLog = async () => {
       if (lines) return lines;
       lines = [];
@@ -359,14 +447,18 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         try {
           const logRes = await gh.get(`${base}/actions/jobs/${job.id}/logs`, { raw: true, ttlSec: 3600, pick: extractCounterTakes });
           if (logRes.status === 200 && Array.isArray(logRes.body)) lines = logRes.body;
+          else logGone = [404, 410].includes(logRes.status) ? 'gone' : 'down';
         } catch {
-          // Fall through to "couldn't tell".
+          logGone = 'down';
         }
       }
       return lines;
     };
     const depends = (await readLog()).filter((l) => l.kind === 'depends').map(({ repo, sha }) => ({ repo, sha }));
     if (depends.length) details.depends = depends;
+    const noLog = () => done('unverified', `GitHub couldn't show the log of this run, so Foreman can't tell what ${criterionId}'s test noticed. Press Re-check in a few minutes`);
+    // Which commits of the other repos it ran against is only in the log; without it, a later change there would go unseen.
+    if (criterion.dependsOn?.length && !depends.length && logGone === 'down') return noLog();
     const mutation = (await readLog()).find((l) => l.kind === 'api-mutation');
     if (mutation) details.apiMutation = { method: mutation.method, path: mutation.path, jsonPath: mutation.jsonPath, from: mutation.from, to: mutation.to };
     if (!deciding.some((t) => t.conclusion)) {
@@ -391,8 +483,10 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         }
         return done('rejected', `HOLLOW: ${criterionId} test still passed ${t.label} (${at})`);
       }
+      if (logGone === 'down') return noLog();
       const said = log.find((l) => l.kind === 'error' && l.mode === t.mode);
       details.inconclusive = { mode: t.mode, step: t.step, ...(said ? { message: said.message } : {}) };
+      if (logGone === 'gone') return done('unverified', `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" failed and GitHub no longer has this run's log, so Foreman can't tell why. Re-run ${criterionId}`);
       return done('unverified', gh.authenticated
         ? `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" could not run, so Foreman can't tell whether the test can fail`
         : `INCONCLUSIVE: ${criterionId} passed, but the attack "${t.step}" step failed and Foreman has no GitHub token to read why. A Jira admin adds one in settings`);
@@ -470,7 +564,7 @@ export const fetchTestForApproval = async ({ repo, path, ref }, criterion, deps)
 // edited test (say, one a healer agent "repaired") is judged before it can become the judge.
 // Returns { state, reason, runUrl? }: 'hollow' blocks approval; 'caught' is good; 'failing',
 // 'pending', 'not-attacked' and 'unknown' only warn. Never throws.
-export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
+export const checkCandidateTest = async ({ repo, ref, path = null }, criterion, deps) => {
   const gh = ghFor(deps);
   const base = `/repos/${repo}`;
   const hash12 = criterionHash(criterion.text).slice(0, 12);
@@ -491,7 +585,9 @@ export const checkCandidateTest = async ({ repo, ref }, criterion, deps) => {
     }
     const jobsRes = await gh.get(`${base}/actions/runs/${run.id}/jobs?per_page=100`, { noCache: true, pick: pickJobs });
     if (jobsRes.status !== 200) return { state: 'unknown', reason: "Couldn't read the run's jobs.", runUrl: run.html_url };
-    const job = jobsRes.body.jobs.find((j) => (String(j.name).match(JOB_RE) || [])[2] === hash12);
+    const claims = jobsRes.body.jobs.filter((j) => (String(j.name).match(JOB_RE) || [])[2] === hash12);
+    const job = claims.find((j) => String(j.name).match(JOB_RE)[1] === idOfPath(path)) || claims[0];
+    if (claims.length > 1 && String(job.name).match(JOB_RE)[1] !== idOfPath(path)) return { state: 'unknown', reason: `${claims.length} tests in that run claim this promise, so Foreman can't tell which result is this one's.`, runUrl: run.html_url };
     if (!job) return { state: 'not-attacked', reason: `The run on ${sha.slice(0, 7)} didn't test this criterion version.`, runUrl: run.html_url };
     const step = (name) => job.steps.find((s) => s.name === name)?.conclusion || null;
     const at = { runUrl: job.html_url || run.html_url, sha };

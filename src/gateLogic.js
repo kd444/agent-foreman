@@ -42,7 +42,12 @@ const decide = async (issueKey, { loadContract, loadSettings, readIssueFields, l
     }
     if (!project?.protected) return { result: true, why: 'no contract, project not protected' };
   }
-  const r = contract ? readiness(contract) : null;
+  let r;
+  try {
+    r = contract ? readiness(contract) : null;
+  } catch (e) {
+    return { result: false, why: `unreadable contract: ${e?.message || e}`, errorMessage: GATE_STORAGE_ERROR };
+  }
   if (r?.ready) return { result: true, why: 'ready', readiness: r };
   let fields = null;
   if (needsIssueFields(settings.policy)) {

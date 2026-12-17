@@ -12,7 +12,7 @@ import { recordEvent } from './passport.js';
 import { githubToken, isDemoRepo } from './githubToken.js';
 import { withStoredRuns, unpackRecordings } from './verify/stored.js';
 import storedPacked from './generated/demoGithub.js';
-import { approverConflict, challengeClear } from './trust.js';
+import { approverConflict, challengeClear, isAgentActor } from './trust.js';
 import { sweepCi, ciActor } from './ciSweep.js';
 import { noteContract, sweepWatched } from './ciWatch.js';
 import { loadSettings } from './settings.js';
@@ -121,24 +121,30 @@ const reloadFor = async (issueKey, before) => {
 
 // Written explanations and links get only a sanity check, so an agent can't be the one to vouch for
 // them: what it sends is kept, and a person confirms it in the panel.
-const AGENT_VIA = ['mcp', 'rovo', 'automation'];
 const vouched = (criterion, verification, actor) => (
-  ['text', 'doc-link'].includes(ruleOf(criterion)) && verification?.status === 'verified' && (actor?.agentId || AGENT_VIA.includes(actor?.via))
+  ['text', 'doc-link'].includes(ruleOf(criterion)) && verification?.status === 'verified' && isAgentActor(actor)
     ? { ...verification, status: 'unverified', reason: 'Sent by an agent. A person confirms it: add the proof yourself in the Done Contract panel' }
     : verification);
 
+// What each verdict was about, so a verdict saved later (the CI sweep checks first, then saves) is
+// never put on a promise, test or broken-promise list that changed in between. In memory only.
+const checkedFor = new WeakMap();
 const runCheck = async (contract, criterion, { url, text }, opts = {}) => {
   const sf = storedRunsFetch();
-  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, {
+  let all = null;
+  const contracts = () => all || (all = allContracts());
+  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, freshRun: Boolean(opts.freshRun), graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, {
     criterion,
     issueKey: contract.issueKey,
-    promises: async (repo) => promisesInForce(await allContracts(), repo, contract.issueKey),
+    promises: async (repo) => promisesInForce(await contracts(), repo, contract.issueKey),
     rulings: contract.rulings || [],
     openBreaks: openBreaks(contract),
-    reworded: async (repo) => rewordedPromises(await allContracts(), repo, contract.issueKey),
+    reworded: async (repo) => rewordedPromises(await contracts(), repo, contract.issueKey),
   });
   const stored = sf.stored();
-  return stored ? { ...v, stored: { recordedAt: stored.recordedAt } } : v;
+  const out = stored ? { ...v, stored: { recordedAt: stored.recordedAt } } : v;
+  checkedFor.set(out, { criterion, breaks: contract.breaks || [] });
+  return out;
 };
 
 // An agent's testimony: one sentence on what break its test catches. Kept per criterion (latest wins)
@@ -155,21 +161,41 @@ export const recordTestimony = async (issueKey, criterionId, raw, actor) => {
   return t;
 };
 
-// Kept on the contract, not only in one criterion's proof, so newer proof that never tried the
-// earlier test can't make a broken promise disappear.
-const stillDrifted = async (criterion, verification, was) => {
+/**
+ * Has the code moved on since this run, in a way that matters here? Asked when the proof it replaces was
+ * already STALE, or when a newer run of the same test on the default branch didn't pass: sending an
+ * older run again undoes neither. Returns { drift } or { error } when GitHub couldn't say.
+ */
+const olderRun = (criterion, d, was) => {
+  const w = was?.verification?.details || {};
+  return was?.criterionVersion === criterion.version && was.verification?.status === 'rejected' && w.onDefaultBranch === true
+    && w.approvedTestHash === d.approvedTestHash && Number(w.runId) > Number(d.runId);
+};
+const driftSince = async (criterion, verification, was) => {
   const d = verification.details || {};
+  if (verification.status !== 'verified' || !(was?.drift || olderRun(criterion, d, was))) return { drift: null };
   const next = { verification };
-  const now = (d.repo ? await checkOwnRepoDrift(criterion, next, { fetch, token: await githubToken(d.repo, fetch) }) : null)
-    || (criterion.dependsOn?.length ? await checkCriterionDrift(criterion, next, { fetch, token: await githubToken(criterion.dependsOn[0]?.repo || null, fetch) }) : null);
-  // GitHub couldn't say: only a run on other code gets the benefit of the doubt.
-  if (now?.error) return was.verification?.details?.headSha === d.headSha ? was.drift : null;
-  return now;
+  const own = d.repo ? await checkOwnRepoDrift(criterion, next, { fetch, token: await githubToken(d.repo, fetch) }) : null;
+  const now = own || (criterion.dependsOn?.length ? await checkCriterionDrift(criterion, next, { fetch, token: await githubToken(criterion.dependsOn[0]?.repo || null, fetch) }) : null);
+  if (!now?.error) return { drift: now };
+  // The demo has to work on its recorded runs with GitHub unreachable; the verdict says it is stored.
+  if (verification.stored && was.verification?.details?.headSha !== d.headSha) return { drift: null };
+  return { error: "GitHub couldn't say whether the code changed since this run, so nothing was saved. Try again in a few minutes." };
 };
 
-const noteBreaks = (contract, verification) => {
+// Kept on the contract, not only in one criterion's proof, so newer proof that never tried the
+// earlier test can't make a broken promise disappear. `seen`: the list this check started from; a
+// break another check added since, or a ruling made since, is kept.
+const sameBreak = (a, b) => a.hash12 === b.hash12 && a.blobSha === b.blobSha;
+const noteBreaks = (contract, verification, seen) => {
   const broken = verification?.details?.broken;
-  if (Array.isArray(broken)) contract.breaks = broken;
+  if (!Array.isArray(broken)) return;
+  const now = contract.breaks || [];
+  const ruled = (b) => now.find((x) => sameBreak(x, b))?.bug;
+  contract.breaks = [
+    ...broken.map((b) => (!b.bug && ruled(b) ? { ...b, bug: ruled(b) } : b)),
+    ...now.filter((b) => !seen.some((x) => sameBreak(x, b)) && !broken.some((x) => sameBreak(x, b))),
+  ];
 };
 
 export const addEvidence = async (issueKey, criterionId, { url, text }, actor, opts = {}) => {
@@ -179,14 +205,15 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   if (!criterion) return { error: `Criterion ${criterionId} not found. Valid ids: ${contract.criteria.map((c) => c.id).join(', ')}` };
   if (!url && !text && !URL_LESS_RULES.includes(ruleOf(criterion))) return { error: 'Provide evidenceUrl or evidenceText.' };
   // The CI sweep has already checked this run (src/ciSweep.js): don't call GitHub twice.
-  const verification = vouched(criterion, opts.verification || await runCheck(contract, criterion, { url, text }, opts), actor);
-  // Sending the old run again doesn't undo STALE: the code has still moved on since that run.
-  const was = contract.evidence[criterionId];
-  const drift = verification.status === 'verified' && was?.drift ? await stillDrifted(criterion, verification, was) : null;
-  const fresh = await reloadFor(issueKey, criterion);
+  const checked = opts.verification || await runCheck(contract, criterion, { url, text }, opts);
+  const about = checkedFor.get(checked) || { criterion, breaks: contract.breaks || [] };
+  const verification = vouched(about.criterion, checked, actor);
+  const { drift, error: unsure } = await driftSince(about.criterion, verification, contract.evidence[criterionId]);
+  if (unsure) return { error: unsure };
+  const fresh = await reloadFor(issueKey, about.criterion);
   if (fresh.error) return { error: fresh.error };
   ({ contract, criterion } = fresh);
-  noteBreaks(contract, verification);
+  noteBreaks(contract, verification, about.breaks);
   const now = new Date().toISOString();
   contract.evidence[criterionId] = {
     url: url || null,
@@ -337,8 +364,12 @@ export const rerunStatus = async (issueKey, criterionId, actor) => {
   if (!found.run) {
     const ageMs = Date.now() - Date.parse(pending.since);
     if (ageMs > 10 * 60 * 1000) {
-      delete contract.pendingRuns[criterionId];
-      await saveContract(contract);
+      // GitHub took its time: someone may have saved the item since.
+      const now = await loadContract(issueKey);
+      if (now?.pendingRuns?.[criterionId]?.since === pending.since) {
+        delete now.pendingRuns[criterionId];
+        await saveContract(now);
+      }
       return { phase: 'lost', note: 'GitHub never started the run.' };
     }
     return { phase: 'queued' };
@@ -361,6 +392,7 @@ export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) 
   const criterion = contract.criteria.find((c) => c.id === criterionId);
   let ev = contract.evidence[criterionId];
   if (!criterion || !ev) return { error: `No evidence on ${criterionId} to re-check.` };
+  const seen = contract.breaks || [];
   const verification = vouched(criterion, await runCheck(contract, criterion, ev, opts), ev.actor);
   const fresh = await reloadFor(issueKey, criterion);
   if (fresh.error) return { error: fresh.error };
@@ -368,7 +400,7 @@ export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) 
   if (contract.evidence[criterionId]?.at !== ev.at) return { error: 'Newer proof arrived while Foreman was checking. Reload to see it.' };
   ev = contract.evidence[criterionId];
   ev.verification = verification;
-  noteBreaks(contract, verification);
+  noteBreaks(contract, verification, seen);
   contract.history.push({ at: verification.checkedAt, actor, event: 'reverified', criterionId, verification: verification.status, run: runNote(verification) });
   await saveContract(contract);
   return { ok: true, criterionId, verification, readiness: readiness(contract) };
@@ -400,7 +432,7 @@ export const approveTest = async (issueKey, criterionId, { repo, path, ref, read
   // The person approved the file they read. If it changed since, they haven't read this one.
   if (readBlobSha && readBlobSha !== got.blobSha) return { error: 'Not approved: this test changed on GitHub after you opened it. Close this form, open it again and read the new version.' };
   const now = new Date().toISOString();
-  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
+  const watch = seed ? null : await checkCandidateTest({ repo: cleanRepo, ref: got.ref, path: cleanPath }, criterion, { fetch: sf.fetch, githubToken: (await githubToken(cleanRepo, fetch)) });
   const fresh = await reloadFor(issueKey, criterion);
   if (fresh.error) return { error: fresh.error };
   ({ contract, criterion } = fresh);
@@ -546,6 +578,8 @@ export const checkDependencies = async (issueKey, actor, given = null) => {
     if ((await statusCategoryOf(issueKey)) === 'done') {
       const lines = fresh.map((f) => driftReason(f.id, f.drift)).join(' ');
       const ok = await addAppComment(issueKey, `Agent Foreman: this item is Done, but its proof no longer covers the code that ships. ${lines}`);
+      // Jira took its time: someone may have saved the item since.
+      contract = (await loadContract(issueKey)) || contract;
       contract.history.push({ at: new Date().toISOString(), actor, event: 'dependency-comment', ok });
       await saveContract(contract);
     }
@@ -711,14 +745,14 @@ const ciDeps = {
     if (runs.status !== 200) return { error: `Couldn't list Foreman Verify runs on ${repo} (${runs.status})` };
     return { defaultBranch, runs: runs.body.workflow_runs || [] };
   },
-  check: (contract, criterion, url) => runCheck(contract, criterion, { url }),
+  check: (contract, criterion, url) => runCheck(contract, criterion, { url }, { freshRun: true }),
   adopt: async (issueKey, criterionId, url, verification, prev) => {
     // Someone may have added proof while this sweep ran: never overwrite newer evidence.
     const fresh = await loadContract(issueKey);
     const now = fresh?.evidence?.[criterionId];
     if ((now?.at || null) !== (prev?.at || null)) return { skipped: 'evidence changed during the sweep' };
     const res = await addEvidence(issueKey, criterionId, { url }, ciActor(prev), { verification });
-    if (verification.status === 'verified') await recordEvent(issueKey, 'ci-proven', { note: url });
+    if (!res.error && verification.status === 'verified') await recordEvent(issueKey, 'ci-proven', { note: url });
     return res;
   },
   markGet: async (issueKey, criterionId) => (await kvs.get(markKey(issueKey, criterionId))) || null,

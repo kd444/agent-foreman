@@ -51,6 +51,8 @@ export const withStoredRuns = (liveFetch, recordings) => {
     return responseOf(saved);
   };
   fetchFn.servesStoredLogs = Object.keys(answers).length > 0;
+  // Whether this exact GitHub answer ships with the app (a recorded demo run).
+  fetchFn.holds = (path) => Boolean(answers[path]);
   return {
     fetch: fetchFn,
     stored: () => (used.size ? { recordedAt: recordings.recordedAt, paths: used.size } : null),

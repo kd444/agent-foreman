@@ -162,7 +162,7 @@ test("another project's promise is named by key only", async () => {
 const PR_HEAD = '9'.repeat(40);
 const INTRO = '8'.repeat(40);
 const runsOf = (id, sha) => ({ [`/actions/runs?head_sha=${sha}&per_page=30`]: { workflow_runs: [{ id, name: 'Foreman Verify', path: '.github/workflows/foreman-verify.yml', status: 'completed' }] }, [`/actions/runs/${id}/jobs?per_page=100`]: { jobs: CHEAT.jobs } });
-const INTRODUCED = { [`/commits?sha=${HEAD}&path=tests/foreman/C10.spec.ts&per_page=1`]: [{ sha: INTRO }] };
+const INTRODUCED = { [`/commits?sha=${HEAD}&path=tests/foreman/C10.spec.ts&per_page=30`]: [{ sha: INTRO }] };
 const ON_MAIN = { files: [], status: 'identical', jobs: [verifyJob('C10', NEW, 1), verifyJob('C5', OLD, 2)] };
 const MERGED_PR = { ...INTRODUCED, [`/commits/${INTRO}/pulls`]: [{ merged_at: 'x', head: { sha: PR_HEAD } }], ...runsOf(6, PR_HEAD) };
 

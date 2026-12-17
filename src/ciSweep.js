@@ -23,9 +23,12 @@
 const COUNTS = new Set(['verified', 'rejected', 'awaiting-merge']);
 export const STUCK_RERUN_MS = 15 * 60 * 1000;
 const MAX_FAILS = 3;
+// GitHub being down says nothing about the run, so it gets about three hours, not fifteen minutes.
+const MAX_NO_ANSWER = 36;
 // GitHub didn't answer, or not yet: says nothing about the run, so it is tried again, not passed over.
 const noAnswer = (v) => v?.status === 'unverified' && /^(Check failed|GitHub (rate limit|returned|couldn't)|Run is still)/.test(String(v.reason || ''));
-const marks = (m) => (typeof m === 'object' && m ? { main: Number(m.main) || 0, branch: Number(m.branch) || 0, fails: m.fails || {} } : { main: Number(m) || 0, branch: Number(m) || 0, fails: {} });
+const marks = (m) => (typeof m === 'object' && m ? { main: Number(m.main) || 0, branch: Number(m.branch) || 0, tries: m.tries || {}, fails: m.fails || {} } : { main: Number(m) || 0, branch: Number(m) || 0, tries: {}, fails: {} });
+const tryOf = (r) => Number(r?.run_attempt) || 1;
 // What a verdict is about: this test file, for this version of the promise.
 const testOf = (criterion, approval) => `${approval?.blobSha || ''}:${criterion?.version ?? ''}`;
 // The stored proof judged another test (or another version of the promise): its run id says nothing
@@ -55,7 +58,11 @@ export const pickRun = (runs, { issueKey, criterionId, defaultBranch, ev = null,
   const ok = (r) => {
     if (r.status !== 'completed' || !String(r.name || '').startsWith('Foreman Verify')) return false;
     const onMain = r.head_branch === defaultBranch;
-    if (Number(r.id) <= (onMain ? floor.main : floor.branch)) return false;
+    const last = onMain ? floor.main : floor.branch;
+    if (Number(r.id) < last) return false;
+    // GitHub's "Re-run failed jobs" keeps the run's id and counts the attempt up.
+    const seenTry = Math.max(Number(m.tries[r.id]) || 0, currentRunId === Number(r.id) ? Number(current.details.runAttempt) || 1 : 0) || 1;
+    if (Number(r.id) === last && tryOf(r) <= seenTry) return false;
     if (evAt && Date.parse(r.created_at || 0) <= evAt) return false;
     // Only a run Foreman dispatched carries a re-run id; a commit title can't hide a push run.
     const other = r.event === 'workflow_dispatch' ? String(r.display_title || '').match(ownDispatch)?.[1] : null;
@@ -80,6 +87,8 @@ export const shouldAdopt = (current, next, run = null) => {
   if (!next) return false;
   // It breaks an earlier work item's promise: always news, whatever this item had before.
   if (next.status === 'rejected' && String(next.reason || '').startsWith('BREAKS ')) return true;
+  // Nobody can say whether it kept an earlier promise: an older green verdict doesn't answer that.
+  if (next.details?.inconclusive?.mode === 'earlier') return true;
   // Proven on a branch and waiting for its merge: a run elsewhere that isn't PROVEN is not news
   // (main without the fix still fails); only the merged proof, or the same branch again, replaces it.
   const waitingOn = current?.status === 'awaiting-merge' ? current.details?.branch : null;
@@ -120,7 +129,13 @@ export const watched = (contract, currentApproval, now = Date.now()) => (contrac
  *   cursorGet() / cursorSet(n): where the last sweep stopped (round robin)
  *   now(): ms clock (deadline)
  */
-const advance = (mark, run) => ({ ...mark, [run.onMain ? 'main' : 'branch']: Math.max(mark[run.onMain ? 'main' : 'branch'], Number(run.id)), fails: {} });
+const advance = (mark, run) => {
+  const side = run.onMain ? 'main' : 'branch';
+  const next = { ...mark, [side]: Math.max(mark[side], Number(run.id)), fails: {} };
+  const tries = { ...mark.tries, [run.id]: tryOf(run) };
+  next.tries = Object.fromEntries(Object.entries(tries).filter(([id]) => [next.main, next.branch].includes(Number(id))));
+  return next;
+};
 
 export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => {
   const now = deps.now || Date.now;
@@ -157,10 +172,13 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       out.checked += 1;
       out.busy.push(tag.issueKey);
       const v = await deps.check(contract, criterion, run.html_url);
-      if (noAnswer(v)) throw new Error(v.reason);
+      if (noAnswer(v)) throw Object.assign(new Error(v.reason), { noAnswer: true });
       const seen = { ...tag, run: run.html_url, status: v?.status || null };
       if (shouldAdopt(past?.verification, v, run)) {
-        await deps.adopt(contract.issueKey, criterion.id, run.html_url, v, ev || null);
+        const saved = await deps.adopt(contract.issueKey, criterion.id, run.html_url, v, ev || null);
+        // The promise, its test or its proof changed while this run was being checked: nothing was saved,
+        // and the next sweep looks again at what is there now.
+        if (saved?.error || saved?.skipped) { out.skipped.push({ ...seen, why: saved.error || saved.skipped }); continue; }
         out.adopted.push(seen);
       } else out.skipped.push(seen);
       // Marked only once handled, so a failure part-way is retried next sweep, not lost.
@@ -171,7 +189,7 @@ export const sweepCi = async (deps, { budget = 3, deadlineMs = 18000 } = {}) => 
       // A run that keeps failing is given up after a few sweeps, so it can't eat the budget forever.
       if (run && mark) {
         const n = (mark.fails[run.id] || 0) + 1;
-        const next = n >= MAX_FAILS ? advance(mark, run) : { ...mark, fails: { ...mark.fails, [run.id]: n } };
+        const next = n >= (e?.noAnswer ? MAX_NO_ANSWER : MAX_FAILS) ? advance(mark, run) : { ...mark, fails: { ...mark.fails, [run.id]: n } };
         await deps.markSet(contract.issueKey, criterion.id, next).catch(() => {});
       }
     }
