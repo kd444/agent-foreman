@@ -457,8 +457,6 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
     const depends = (await readLog()).filter((l) => l.kind === 'depends').map(({ repo, sha }) => ({ repo, sha }));
     if (depends.length) details.depends = depends;
     const noLog = () => done('unverified', `GitHub couldn't show the log of this run, so Foreman can't tell what ${criterionId}'s test noticed. Press Re-check in a few minutes`);
-    // Which commits of the other repos it ran against is only in the log; without it, a later change there would go unseen.
-    if (criterion.dependsOn?.length && !depends.length && logGone === 'down') return noLog();
     const mutation = (await readLog()).find((l) => l.kind === 'api-mutation');
     if (mutation) details.apiMutation = { method: mutation.method, path: mutation.path, jsonPath: mutation.jsonPath, from: mutation.from, to: mutation.to };
     if (!deciding.some((t) => t.conclusion)) {
@@ -511,6 +509,13 @@ export const checkBuildGreen = async ({ url }, deps, ctx = {}) => {
         const log = await readLog();
         const said = log.find((l) => l.mode === 'base');
         baseNote = !said || said.kind === 'caught' ? ' and on the code from before the test was written' : '';
+      }
+      // Without every tested commit the drift sweep silently skips the missing repositories.
+      const missing = criterion.dependsOn?.find((dep) => !depends.some((d) => d.repo.toLowerCase() === String(dep.repo).toLowerCase()));
+      if (missing) {
+        if (logGone === 'down') return noLog();
+        details.inconclusive = { mode: 'dependency', message: `No tested commit recorded for ${missing.repo}` };
+        return done('unverified', `INCONCLUSIVE: ${details.inconclusive.message}. Check the dependency setup and re-run ${criterionId}`);
       }
       const proof = `${criterionId} passed in ${at}, and failed ${applied.map((t) => t.label).join(' and ')}${baseNote}`;
       if (!details.onDefaultBranch) {

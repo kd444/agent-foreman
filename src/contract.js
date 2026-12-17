@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { kvs, WhereConditions } from '@forge/kvs';
 import api, { fetch, route } from '@forge/api';
 import { readiness, buildContract, nextCriterionId, ruleOf, newRuleOf, PROOF_RULES, URL_LESS_RULES, searchState } from './verdicts.js';
@@ -133,7 +134,7 @@ const runCheck = async (contract, criterion, { url, text }, opts = {}) => {
   const sf = storedRunsFetch();
   let all = null;
   const contracts = () => all || (all = allContracts());
-  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, freshRun: Boolean(opts.freshRun), graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, {
+  const v = await verifyEvidence(ruleOf(criterion), { url, text }, { fetch: sf.fetch, cache: kvsCache, freshRun: true, graph: opts.graph || null, githubToken: (await githubToken(repoOfUrl(url), fetch)) }, {
     criterion,
     issueKey: contract.issueKey,
     promises: async (repo) => promisesInForce(await contracts(), repo, contract.issueKey),
@@ -143,7 +144,7 @@ const runCheck = async (contract, criterion, { url, text }, opts = {}) => {
   });
   const stored = sf.stored();
   const out = stored ? { ...v, stored: { recordedAt: stored.recordedAt } } : v;
-  checkedFor.set(out, { criterion, breaks: contract.breaks || [] });
+  checkedFor.set(out, { criterion, breaks: contract.breaks || [], evidence: contract.evidence[criterion.id] });
   return out;
 };
 
@@ -206,13 +207,16 @@ export const addEvidence = async (issueKey, criterionId, { url, text }, actor, o
   if (!url && !text && !URL_LESS_RULES.includes(ruleOf(criterion))) return { error: 'Provide evidenceUrl or evidenceText.' };
   // The CI sweep has already checked this run (src/ciSweep.js): don't call GitHub twice.
   const checked = opts.verification || await runCheck(contract, criterion, { url, text }, opts);
-  const about = checkedFor.get(checked) || { criterion, breaks: contract.breaks || [] };
+  const about = checkedFor.get(checked) || { criterion, breaks: contract.breaks || [], evidence: contract.evidence[criterionId] };
   const verification = vouched(about.criterion, checked, actor);
   const { drift, error: unsure } = await driftSince(about.criterion, verification, contract.evidence[criterionId]);
   if (unsure) return { error: unsure };
   const fresh = await reloadFor(issueKey, about.criterion);
   if (fresh.error) return { error: fresh.error };
   ({ contract, criterion } = fresh);
+  // Re-check and the drift sweep can change the same proof without changing its submission time.
+  if (!isDeepStrictEqual(contract.evidence[criterionId], about.evidence)) return { error: 'Proof changed during this check. Reload before trying again.' };
+  if (opts.pending && !sameRequest(contract.pendingRuns?.[criterionId], opts.pending)) return { error: 'This re-run was superseded. Reload to follow the current request.' };
   noteBreaks(contract, verification, about.breaks);
   const now = new Date().toISOString();
   contract.evidence[criterionId] = {
@@ -353,6 +357,8 @@ export const rerunCriterion = async (issueKey, criterionId, actor, opts = {}) =>
   return { ok: true, criterionId, ...dispatched, readiness: readiness(contract) };
 };
 
+const sameRequest = (current, pending) => Boolean(current) && current.since === pending.since && current.runId === pending.runId;
+
 // Follows a run started by "Re-run Cn": finds it, and once it has finished, checks it exactly like
 // pasted proof (same verifier, same rules) and records it as the criterion's evidence.
 export const rerunStatus = async (issueKey, criterionId, actor) => {
@@ -366,7 +372,7 @@ export const rerunStatus = async (issueKey, criterionId, actor) => {
     if (ageMs > 10 * 60 * 1000) {
       // GitHub took its time: someone may have saved the item since.
       const now = await loadContract(issueKey);
-      if (now?.pendingRuns?.[criterionId]?.since === pending.since) {
+      if (sameRequest(now?.pendingRuns?.[criterionId], pending)) {
         delete now.pendingRuns[criterionId];
         await saveContract(now);
       }
@@ -375,9 +381,9 @@ export const rerunStatus = async (issueKey, criterionId, actor) => {
     return { phase: 'queued' };
   }
   if (found.run.status !== 'completed') return { phase: 'running', runUrl: found.run.html_url };
-  const result = await addEvidence(issueKey, criterionId, { url: found.run.html_url }, actor || pending.actor);
+  const result = await addEvidence(issueKey, criterionId, { url: found.run.html_url }, actor || pending.actor, { pending });
   const fresh = await loadContract(issueKey);
-  if (fresh?.pendingRuns) {
+  if (sameRequest(fresh?.pendingRuns?.[criterionId], pending)) {
     delete fresh.pendingRuns[criterionId];
     await saveContract(fresh);
   }
@@ -397,7 +403,7 @@ export const reverifyEvidence = async (issueKey, criterionId, actor, opts = {}) 
   const fresh = await reloadFor(issueKey, criterion);
   if (fresh.error) return { error: fresh.error };
   contract = fresh.contract;
-  if (contract.evidence[criterionId]?.at !== ev.at) return { error: 'Newer proof arrived while Foreman was checking. Reload to see it.' };
+  if (!isDeepStrictEqual(contract.evidence[criterionId], ev)) return { error: 'Newer proof arrived while Foreman was checking. Reload to see it.' };
   ev = contract.evidence[criterionId];
   ev.verification = verification;
   noteBreaks(contract, verification, seen);
@@ -745,7 +751,7 @@ const ciDeps = {
     if (runs.status !== 200) return { error: `Couldn't list Foreman Verify runs on ${repo} (${runs.status})` };
     return { defaultBranch, runs: runs.body.workflow_runs || [] };
   },
-  check: (contract, criterion, url) => runCheck(contract, criterion, { url }, { freshRun: true }),
+  check: (contract, criterion, url) => runCheck(contract, criterion, { url }),
   adopt: async (issueKey, criterionId, url, verification, prev) => {
     // Someone may have added proof while this sweep ran: never overwrite newer evidence.
     const fresh = await loadContract(issueKey);

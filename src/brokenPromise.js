@@ -103,12 +103,15 @@ export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open 
     if (!m) continue;
     const outcome = job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion;
     const ended = outcome === 'failure' || outcome === 'success';
-    const ran = ended ? await readRan(job) : null;
+    const ran = await readRan(job);
+    // The job name identifies the words, not the file. Only a pinned result can settle a ruling.
+    if (ended && !ran?.blobSha) { unread += 1; continue; }
     // A crash, a cancelled job or a log Foreman can't read is never reported as a broken promise, and
     // never as a kept one either.
     if (!ended || (outcome === 'failure' && !ran?.checkFailed)) {
       const whose = ownerFor(m[2], ran?.blobSha || null);
-      if (ended && !ran) unread += 1;
+      // A cancelled job may stop before logging its blob. A reworded promise has no current hash.
+      if (!whose && !ran?.blobSha && reworded.some((p) => p.path?.endsWith('/' + m[1] + '.spec.ts'))) unread += 1;
       else if (whose && !ruledChanged(rulings, whose)) unclear.push(whose);
       continue;
     }

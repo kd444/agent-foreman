@@ -269,3 +269,90 @@ test('find-unproven reads past the first page before it says nothing is left', a
     assert.doesNotMatch((await A.findUnproven({ projectKey: 'FMN' }, {})).summary, /Nothing left/);
   } finally { globalThis.__jira = jira; }
 });
+
+test('a delayed green submission cannot overwrite a newer failure on the same criterion', async () => {
+  const f = start([T], fresh); mk('FMN-3', [T]);
+  const jobs = '/actions/runs/7/jobs?per_page=100';
+  f.R['/actions/runs/5'] = { ...f.R['/actions/runs/7'] };
+  f.R['/actions/runs/5/jobs?per_page=100'] = f.R[jobs];
+  f.R[jobs] = { jobs: [{ ...f.R[jobs].jobs[0], conclusion: 'failure', steps: steps({ 'Run criterion test': 'failure' }) }] };
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  globalThis.__fetch = async (url, opts) => {
+    if (url.endsWith('/actions/runs/5')) { started.resolve(); await resume.promise; }
+    return f(url, opts);
+  };
+  const pending = submit('FMN-3', URL7.replace('/7', '/5'));
+  await started.promise;
+  try { await submit('FMN-3'); } finally { resume.resolve(); }
+  assert.match((await pending).error, /proof changed/i);
+  assert.equal((await C.loadContract('FMN-3')).evidence.C1.url, URL7);
+  assert.equal(await gate('FMN-3'), false);
+});
+
+test('manual Re-check and resubmission read the latest attempt of the same run', async () => {
+  for (const recheck of [true, false]) {
+    const f = start([T], fresh); mk('FMN-3', [T]);
+    await submit('FMN-3');
+    assert.equal(await gate('FMN-3'), true);
+    f.R['/actions/runs/7'].run_attempt = 2;
+    const jobs = '/actions/runs/7/jobs?per_page=100';
+    f.R[jobs] = { jobs: [{ ...f.R[jobs].jobs[0], id: 72, conclusion: 'failure', steps: steps({ 'Run criterion test': 'failure' }) }] };
+    const r = recheck ? await C.reverifyEvidence('FMN-3', 'C1', { via: 'panel' }) : await submit('FMN-3');
+    assert.equal(r.verification.details.runAttempt, 2);
+    assert.equal(r.verification.status, 'rejected');
+    assert.equal(await gate('FMN-3'), false);
+  }
+});
+
+test('a completed rerun cannot remove or prove a newer pending request', async () => {
+  const f = start([T], fresh); const c = mk('FMN-3', [T]);
+  const pending = { repo: REPO, ref: 'main', since: '2026-12-01T00:00:00Z', runId: 'first' };
+  c.pendingRuns = { C1: pending };
+  globalThis.__kv.set('contract:FMN-3', structuredClone(c));
+  globalThis.__fetch = async (url, opts) => {
+    if (!url.includes('event=workflow_dispatch')) return f(url, opts);
+    c.pendingRuns.C1 = { ...pending, runId: 'second' };
+    globalThis.__kv.set('contract:FMN-3', structuredClone(c));
+    return { status: 200, json: async () => ({ workflow_runs: [{ ...RUN(7), created_at: pending.since, display_title: 'Foreman Verify first', html_url: URL7 }] }) };
+  };
+  await C.rerunStatus('FMN-3', 'C1', {});
+  assert.equal((await C.loadContract('FMN-3')).pendingRuns.C1?.runId, 'second');
+  assert.equal(await gate('FMN-3'), false);
+});
+
+test('an earlier success without the approved blob cannot clear a bug ruling', async () => {
+  const f = merged({ log: LOG + 'x FOREMAN-EARLIER-BROKEN: C5 tests/foreman/C5.spec.ts: Error: expect(locator).toBeVisible() failed\n' });
+  await refused(/^BREAKS/);
+  const ruled = await C.ruleOnBreak('FMN-9', { earlierKey: 'FMN-1', criterionId: 'C1', decision: 'bug' }, { accountId: 'rev', via: 'panel' });
+  assert.equal(ruled.ok, true);
+  f.R['/actions/runs/8'] = { ...f.R['/actions/runs/7'], head_sha: CM2 };
+  f.R['/actions/runs/8/jobs?per_page=100'] = { jobs: [...f.R['/actions/runs/7/jobs?per_page=100'].jobs, { ...EARLIER('success'), id: 80 }] };
+  f.R['/actions/jobs/80/logs'] = 404;
+  f.R[`/compare/main...${CM2}`] = f.R[`/compare/main...${HEAD}`];
+  f.R[`/contents/${PATH}?ref=${CM2}`] = { sha: BLOB, content: spec(NEW) };
+  await submit('FMN-9', URL7.replace('/7', '/8'));
+  assert.equal(await gate('FMN-9'), false);
+  assert.equal((await C.loadContract('FMN-9')).breaks[0].bug.by, 'rev');
+});
+
+test('a cancelled earlier test with a reworded promise cannot disappear', async () => {
+  merged({ jobs: [DISCOVER, EARLIER('cancelled')], log: 404 });
+  await C.editCriterion('FMN-1', 'C1', OLD + '.', { accountId: 'dev' });
+  await refused(/couldn't show|INCONCLUSIVE/);
+});
+
+test('a green job needs every declared dependency commit to track future drift', async () => {
+  const one = 'x FOREMAN-DEPENDS: acme/api@' + HEAD;
+  const both = one + '\nx FOREMAN-DEPENDS: acme/orders@' + CM;
+  for (const log of [410, '', one, both]) {
+    start([T], { ...fresh, over: { '/actions/jobs/70/logs': log } });
+    const c = mk('FMN-3', [T]);
+    c.criteria[0].dependsOn = [{ repo: 'acme/api' }, { repo: 'acme/orders' }];
+    globalThis.__kv.set('contract:FMN-3', c);
+    const result = await submit('FMN-3');
+    assert.equal(result.verification.status, log === both ? 'verified' : 'unverified');
+    if (log !== both) assert.equal(result.verification.details.inconclusive.mode, 'dependency');
+    assert.equal(await gate('FMN-3'), log === both);
+  }
+});
