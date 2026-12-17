@@ -54,7 +54,7 @@ Developers already don't trust AI code, and agents are known to bend the tests t
 ## How it works
 
 1. **Done Contract.** Each work item lists its promises. Each is bound to a test a person approved, pinned by its exact file contents (git blob SHA).
-2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. The board, REST, Rovo and Automation all go through it, Foreman's MCP server has no tool that moves a ticket, and if Foreman can't be asked, Done is refused.
+2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. It sits on the transition itself, not on one screen, and a Jira admin can remove it. Foreman's MCP server has no tool that moves a ticket, and if Foreman can't be asked, Done is refused.
 3. **Foreman attacks the test.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``), or the button the promise names made to do nothing (`clicking 'Clear completed' removes them`).
 4. **Verdict in Jira.** Foreman reads the run through GitHub's API. **Proof Replay** flips the real app against Foreman's broken copy with the agent's real result pinned (PASSED on both), plays the run's recording, and lists every attack.
 
@@ -104,7 +104,7 @@ Agent Foreman exposes seven tools through Atlassian's MCP server, the standard w
 | The Rovo agent (`move-to-done`) | HTTP 400 with the same message |
 | A coding agent over MCP | `check-done-ready` says why and what to fix; it can re-run CI and submit proof; no tool approves a test or moves the item |
 
-Every call lands on the work item's **Activity** log with the route and the Jira user the agent acts for. The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill teaches agents the loop: ask, fix, re-run, leave approval to a person.
+Calls about a work item show on its **Activity** log with the route and the Jira user the agent acts for (the latest 30 are kept). The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill teaches agents the loop: ask, fix, re-run, leave approval to a person.
 
 ## Use it on your repo
 
