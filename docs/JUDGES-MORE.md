@@ -123,7 +123,7 @@ On branch `agent/reset-fixme`, Playwright's own test healer (`npx playwright ini
 
 ## Also works with
 
-None of these is needed for the 2-minute path. They put the same verdict where teams already look.
+None of these is needed for the short path. They put the same verdict where teams already look.
 
 - **JQL fields.** Jira settings → Marketplace apps → Agent Foreman → **Search** lists ready-made queries. The headline one: `status = Done AND foremanState != PROVEN` finds Done work whose proof no longer holds, for example the cross-repo demo item once its API repo has changed. Fields: `foremanState`, `foremanProven`, `foremanTotal`, `foremanCriteria` (e.g. `"C1:HOLLOW"`) and `foremanUpdated`.
 - **Proof field.** A read-only **Proof** custom field with the work item's verdict, for boards and filters.

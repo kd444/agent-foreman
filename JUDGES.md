@@ -6,7 +6,7 @@
 
 ## The short path
 
-You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? The [2:28 video](https://youtu.be/ZIwB2pMOLjA) shows the same path.
+You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? Here is the [demo video](https://youtu.be/ZIwB2pMOLjA). Not a site admin, or no time to install? Open the [recorded runs](https://kd444.github.io/foreman-demo-app/try/) in your browser.
 
 1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**. If it also offers Confluence, that only adds an optional page macro; you can skip it.
 2. Jira settings (gear) → **Marketplace apps** → **Agent Foreman** → pick any project → **Load demo**. *You should see:* seven work items named **[Foreman demo] …**, in about 20 seconds.
@@ -21,7 +21,7 @@ You need a Jira Cloud site where you are a site admin, with at least one project
 
    <img src="docs/images/panel-proven-page.jpg" alt="Done Contract panel: READY FOR DONE, C1 PROVEN, the test failed once $80.00 was erased" width="520">
 
-7. Open **[Foreman demo] Cap every discount at $15.00** and move it to **Done**. This change made the total $85.00 and edited the older $80.00 tests to match, so they pass. *You should see:* Jira refuses and names the older work item whose promise it breaks. In its **Done Contract** panel, decide: **It's a bug** or **The promise changed**.
+7. Open **[Foreman demo] Cap every discount at $15.00** and move it to **Done**. This change made the total $85.00 and edited the older $80.00 tests to match, so they pass. *You should see:* Jira refuses and names the older work item whose promise it breaks. In its **Done Contract** panel, press **It's a bug**: Done stays blocked until that older promise holds again. (**The promise changed** would retire it instead.)
 
 That is the whole idea: same app, same promise, a test that can fail, and a promise that later work can't quietly rewrite. For more: the [guided tour](#start-here-the-guided-tour-about-10-minutes) (five stops, about 10 minutes), the [attack suite](#try-to-cheat-foreman-5-seconds) (5 seconds), and every other story in [docs/JUDGES-MORE.md](docs/JUDGES-MORE.md).
 

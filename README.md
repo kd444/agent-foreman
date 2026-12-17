@@ -14,7 +14,7 @@ You're the engineering lead. A coding agent says the SAVE20 ticket is done, its 
 
 It saves the developer and the product manager the same job. Nobody has to re-read an agent's test to learn whether it checks anything: the proof flows from Playwright in your CI straight onto the Jira work item, and Done waits for it.
 
-### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [2:28 video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: 2-minute path](JUDGES.md)
+### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [Demo video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: the short path](JUDGES.md)
 
 | The agent's test: **HOLLOW** | A reviewer's test: **PROVEN** |
 | --- | --- |
@@ -96,7 +96,7 @@ Twelve ways a coding agent could try to get past Foreman, run through the app's 
 
 Agent Foreman exposes seven tools through Atlassian's MCP server, the standard way AI coding agents call outside tools: `find-unproven`, `check-done-ready`, `get-contract`, `submit-evidence`, `request-rerun`, `rerun-status` and `get-attack-report`. None approves a test, changes a proof rule or overrides the gate.
 
-**[Read a real session](docs/transcripts/mcp-agent-fmn57.md):** Claude Code, given only these tools, takes the SAVE20 work item from HOLLOW to PROVEN. It finds the bug the weak test hid, fixes it, proposes a stronger test, and stops for a person to approve it.
+**[Read a real session](docs/transcripts/mcp-agent-fmn57.md):** Claude Code, with Foreman's MCP tools, file tools and git, but no way to approve a test or move the ticket, takes the SAVE20 work item from HOLLOW to PROVEN. It finds the bug the weak test hid, fixes it, proposes a stronger test, and stops for a person to approve it.
 
 | Who tries to move it to Done | What happens |
 | --- | --- |
