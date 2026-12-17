@@ -107,7 +107,7 @@ const OLD = T; const NEW = "The order total reads '$85.00'"; const OB = 'a'.repe
 const LOG = `x FOREMAN-EARLIER: C5 tests/foreman/C5.spec.ts blob=${OB}\nx FOREMAN-EARLIER-BROKEN: C5 tests/foreman/C5.spec.ts: Error: expect(locator).toBeVisible() failed\n`;
 const merged = (over = {}) => {
   const f = start([NEW], { ...fresh, over: {
-    [`/commits?sha=${HEAD}&path=tests/foreman/C1.spec.ts&per_page=1`]: [{ sha: CM }],
+    [`/commits?sha=${HEAD}&path=tests/foreman/C1.spec.ts&per_page=30`]: [{ sha: CM }],
     [`/commits/${CM}/pulls`]: [{ merged_at: '2026-12-12', head: { sha: PH } }],
     [`/actions/runs?head_sha=${PH}&per_page=30`]: { workflow_runs: [{ id: 6, name: 'Foreman Verify', path: '.github/workflows/foreman-verify.yml', status: 'completed' }] },
     '/actions/runs/6/jobs?per_page=100': { jobs: [{ id: 60, name: `earlier C5 criterion:${h12(OLD)}`, conclusion: 'failure', html_url: 'https://x/e', steps: steps({ 'Run approved test': 'failure' }) }] },
@@ -120,7 +120,7 @@ const merged = (over = {}) => {
 };
 
 test('merged first: when GitHub cannot show the earlier run, the item is not proven, and recovers', async () => {
-  for (const path of [`/commits?sha=${HEAD}&path=tests/foreman/C1.spec.ts&per_page=1`, `/commits/${CM}/pulls`, `/actions/runs?head_sha=${PH}&per_page=30`, '/actions/runs/6/jobs?per_page=100', '/actions/jobs/60/logs']) {
+  for (const path of [`/commits?sha=${HEAD}&path=tests/foreman/C1.spec.ts&per_page=30`, `/commits/${CM}/pulls`, `/actions/runs?head_sha=${PH}&per_page=30`, '/actions/runs/6/jobs?per_page=100', '/actions/jobs/60/logs']) {
     const f = merged(); const good = f.R[path]; f.R[path] = 502;
     const r = await submit('FMN-9');
     assert.equal(r.verification.status, 'unverified', path);

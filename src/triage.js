@@ -15,6 +15,8 @@ const NOT_APPLIED = [
   [/never passed through Foreman/, "the promised API answer never reached the browser through Foreman (the test may mock it, or call it another way)", 'have the test use the real API through the page, not a mock'],
   [/promised value never appeared/, "the API's answer didn't hold the promised value, so there was nothing to change", 'check the field and value in the criterion against the real API answer'],
   [/still visible after sabotage/, 'the promised text was still on the page (for example, split across two elements)', 'quote a phrase that one element shows in full'],
+  [/promised text never appeared/, 'the promised text never appeared while the test ran, so the test failed on something else', 'have the test do what makes that text appear, then check it'],
+  [/with nothing broken/, "the test also fails through Foreman's proxy with nothing broken, so its failure proves nothing", "check the page itself rather than its full address (Foreman's copy runs on another port)"],
   [/never clicked "/, 'the test never clicked the promised button', 'have the test click the button the criterion names'],
   [/sabotage script never ran/, "the test never opened a page Foreman could change", 'have the test open the page that shows the promise'],
 ];
@@ -27,6 +29,9 @@ export const triage = (criterion, evidence) => {
   if (inc) {
     if (inc.negative) {
       return { cause: 'absent', rerun: false, why: 'this promise says something is absent, so there is nothing on the page for Foreman to take away', fix: `reword the promise as what the page does show, and quote it. ${AGAIN}` };
+    }
+    if (inc.mode === 'earlier') {
+      return { cause: 'earlier', rerun: false, why: String(inc.message || "an earlier work item's approved test was changed"), fix: `put that test back and push, or have a person approve the new version on ${String(inc.earlier || 'the earlier work item').split(' ')[0]}. Then press Re-check` };
     }
     const msg = String(inc.message || '');
     const hit = NOT_APPLIED.find(([re]) => re.test(msg));

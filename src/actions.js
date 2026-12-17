@@ -260,13 +260,25 @@ export const findUnproven = async (payload, context) => {
   const projectKey = String(payload?.projectKey || '').trim().toUpperCase();
   if (!/^[A-Z][A-Z0-9_]+$/.test(projectKey)) return { error: 'projectKey must look like PROJ.' };
   const jql = `project = "${projectKey}" AND foremanState != PROVEN ORDER BY updated DESC`;
-  const res = await api.asUser().requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&properties=foreman&maxResults=50`, { headers: { Accept: 'application/json' } });
-  if (res.status !== 200) return { error: `Jira search failed (HTTP ${res.status}). Check the project key and that you can browse it.` };
+  // Jira answers a page at a time. An all-clear needs every page, so `more` says when Foreman stopped early.
+  const found = [];
+  let more = null;
+  for (let page = 0; page < 5; page += 1) {
+    const path = more
+      ? route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&properties=foreman&maxResults=50&nextPageToken=${more}`
+      : route`/rest/api/3/search/jql?jql=${jql}&fields=summary,status&properties=foreman&maxResults=50`;
+    const res = await api.asUser().requestJira(path, { headers: { Accept: 'application/json' } });
+    if (res.status !== 200) return { error: `Jira search failed (HTTP ${res.status}). Check the project key and that you can browse it.` };
+    const body = await res.json();
+    found.push(...(body.issues || []));
+    more = body.nextPageToken || null;
+    if (!more) break;
+  }
   // Like the project tab, only the newest demo set counts: each Load demo makes fresh copies.
   const { demo } = await loadPassport().catch(() => ({ demo: null }));
   const current = new Set(Object.values(demo?.roles || {}).filter(Boolean));
   const oldDemo = (i) => demo && String(i.fields?.summary || '').startsWith('[Foreman demo]') && !current.has(i.key);
-  const items = ((await res.json()).issues || []).filter((i) => !oldDemo(i) && i.properties?.foreman?.state !== 'REPLACED').map((i) => {
+  const items = found.filter((i) => !oldDemo(i) && i.properties?.foreman?.state !== 'REPLACED').map((i) => {
     const p = i.properties?.foreman || {};
     const state = String(p.state || 'MISSING').toUpperCase();
     const done = i.fields?.status?.statusCategory?.key === 'done';
@@ -291,8 +303,10 @@ export const findUnproven = async (payload, context) => {
   return {
     projectKey,
     summary: items.length
-      ? `${items.length} work item${items.length === 1 ? '' : 's'} in ${projectKey} not proven${flagged ? `, ${flagged} already Done` : ''}.`
-      : anyContract
+      ? `${more ? 'At least ' : ''}${items.length} work item${items.length === 1 ? '' : 's'} in ${projectKey} not proven${flagged ? `, ${flagged} already Done` : ''}.`
+      : more
+        ? `Foreman read the ${found.length} most recently changed work items in ${projectKey} and there are more, so this is not an all-clear. The project page in Jira has the full list.`
+        : anyContract
         ? `Nothing left to prove in ${projectKey}: no work item you can see has an unproven Done Contract.`
         : `No work item with a Done Contract in ${projectKey} that you can see, so nothing there is proven. Check the project key and your Jira access.`,
     items,

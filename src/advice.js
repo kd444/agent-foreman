@@ -84,7 +84,7 @@ export const adviseCriterion = (criterion, evidence) => {
       return {
         ...base,
         reasonCode: 'HOLLOW_CONTROL_DEAD',
-        fixHint: `Your test passed even when Foreman made ${control ? `'${control}'` : 'the promised button'} do nothing, so it never checked what clicking it does. After the click, assert the result the criterion promises, e.g. that what it removes is hidden: await expect(page.getByText('...')).toBeHidden(). ${HUMAN_APPROVAL}`,
+        fixHint: `Your test passed even when Foreman made ${control ? `'${control}'` : 'the promised button'} do nothing, so it didn't catch that. After the click, assert the result the criterion promises, e.g. that what it removes is hidden: await expect(page.getByText('...')).toBeHidden(). ${HUMAN_APPROVAL}`,
         allowedNextTools: next('request-rerun', 'rerun-status'),
         fixes,
       };
@@ -92,7 +92,7 @@ export const adviseCriterion = (criterion, evidence) => {
     return {
       ...base,
       reasonCode: 'HOLLOW_PAGE_TEXT_ERASED',
-      fixHint: `Your test passed even with ${phrase ? `'${phrase}'` : "the criterion's promised text"} erased from the page, so it never checked what the user sees. Assert it on the page, e.g. await expect(page.getByText(${JSON.stringify(phrase || '...')})).toBeVisible(). ${HUMAN_APPROVAL}`,
+      fixHint: `Your test passed even with ${phrase ? `'${phrase}'` : "the criterion's promised text"} erased from the page, so it didn't catch that. Assert it on the page, e.g. await expect(page.getByText(${JSON.stringify(phrase || '...')})).toBeVisible(). ${HUMAN_APPROVAL}`,
       allowedNextTools: next('request-rerun', 'rerun-status'),
       fixes,
     };

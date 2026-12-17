@@ -91,7 +91,7 @@ A real `check-done-ready` answer on the hollow demo item:
     "id": "C1",
     "state": "HOLLOW",
     "reasonCode": "HOLLOW_PAGE_TEXT_ERASED",
-    "fixHint": "Your test passed even with '$80.00' erased from the page, so it never checked what the user sees. Assert it on the page, e.g. await expect(page.getByText(\"$80.00\")).toBeVisible(). A human must approve the stronger test in the Jira Done Contract panel before it counts; agents cannot approve tests.",
+    "fixHint": "Your test passed even with '$80.00' erased from the page, so it didn't catch that. Assert it on the page, e.g. await expect(page.getByText(\"$80.00\")).toBeVisible(). A human must approve the stronger test in the Jira Done Contract panel before it counts; agents cannot approve tests.",
     "allowedNextTools": ["request-rerun", "rerun-status"]
   }]
 }

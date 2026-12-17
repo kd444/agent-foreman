@@ -69,3 +69,11 @@ test('triage never opens the gate', () => {
   assert.equal(triage({ text: "reads '$80.00'" }, { verification: { status: 'verified', details: {} } }), null);
   assert.equal(triage({ text: "reads '$80.00'" }, null), null);
 });
+
+test("the kit's newer reasons are explained in Foreman's own words", () => {
+  const why = (message) => look("The total reads '$80.00'", inc({ mode: 'sabotage', step: 's', message })).t;
+  const gone = why('"$80.00": the promised text never appeared, so the break never happened; the test failed on something else (Error: expect(x) <b>log</b>)');
+  assert.equal(gone.cause, 'not-applied'); assert.match(gone.why, /never appeared/); assert.doesNotMatch(gone.why, /log/);
+  const proxy = why("the test also fails through Foreman's proxy with nothing broken, so its failure proves nothing (Error: expect(page).toHaveURL(expected) failed)");
+  assert.equal(proxy.cause, 'not-applied'); assert.match(proxy.why, /nothing broken/); assert.match(proxy.fix, /address/);
+});

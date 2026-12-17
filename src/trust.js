@@ -21,11 +21,15 @@ export const approverConflict = (evidence, actor, policy) => {
     + '(A Jira admin can turn this off for a single-person trial site: Agent Foreman settings, policy separateApprover.)';
 };
 
+// Routes an agent's (or CI's) proof comes through. Only the panel is a person at the keyboard.
+const AGENT_VIA = ['mcp', 'rovo', 'automation', 'ci'];
+export const isAgentActor = (actor) => Boolean(actor?.agentId) || AGENT_VIA.includes(actor?.via);
+
 /**
  * Does new proof clear an open challenge? For a build-green criterion, only verified proof from a
  * test the challenging reviewer approved AFTER the challenge: the agent re-running the same test it
- * was challenged on proves nothing new. Other rules keep the old behaviour (verified proof, or any
- * proof for rule "any"). Returns { clearedAt, clearedBy, via } or null.
+ * was challenged on proves nothing new. For the other rules a person has to add the proof: an agent
+ * sending the same pull request again doesn't answer the reviewer. Returns { clearedAt, clearedBy, via } or null.
  */
 export const challengeClear = (criterion, verification, actor, now) => {
   const ch = criterion?.challenge;
@@ -40,11 +44,11 @@ export const challengeClear = (criterion, verification, actor, now) => {
     if (!reapproved || !checkedThatTest) return null;
     return { clearedAt: now, clearedBy: actor, via: 'reviewer-reapproved-test' };
   }
-  if (verification?.status === 'verified' || rule === 'any') return { clearedAt: now, clearedBy: actor, via: 'new-proof' };
+  if (!isAgentActor(actor) && (verification?.status === 'verified' || rule === 'any')) return { clearedAt: now, clearedBy: actor, via: 'new-proof' };
   return null;
 };
 
 /** Why an open challenge is still open, for the panel and for agents. */
 export const challengeHint = (criterion) => (ruleOf(criterion) === 'build-green'
   ? 'Cleared only by verified proof from a test the reviewer who challenged it approves again.'
-  : 'Cleared by new verified proof.');
+  : 'Cleared by verified proof a person adds in the Done Contract panel.');

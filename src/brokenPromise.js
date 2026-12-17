@@ -6,7 +6,7 @@
 // "earlier Cn criterion:<hash>"). When that fails, Foreman finds the work item whose approved test it
 // is and refuses Done on the new one until a person rules: it's a bug, or the promise changed.
 // Whether a failing test means a bug or an obsolete test: Hao et al., ECOOP 2013.
-import { criterionHash } from './verify/hash.js';
+import { criterionHash, idOfPath } from './verify/hash.js';
 
 export const EARLIER_JOB_RE = /^earlier (C\d+) criterion:([0-9a-f]{12})$/;
 export const EARLIER_STEP_NAME = 'Run approved test';
@@ -27,7 +27,7 @@ export const promisesInForce = (contracts, repo, exceptIssue) => (contracts || [
     && String(a.repo).toLowerCase() === String(repo).toLowerCase())
   .map(({ c, k, a }) => ({
     issueKey: c.issueKey, criterionId: k.id, text: k.text, hash12: criterionHash(k.text).slice(0, 12),
-    path: a.path, blobSha: a.blobSha, approvedBy: a.approvedBy || null, approvedAt: a.at || null,
+    path: a.path, blobSha: a.blobSha, approvedBy: a.approvedBy || null, approvedAt: a.at || null, ...(a.seeded ? { seeded: true } : {}),
   }));
 
 /**
@@ -39,7 +39,8 @@ export const rewordedPromises = (contracts, repo, exceptIssue) => (contracts || 
   .filter((c) => c?.issueKey && c.issueKey !== String(exceptIssue || '').toUpperCase())
   .flatMap((c) => (c.criteria || []).filter((k) => k.approvedTest?.blobSha && k.approvedTest.criterionVersion !== k.version && !replacedBy(k)
     && String(k.approvedTest.repo).toLowerCase() === String(repo).toLowerCase())
-    .map((k) => ({ issueKey: c.issueKey, criterionId: k.id, blobSha: k.approvedTest.blobSha })));
+    .map((k) => ({ issueKey: c.issueKey, criterionId: k.id, text: k.text, path: k.approvedTest.path, blobSha: k.approvedTest.blobSha,
+      approvedBy: k.approvedTest.approvedBy || null, approvedAt: k.approvedTest.at || null, ...(k.approvedTest.seeded ? { seeded: true } : {}) })));
 
 /** Whose promise a test run was about: the exact approved file, this project first, then the latest approval. */
 export const ownerOf = (promises, { hash12, blobSha }, issueKey) => {
@@ -79,11 +80,12 @@ export const breakGateMessage = (breaks, maxLen = 150) => {
 /**
  * Which earlier promises this run breaks.
  *   jobs: the run's jobs; readRan(job): { path, blobSha, checkFailed } from
- *   the job's log, or null; blobAt(path):
+ *   the job's log, {} when the log is gone or names no file, null when GitHub didn't answer; blobAt(path):
  *   the file's blob at the run's commit; summaryOf(job): one line on what failed, or null.
  *   promises: promisesInForce(); rulings, open: from the contract being checked.
- * Returns { broken: [record], settled: [paths of edited tests a person ruled on], unread: jobs that
- * failed and whose log Foreman couldn't read }.
+ * Returns { broken: [record], settled: [paths of edited tests a person ruled on], unread: jobs whose log
+ * GitHub didn't show, unclear: [promises whose approved test stopped without
+ * reaching a failed check, was cancelled, or whose log is gone], passed: [promises whose approved test passed] }.
  * An open break is only cleared by a run where that same approved test passed, so merging first, or
  * pasting a run that never tried it, clears nothing.
  */
@@ -91,20 +93,37 @@ export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open 
   const broken = [];
   const settled = [];
   const passed = [];
+  const unclear = [];
   let unread = 0;
+  // Rewording the older ticket after its test was approved doesn't free anyone to break it.
+  const ownerFor = (hash12, blobSha) => ownerOf(promises, { hash12, blobSha }, issueKey)
+    || (blobSha && reworded.filter((r) => r.blobSha === blobSha).map((r) => ({ ...r, hash12 }))[0]) || null;
+  // Without the file's blob, the job's name is all there is: the words' hash, and the test's id for a
+  // promise reworded since (a person's approvals before the ones Load demo replays).
+  const couldBe = ([, id, hash12], blobSha) => {
+    if (blobSha) return [ownerFor(hash12, blobSha)].filter(Boolean);
+    const named = [...promises.filter((p) => p.hash12 === hash12), ...reworded.filter((p) => [id, null].includes(idOfPath(p.path))).map((p) => ({ ...p, hash12 }))];
+    const people = named.filter((p) => !p.seeded);
+    return people.length ? people : [ownerFor(hash12, null)].filter(Boolean);
+  };
   for (const job of jobs) {
     const m = String(job.name).match(EARLIER_JOB_RE);
-    const outcome = m ? job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion : null;
-    if (outcome !== 'failure' && outcome !== 'success') continue;
+    if (!m) continue;
+    const outcome = job.steps.find((s) => s.name === EARLIER_STEP_NAME)?.conclusion;
+    const ended = outcome === 'failure' || outcome === 'success';
     const ran = await readRan(job);
-    // A crash, or a log Foreman can't read, is never reported as a broken promise.
-    if (outcome === 'failure' && !ran?.checkFailed) {
-      if (!ran) unread += 1;
+    // GitHub may show the log later. Only a person's approved file can be at stake, so a log that is gone
+    // for good counts against the promises it could have been about (below), not against every check.
+    if (ended && !ran) { unread += 1; continue; }
+    // A crash, a cancelled job or a log that names no file is never reported as a broken promise, and
+    // never as a kept one either.
+    if (!ended || !ran?.blobSha || (outcome === 'failure' && !ran.checkFailed)) {
+      for (const p of couldBe(m, ran?.blobSha)) if (!ruledChanged(rulings, p)) unclear.push(p);
       continue;
     }
-    const owner = ownerOf(promises, { hash12: m[2], blobSha: ran?.blobSha || null }, issueKey);
+    const owner = ownerFor(m[2], ran.blobSha);
     if (!owner) {
-      const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && (!ran?.blobSha || r.blobSha === ran.blobSha));
+      const ruled = rulings.find((r) => r.decision === 'changed' && r.hash12 === m[2] && r.blobSha === ran.blobSha);
       if (ruled) settled.push(ruled.path);
       continue;
     }
@@ -124,5 +143,5 @@ export const findBroken = async ({ issueKey, jobs, promises, rulings = [], open 
     if (ok && (await blobAt(b.path)) === b.blobSha) continue;
     broken.push(b);
   }
-  return { broken, settled, unread };
+  return { broken, settled, unread, unclear, passed };
 };

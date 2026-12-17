@@ -1,6 +1,6 @@
 # Agent Foreman — Judge guide
 
-**Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.**
+**Foreman breaks the very thing the ticket promised. If the test a person approved for it still passes, that test is hollow and Jira refuses Done.**
 
 <a id="the-2-minute-path"></a>
 
@@ -29,7 +29,7 @@ That is the whole idea: same app, same promise, a test that can fail, and a prom
 
 - **A red run on GitHub is expected.** On a HOLLOW run the agent's test passed but the sabotaged-page step failed, so GitHub shows the job red. That red job is the point.
 - **Use Re-run in Jira, not GitHub's "Re-run jobs".** GitHub's button changes the demo's recorded runs; **Re-run C1** in the panel starts a fresh one.
-- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, and the panel's **Show details** says so, with the date they were recorded. Your own repos are always read live.
+- **GitHub down or rate-limited?** For the demo repos only, Foreman runs the same checks on a stored copy of GitHub's real answers, and the panel's **Show details** says so, with the date they were recorded. One check isn't in that copy: whether an earlier merged change broke another work item's test. For a recorded run, Foreman skips it only when GitHub doesn't answer. Your own repos are always read live.
 - **Load demo once.** A second load adds a second set with the same names.
 - **Opening a run on GitHub:** the result is public, but GitHub asks you to sign in to read the logs.
 - **Panels not showing?** Both panels live under **View app actions** under the issue title. Jira remembers them after the first time. The sidebar item **Agent Foreman · Done Contract** shows the verdict without opening anything.

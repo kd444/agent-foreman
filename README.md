@@ -2,11 +2,11 @@
 
 **Already trust your green checks? Keep them. Add the proof.**
 
-You're the engineering lead. A coding agent says the SAVE20 ticket is done, its test is green, and you close it. The checkout still charges $100.00 instead of $80.00. **Every customer who uses the code overpays by $20.00, and the first person to notice is a customer.** The test clicked Apply, saw the API say OK, and never looked at the total. (That's [our demo ticket](https://github.com/kd444/foreman-demo-app/actions/runs/46196544196), and we wrote its weak test.)
+You're the engineering lead. A coding agent says the SAVE20 ticket is done, its test is green, and you close it. The checkout still shows $100.00 instead of $80.00. **In a real shop, the first person to notice would be a customer.** The test clicked Apply, saw the API say OK, and never looked at the total. (That's [our demo ticket](https://github.com/kd444/foreman-demo-app/actions/runs/46196544196). We wrote its weak test, and the demo takes no payments.)
 
-**Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
+**Foreman breaks the very thing the ticket promised. If the test a person approved for it still passes, that test is hollow and Jira refuses Done.** A *promise* is one acceptance criterion on a Jira work item, like "the order total reads $80.00". No AI decides a verdict: Foreman compares two real test runs.
 
-**The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real run](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672): the agent's test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
+**The ticket decides what gets broken, not the test.** Mutation testing typically breaks the code, and some tools break the very thing a test asserts, so a test that checks the wrong thing can still look strong. Foreman breaks what the person-approved acceptance criterion promised, whatever the test happens to check. [A real CI run of a weak test we wrote](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672): the test checks that *"Code SAVE20 applied"* shows; the ticket promised *the total reads $80.00*. Foreman erases $80.00, the test stays green, and Done is refused. A tool that corrupts what the test asserts would corrupt "Code SAVE20 applied", watch the test fail, and score it strong.
 
 **Proof arrives by itself.** Every five minutes Foreman picks up new Foreman Verify runs on the default branch, and on branches named after the work item (`FMN-57-fix`), checks them with the same verifier as pasted proof, and keeps only verdicts about the approved test. Push the fix, merge it, and the Jira item follows without anyone pressing Re-run. The items Load demo makes keep their recorded story until you approve a test on them.
 
@@ -39,7 +39,7 @@ A Forge app for Jira Cloud. Works today with Playwright tests on GitHub Actions.
 
 Developers already don't trust AI code, and agents are known to bend the tests that judge them:
 
-- **86,156 test patches written by five coding agents (June 2026):** 80.2% had weak checks or none, across 2,807 GitHub repositories. [arXiv 2606.18168](https://arxiv.org/abs/2606.18168)
+- **86,156 test-file patches from five coding agents' pull requests (June 2026):** 80.2% had weak or no explicit oracle signals (checks such as assertions), across 2,807 GitHub repositories. The authors classified the code by its syntax, so this is not a HOLLOW rate. [arXiv 2606.18168](https://arxiv.org/abs/2606.18168)
 - **Vendor survey, Jan 2026:** in Sonar's survey of over 1,100 developers, 96% don't fully trust AI-generated code and only 48% always verify it before committing. [source](https://www.sonarsource.com/blog/state-of-code-developer-survey-report-the-current-reality-of-ai-coding/)
 - **METR (June 2025):** o3 reward-hacked in 30.4% of its RE-Bench runs. [source](https://metr.org/blog/2025-06-05-recent-reward-hacking)
 - **ImpossibleBench (2025):** given tests that contradict the spec, Claude models cheated mostly by modifying the tests. [arXiv 2510.20270](https://arxiv.org/abs/2510.20270)
@@ -48,13 +48,13 @@ Developers already don't trust AI code, and agents are known to bend the tests t
 
 - **Playwright's own AI-written tests.** We bound [all 23 tests](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) in Playwright's TodoMVC example to the promises in its test plan ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)). Of the 17 Foreman could attack, 16 check their promise and one is hollow: its *Clear completed* test still [passes with the button dead](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). No false alarm on the 16. The strengthened test [fails when it should](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703).
 - **A real coding agent, ten times.** Claude Code implemented one ticket with three promises ten times: [30 of 30 PROVEN](https://github.com/kd444/foreman-demo-app/tree/main/agent-trials).
-- **Agents fixing a failing test.** 1 of 30 Claude healers weakened its test to green, and Playwright's test healer skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW.
+- **Agents fixing a failing test.** 1 of 30 Claude healers weakened its test to green, and Playwright's test healer skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW ([method and runs](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md)).
 - **Our [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md)**, bugs planted by us: 140 of 140 judged correctly, no false alarm on 122 honest tests.
 
 ## How it works
 
 1. **Done Contract.** Each work item lists its promises. Each is bound to a test a person approved, pinned by its exact file contents (git blob SHA).
-2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. The board, REST, Rovo and Automation all go through it, Foreman's MCP server has no tool that moves a ticket, and if Foreman can't be asked, Done is refused.
+2. **Done gate.** A Jira workflow validator refuses Done until every promise is PROVEN. It sits on the transition itself, not on one screen, and a Jira admin can remove it. Foreman's MCP server has no tool that moves a ticket, and if Foreman can't be asked, Done is refused.
 3. **Foreman attacks the test.** The [Foreman Verify](https://github.com/kd444/foreman-demo-app/blob/main/.github/workflows/foreman-verify.yml) workflow runs the approved test, then runs it again with the promise broken: the quoted text erased from the page (`'$80.00'`), the promised value changed in the API's answer (`` `POST /api/refund $.refundedCents == 2000` ``), or the button the promise names made to do nothing (`clicking 'Clear completed' removes them`).
 4. **Verdict in Jira.** Foreman reads the run through GitHub's API. **Proof Replay** flips the real app against Foreman's broken copy with the agent's real result pinned (PASSED on both), plays the run's recording, and lists every attack.
 
@@ -70,7 +70,7 @@ Other states: **AWAITING-MERGE** (proven on a branch, counts once merged), **STA
 
 A new ticket caps discounts at $15.00. The SAVE20 total becomes $85.00, and the older ticket's $80.00 test gets edited to match, so that test passes too. (We wrote this change for the demo.) [Foreman ran the test a person had approved](https://github.com/kd444/foreman-demo-app/actions/runs/49875308181/job/153696287349) on the new code, and it failed.
 
-So Jira refuses Done on the new ticket and names the older one and its promise. Then a person decides, because only a person can: **It's a bug** keeps Done blocked until the approved test passes again; **The promise changed** retires the old promise and links the two tickets. Agents can read the conflict over MCP, but they can't rule on it. Merging first doesn't hide the conflict either: Foreman also reads the pull request's own CI run.
+So Jira refuses Done on the new ticket and names the older one and its promise. Then a person decides, because only a person can: **It's a bug** keeps Done blocked until the approved test passes again; **The promise changed** retires the old promise and links the two tickets. Agents can read the conflict over MCP, but they can't rule on it. If the change is merged first, Foreman looks for the pull request's own CI run, and says it can't tell if GitHub no longer has it.
 
 A failing test can mean broken code or an outdated test, and telling them apart is [a research problem of its own](https://bibtex.github.io/ECOOP-2013-HaoLZG0.html). Foreman doesn't guess: it finds whose promise it was and asks.
 
@@ -86,7 +86,7 @@ expect((await response.json()).ok).toBe(true); // ...and nothing looks at the pr
 
 The checkout reads $80.00 and the test is green. Foreman erases "$80.00" from the page and reruns it. It still passes, because it never looked at the price: **HOLLOW**. A tool that breaks what the test asserts would flip that `ok` flag instead; the test would fail and look strong.
 
-The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, passes on the same checkout and fails once "$80.00" is erased: **PROVEN**. On the agent's first build, which still charged $100.00, it fails outright: **REJECTED**.
+The reviewer's test, `await expect(page.getByText("$80.00")).toBeVisible()`, passes on the same checkout and fails once "$80.00" is erased: **PROVEN**. On the agent's first build, which still showed $100.00, it fails outright: **REJECTED**.
 
 ## Try to cheat Foreman
 
@@ -104,7 +104,7 @@ Agent Foreman exposes seven tools through Atlassian's MCP server, the standard w
 | The Rovo agent (`move-to-done`) | HTTP 400 with the same message |
 | A coding agent over MCP | `check-done-ready` says why and what to fix; it can re-run CI and submit proof; no tool approves a test or moves the item |
 
-Every call lands on the work item's **Activity** log with the route and the Jira user the agent acts for. The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill teaches agents the loop: ask, fix, re-run, leave approval to a person.
+Calls about a work item show on its **Activity** log with the route and the Jira user the agent acts for (the latest 30 are kept). The [`foreman-prove-it`](skills/foreman-prove-it/SKILL.md) skill teaches agents the loop: ask, fix, re-run, leave approval to a person.
 
 ## Use it on your repo
 
