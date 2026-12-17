@@ -1,6 +1,6 @@
 # Agent Foreman — Judge guide
 
-**Foreman breaks the app where the ticket's promise lives. If the agent's test still passes, the test is hollow and Done is refused.**
+**Foreman breaks the very thing the ticket promised. If the test a person approved for it still passes, that test is hollow and Jira refuses Done.**
 
 <a id="the-2-minute-path"></a>
 
