@@ -38,7 +38,7 @@ Coding agents now write tests as well as code, and a passing test is easy to tru
 
 **What we measured, with links:**
 
-- **Playwright's own AI-written tests.** We bound [all 23 tests](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) in Playwright's TodoMVC example to the promises in its test plan ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)). Of the 17 Foreman could attack, 16 check their promise and one is hollow: its *Clear completed* test still [passes with the button dead](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). No false alarm on the 16. The strengthened test [fails when it should](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703).
+- **Playwright's published TodoMVC tests.** We bound [all 23 tests](https://github.com/kd444/foreman-todomvc#all-23-of-playwrights-ai-written-tests) in Playwright's TodoMVC example to promises from the test plan or test comments ([one CI run](https://github.com/kd444/foreman-todomvc/actions/runs/49439222316)). In that run, Foreman classified 16 of the 17 tests it could attack as CAUGHT and one as HOLLOW. The *Clear completed* test still [passes with the button dead](https://github.com/kd444/foreman-todomvc/actions/runs/49415021672). The strengthened test [fails when it should](https://github.com/kd444/foreman-todomvc/actions/runs/49417694703). We reported no false alarms among the 16 at the time. In a local test, Foreman incorrectly reported CAUGHT after removing one copy of a price while another remained visible. A fix is under review. The historical verdicts have not been revalidated.
 - **A real coding agent, ten times.** Claude Code implemented one ticket with three promises ten times: [30 of 30 PROVEN](https://github.com/kd444/foreman-demo-app/tree/main/agent-trials).
 - **Agents fixing a failing test.** 1 of 30 Claude healers weakened its test to green, and Playwright's test healer skipped the failing test in 2 of 10 runs. Foreman called all three HOLLOW ([method and runs](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md)).
 - **Our [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md)**, bugs planted by us: 140 of 140 judged correctly, no false alarm on 122 honest tests.
@@ -108,7 +108,7 @@ Scope and limits: [docs/LIMITS.md](docs/LIMITS.md).
 
 - [JUDGES.md](JUDGES.md): install, the guided tour, and every story step by step
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): diagrams, Forge modules and scopes, security model, code layout, develop
-- [kd444/foreman-todomvc](https://github.com/kd444/foreman-todomvc): Playwright's own AI-written TodoMVC test, found hollow and fixed, end to end in Jira
+- [kd444/foreman-todomvc](https://github.com/kd444/foreman-todomvc): Playwright's published TodoMVC example test, found hollow and strengthened in CI
 - [kd444/foreman-demo-app](https://github.com/kd444/foreman-demo-app): the demo storefront, the Foreman Verify workflow and kit, the [benchmark](https://github.com/kd444/foreman-demo-app/blob/main/benchmark/REPORT.md) and the saved CI evidence
 
 MIT license.
