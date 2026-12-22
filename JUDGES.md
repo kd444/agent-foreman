@@ -6,7 +6,7 @@
 
 ## The short path
 
-You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? Here is the [demo video](https://youtu.be/ZIwB2pMOLjA). Not a site admin, or no time to install? Open the [recorded runs](https://kd444.github.io/foreman-demo-app/try/) in your browser.
+You need a Jira Cloud site where you are a site admin, with at least one project (any template; create one if the site is new). A free site works. Prefer to watch first? Here is the [demo video](https://youtu.be/MPCbHitP364). Not a site admin, or no time to install? Open the [recorded runs](https://kd444.github.io/foreman-demo-app/try/) in your browser.
 
 1. **Install** with the [link below](#install): choose **Jira** and your site, then **Install**. If it also offers Confluence, that only adds an optional page macro; you can skip it.
 2. Jira settings (gear) → **Marketplace apps** → in the left sidebar, under **Apps**, **Agent Foreman** → pick any project → **Load demo**. (Jira opens on a page saying "App management has moved". Ignore it. If there's no sidebar, open it with the icon at the top left.) *You should see:* seven work items named **[Foreman demo] …**, in about 20 seconds.
