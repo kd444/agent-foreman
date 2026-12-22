@@ -8,7 +8,7 @@ You're the engineering lead. A coding agent says the SAVE20 ticket is done, its 
 
 For example, [we wrote a weak test](https://github.com/kd444/foreman-demo-app/actions/runs/49462243672) that only checks that *"Code SAVE20 applied"* appears. The ticket promised *the total reads $80.00*. Foreman erases the $80.00, the test still passes, and Done is refused.
 
-### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [Demo video](https://youtu.be/ZIwB2pMOLjA) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: the short path](JUDGES.md)
+### [Why Foreman, in one page](https://kd444.github.io/foreman-demo-app/) &nbsp;·&nbsp; [Demo video](https://youtu.be/MPCbHitP364) &nbsp;·&nbsp; [Recorded runs, no install](https://kd444.github.io/foreman-demo-app/try/) &nbsp;·&nbsp; [Install in Jira: the short path](JUDGES.md)
 
 | A test that misses the price: **HOLLOW** | A test that checks it: **PROVEN** |
 | --- | --- |
